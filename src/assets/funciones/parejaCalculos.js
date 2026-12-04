@@ -240,18 +240,60 @@ export const calcularRepartoGasto = ({
 };
 
 /**
+ * Calcula la vista previa del reparto de un gasto compartido a partir de los
+ * controles del formulario (regla, porcentaje o monto del primer integrante).
+ */
+export const calcularVistaPreviaRepartoPareja = ({
+  monto,
+  miembros = [],
+  tipoReparto = REGLAS_REPARTO.EQUITATIVO,
+  porcentajePrimero = 50,
+  montoPrimero = 0,
+  prioritarioUid = null,
+}) => {
+  const montoNumero = Math.max(0, redondearCentavos(monto));
+  const primeroUid = miembros[0]?.uid;
+  const segundoUid = miembros[1]?.uid;
+
+  const pctA = Math.min(100, Math.max(0, Number(porcentajePrimero) || 0));
+  const porcentajesManuales = primeroUid && segundoUid
+    ? { [primeroUid]: pctA, [segundoUid]: redondearCentavos(100 - pctA) }
+    : null;
+
+  const mA = Math.min(montoNumero, Math.max(0, redondearCentavos(montoPrimero)));
+  const montosManuales = primeroUid && segundoUid
+    ? { [primeroUid]: mA, [segundoUid]: redondearCentavos(montoNumero - mA) }
+    : null;
+
+  return calcularRepartoGasto({
+    monto: montoNumero,
+    miembros,
+    tipoReparto,
+    porcentajesManuales,
+    montosManuales,
+    prioritarioUid,
+  });
+};
+
+/**
  * Obtiene el reparto efectivo de un gasto ya guardado (respetando su `reparto`
- * guardado si existe y cuadra, o recalculándolo si faltara).
+ * guardado si cubre a todos los miembros actuales y cuadra, o recalculándolo
+ * si faltara o si se unió el segundo integrante después de registrar el gasto).
  */
 export const obtenerRepartoEfectivo = (gasto, miembros = []) => {
   const monto = Math.max(0, redondearCentavos(gasto?.monto || 0));
   const uids = miembros.map((m) => m.uid);
   if (gasto?.reparto && uids.length > 0) {
-    const sumaGuardada = redondearCentavos(
-      uids.reduce((acc, uid) => acc + (Number(gasto.reparto[uid]) || 0), 0),
+    const todosCubiertos = uids.every((uid) =>
+      Object.prototype.hasOwnProperty.call(gasto.reparto, uid),
     );
-    if (Math.abs(sumaGuardada - monto) <= 0.02) {
-      return Object.fromEntries(uids.map((uid) => [uid, redondearCentavos(gasto.reparto[uid] || 0)]));
+    if (todosCubiertos) {
+      const sumaGuardada = redondearCentavos(
+        uids.reduce((acc, uid) => acc + (Number(gasto.reparto[uid]) || 0), 0),
+      );
+      if (Math.abs(sumaGuardada - monto) <= 0.02) {
+        return Object.fromEntries(uids.map((uid) => [uid, redondearCentavos(gasto.reparto[uid] || 0)]));
+      }
     }
   }
   return calcularRepartoGasto({
@@ -599,19 +641,31 @@ export const construirResumenCorte = ({
   let totalGastos = 0;
   let totalFondo = 0;
   let totalPersonal = 0;
+  let cantidadGastosRegistradosEnZaldo = 0;
   const totalPorMiembro = Object.fromEntries(miembros.map((m) => [m.uid, 0]));
+  const yaRegistradoPersonalPorMiembro = Object.fromEntries(miembros.map((m) => [m.uid, 0]));
 
   const gastosDetalle = gastosPendientes.map((g) => {
     const monto = Math.max(0, redondearCentavos(g.monto || 0));
     const reparto = obtenerRepartoEfectivo(g, miembros);
     const categoria = g.categoria || "gastosFijos";
     const origenPago = g.origenPago || ORIGENES_PAGO_PAREJA.FONDO;
+    const pagador = g.pagadoPorUid || g.creadoPor || "";
+    const registroZaldo = g.yaRegistradoEnZaldoPorUid || {};
 
     totalGastos = redondearCentavos(totalGastos + monto);
     if (origenPago === ORIGENES_PAGO_PAREJA.FONDO) {
       totalFondo = redondearCentavos(totalFondo + monto);
     } else {
       totalPersonal = redondearCentavos(totalPersonal + monto);
+      if (pagador && registroZaldo[pagador] && yaRegistradoPersonalPorMiembro[pagador] !== undefined) {
+        yaRegistradoPersonalPorMiembro[pagador] = redondearCentavos(
+          yaRegistradoPersonalPorMiembro[pagador] + monto,
+        );
+      }
+    }
+    if (g.registradoDesdeZaldo || Object.values(registroZaldo).some(Boolean)) {
+      cantidadGastosRegistradosEnZaldo += 1;
     }
 
     if (!mapaCategorias.has(categoria)) {
@@ -693,6 +747,8 @@ export const construirResumenCorte = ({
     totalFondo,
     totalPersonal,
     totalPorMiembro,
+    yaRegistradoPersonalPorMiembro,
+    cantidadGastosRegistradosEnZaldo,
     porCategoria,
     gastosDetalle,
     resumenMiembros,

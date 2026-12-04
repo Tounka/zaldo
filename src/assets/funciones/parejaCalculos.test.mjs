@@ -320,3 +320,39 @@ test("helpers de periodo desplazan y formatean meses correctamente", () => {
   assert.equal(desplazarPeriodoPareja("2026-01", -1), "2025-12");
   assert.equal(formatearPeriodoLegible("2026-12"), "Diciembre 2026");
 });
+
+test("recalcula reparto si un gasto se registró antes de que el segundo integrante se uniera", () => {
+  const parejaConDos = crearParejaEjemplo();
+  const movimientos = [
+    {
+      id: "g-solo-uno",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-02",
+      categoria: "comida",
+      monto: 500,
+      origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+      pagadoPorUid: "ana",
+      yaRegistradoEnZaldoPorUid: { ana: true },
+      registradoDesdeZaldo: true,
+      tipoReparto: REGLAS_REPARTO.EQUITATIVO,
+      reparto: { ana: 500 },
+    },
+  ];
+
+  const conc = calcularConciliacionPareja({ pareja: parejaConDos, movimientos, periodo: "2026-12" });
+  assert.equal(conc.resumenPorMiembro.ana.consumoEnPeriodo, 250);
+  assert.equal(conc.resumenPorMiembro.luis.consumoEnPeriodo, 250);
+  assert.deepEqual(conc.transferenciaDirecta, {
+    deUid: "luis",
+    deNombre: "Luis",
+    paraUid: "ana",
+    paraNombre: "Ana",
+    monto: 250,
+  });
+
+  const corte = construirResumenCorte({ pareja: parejaConDos, movimientos, periodo: "2026-12", creadoPorUid: "ana" });
+  assert.equal(corte.yaRegistradoPersonalPorMiembro.ana, 500);
+  assert.equal(corte.yaRegistradoPersonalPorMiembro.luis, 0);
+  assert.equal(corte.cantidadGastosRegistradosEnZaldo, 1);
+});

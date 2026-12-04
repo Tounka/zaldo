@@ -46,6 +46,7 @@ import {
 import {
   actualizarConfiguracionPareja,
   actualizarPerfilMiembroPareja,
+  asegurarCodigoParejaIndexado,
   crearCortePareja,
   eliminarEspacioPareja,
   eliminarMovimientoPareja,
@@ -126,7 +127,7 @@ const ETIQUETAS_REPARTO = {
 };
 
 export const PaginaParejaUx = () => {
-  const { usuario, cuentas } = useAppStore();
+  const { usuario, cuentas, setParejaActiva, setInvitacionesPareja } = useAppStore();
   const formatoMoneda = useFormatoMoneda();
 
   const [cargando, setCargando] = useState(true);
@@ -166,12 +167,15 @@ export const PaginaParejaUx = () => {
         usuario.correo || usuario.email || "",
       );
       setInvitaciones(invs);
+      setInvitacionesPareja(invs);
       if (parejas.length > 0) {
         setParejaId(parejas[0].id);
         setPareja(parejas[0]);
+        setParejaActiva(parejas[0]);
       } else {
         setParejaId(null);
         setPareja(null);
+        setParejaActiva(null);
       }
     } catch (error) {
       console.error("Error al cargar gastos en pareja:", error);
@@ -183,7 +187,7 @@ export const PaginaParejaUx = () => {
     } finally {
       setCargando(false);
     }
-  }, [usuario?.uid, usuario?.correo, usuario?.email]);
+  }, [usuario?.uid, usuario?.correo, usuario?.email, setInvitacionesPareja, setParejaActiva]);
 
   useEffect(() => {
     cargarEstadoInicial();
@@ -196,9 +200,11 @@ export const PaginaParejaUx = () => {
       if (!data) {
         setPareja(null);
         setParejaId(null);
+        setParejaActiva(null);
         return;
       }
       setPareja(data);
+      setParejaActiva(data);
     });
     const unsubMovs = escucharMovimientosPareja(parejaId, setMovimientos);
     const unsubCortes = escucharCortesPareja(parejaId, setCortes);
@@ -207,7 +213,12 @@ export const PaginaParejaUx = () => {
       unsubMovs();
       unsubCortes();
     };
-  }, [parejaId]);
+  }, [parejaId, setParejaActiva]);
+
+  useEffect(() => {
+    if (!pareja?.id || (pareja.miembros?.length || 0) >= 2) return;
+    asegurarCodigoParejaIndexado(pareja, usuario?.uid);
+  }, [pareja, usuario?.uid]);
 
   // Sincroniza estado editable de configuración cuando cambia `pareja`
   useEffect(() => {
@@ -289,10 +300,13 @@ export const PaginaParejaUx = () => {
       });
       return;
     }
+    const detalleZaldo = mov.registradoDesdeZaldo && mov.cuentaPersonalNombre
+      ? ` (esto solo lo quita de Pareja; tu movimiento en ${mov.cuentaPersonalNombre} se conserva)`
+      : "";
     const { isConfirmed } = await Swal.fire({
       icon: "warning",
       title: "¿Eliminar este registro?",
-      text: `${mov.nota || mov.tipo} por ${formatoMoneda(mov.monto)}`,
+      text: `${mov.nota || mov.tipo} por ${formatoMoneda(mov.monto)}${detalleZaldo}`,
       showCancelButton: true,
       confirmButtonText: "Sí, eliminar",
       cancelButtonText: "Cancelar",
@@ -443,6 +457,7 @@ export const PaginaParejaUx = () => {
     await eliminarEspacioPareja(parejaId);
     setParejaId(null);
     setPareja(null);
+    setParejaActiva(null);
     setMovimientos([]);
     setCortes([]);
   };
@@ -464,6 +479,7 @@ export const PaginaParejaUx = () => {
           onParejaLista={(nueva) => {
             setParejaId(nueva.id);
             setPareja(nueva);
+            setParejaActiva(nueva);
           }}
           onRecargarEstado={cargarEstadoInicial}
         />
@@ -773,6 +789,7 @@ export const PaginaParejaUx = () => {
                         </TituloMovimiento>
                         <MetaMovimiento>
                           <span>{fechaCortaLegible(mov.fechaISO)}</span>
+                          {mov.cuentaOrigenNombre && <span>· Desde {mov.cuentaOrigenNombre}</span>}
                           {mov.nota && <span>· {mov.nota}</span>}
                         </MetaMovimiento>
                       </InfoMovimiento>
@@ -808,6 +825,7 @@ export const PaginaParejaUx = () => {
                         </TituloMovimiento>
                         <MetaMovimiento>
                           <span>{fechaCortaLegible(mov.fechaISO)}</span>
+                          {mov.cuentaOrigenNombre && <span>· Desde {mov.cuentaOrigenNombre}</span>}
                           {mov.nota && <span>· {mov.nota}</span>}
                         </MetaMovimiento>
                       </InfoMovimiento>
@@ -840,6 +858,7 @@ export const PaginaParejaUx = () => {
                         </TituloMovimiento>
                         <MetaMovimiento>
                           <span>{fechaCortaLegible(mov.fechaISO)}</span>
+                          {mov.cuentaOrigenNombre && <span>· Desde {mov.cuentaOrigenNombre}</span>}
                           {mov.nota && <span>· {mov.nota}</span>}
                         </MetaMovimiento>
                       </InfoMovimiento>
@@ -880,12 +899,15 @@ export const PaginaParejaUx = () => {
                         ) : (
                           <PillEstado $bg="#ede9fe" $color="#533b8f">Pendiente corte</PillEstado>
                         )}
+                        {mov.yaRegistradoEnZaldoPorUid?.[usuario?.uid] && (
+                          <PillEstado $bg="#dbeafe" $color="#1d4ed8">En tu Zaldo</PillEstado>
+                        )}
                       </TituloMovimiento>
                       <MetaMovimiento>
                         <span>{fechaCortaLegible(mov.fechaISO)}</span>
                         <span>
                           · {mov.origenPago === ORIGENES_PAGO_PAREJA.PERSONAL
-                            ? `Pagó ${nombresPorUid[mov.pagadoPorUid] || "uno"} (personal)`
+                            ? `Pagó ${nombresPorUid[mov.pagadoPorUid] || "uno"}${mov.cuentaPersonalNombre ? ` (${mov.cuentaPersonalNombre})` : " (personal)"}`
                             : "Pagado del fondo común"}
                         </span>
                         <span>· {ETIQUETAS_REPARTO[mov.tipoReparto] || "50/50"}: {resumenReparto}</span>
@@ -1395,6 +1417,7 @@ export const PaginaParejaUx = () => {
         parejaId={parejaId}
         miembros={miembros}
         miUid={usuario?.uid}
+        cuentasUsuario={cuentas}
         reglaPorDefecto={pareja.reglaRepartoPorDefecto}
         periodoActual={periodo}
         gastoEditar={gastoEditar}
@@ -1408,6 +1431,7 @@ export const PaginaParejaUx = () => {
         resumenPorMiembro={conciliacion?.resumenPorMiembro}
         miUid={usuario?.uid}
         cuentasUsuario={cuentas}
+        cuentaAportePreferidaId={miPerfilPareja.cuentaAporteId || ""}
         periodoActual={periodo}
         modoInicial={modoAporte}
         liquidacionSugerida={liquidacionSugeridaModal}

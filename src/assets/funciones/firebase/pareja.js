@@ -7,12 +7,13 @@ import {
   getDocs,
   onSnapshot,
   query,
+  setDoc,
   Timestamp,
   updateDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
-import { db } from "./dbFirebase";
+import { auth, db } from "./dbFirebase";
 import {
   REGLAS_REPARTO,
   extraerPeriodoDeFechaISO,
@@ -22,6 +23,7 @@ import {
 
 const parejasCol = () => collection(db, "parejas");
 const parejaDoc = (parejaId) => doc(db, "parejas", parejaId);
+const codigoDoc = (codigo) => doc(db, "parejasCodigos", codigo);
 const movimientosCol = (parejaId) => collection(db, "parejas", parejaId, "movimientos");
 const movimientoDoc = (parejaId, movId) => doc(db, "parejas", parejaId, "movimientos", movId);
 const cortesCol = (parejaId) => collection(db, "parejas", parejaId, "cortes");
@@ -47,16 +49,19 @@ export const obtenerEstadoParejaUsuario = async (uid, correo = "") => {
     getDocs(query(parejasCol(), where("invitadoUid", "==", uid))),
   ];
 
-  const correoLimpio = String(correo || "").trim().toLowerCase();
-  if (correoLimpio) {
-    consultas.push(getDocs(query(parejasCol(), where("invitadoCorreo", "==", correoLimpio))));
-  }
+  const correoToken = String(auth.currentUser?.email || correo || "").trim().toLowerCase();
+  const consultaPorCorreo = correoToken
+    ? getDocs(query(parejasCol(), where("invitadoCorreo", "==", correoToken))).catch((err) => {
+      console.warn("Consulta de invitaciones por correo omitida:", err?.code || err?.message);
+      return { docs: [] };
+    })
+    : Promise.resolve({ docs: [] });
 
-  const resultados = await Promise.all(consultas);
-  const parejas = resultados[0].docs.map((d) => ({ id: d.id, ...d.data() }));
+  const [snapMiembro, snapInvUid, snapInvCorreo] = await Promise.all([...consultas, consultaPorCorreo]);
+  const parejas = snapMiembro.docs.map((d) => ({ id: d.id, ...d.data() }));
 
   const mapaInv = new Map();
-  resultados.slice(1).forEach((snap) => {
+  [snapInvUid, snapInvCorreo].forEach((snap) => {
     snap.docs.forEach((d) => {
       const data = { id: d.id, ...d.data() };
       const yaEsMiembro = Array.isArray(data.miembros) && data.miembros.includes(uid);
@@ -89,10 +94,12 @@ export const crearEspacioPareja = async ({
   const ahora = Timestamp.now();
   const correoCreador = String(creador.correo || creador.email || "").trim().toLowerCase();
   const invitadoCorreo = invitado?.correo || invitado?.email || invitado?.correoVisible || "";
+  const codigoInvitacion = generarCodigoInvitacion();
+  const nuevoDocRef = doc(parejasCol());
 
   const nuevoEspacio = {
     nombre: String(nombre || "Gastos en pareja").trim() || "Gastos en pareja",
-    codigoInvitacion: generarCodigoInvitacion(),
+    codigoInvitacion,
     estado: "esperando",
     miembros: [creador.uid],
     invitadoUid: invitado?.uid || null,
@@ -115,8 +122,38 @@ export const crearEspacioPareja = async ({
     },
   };
 
-  const docRef = await addDoc(parejasCol(), nuevoEspacio);
-  return { id: docRef.id, ...nuevoEspacio };
+  const batch = writeBatch(db);
+  batch.set(nuevoDocRef, nuevoEspacio);
+  batch.set(codigoDoc(codigoInvitacion), {
+    codigo: codigoInvitacion,
+    parejaId: nuevoDocRef.id,
+    creadoPor: creador.uid,
+    fechaCreacion: ahora,
+  });
+  await batch.commit();
+
+  return { id: nuevoDocRef.id, ...nuevoEspacio };
+};
+
+/**
+ * Garantiza que un espacio en espera tenga su código registrado en `parejasCodigos`
+ * (útil si el espacio se creó antes de existir el índice).
+ */
+export const asegurarCodigoParejaIndexado = async (pareja, uid) => {
+  if (!pareja?.id || !pareja?.codigoInvitacion || pareja.estado !== "esperando") return;
+  if (uid && pareja.creadoPor !== uid) return;
+  const codigo = String(pareja.codigoInvitacion).trim().toUpperCase();
+  if (!codigo) return;
+  try {
+    await setDoc(codigoDoc(codigo), {
+      codigo,
+      parejaId: pareja.id,
+      creadoPor: pareja.creadoPor,
+      fechaCreacion: pareja.fechaCreacion || Timestamp.now(),
+    }, { merge: true });
+  } catch (error) {
+    console.warn("No se pudo asegurar índice del código de pareja:", error);
+  }
 };
 
 /**
@@ -126,16 +163,24 @@ export const buscarParejaPorCodigo = async (codigo) => {
   const limpio = String(codigo || "").trim().toUpperCase();
   if (!limpio) return null;
 
-  const snap = await getDocs(
-    query(
-      parejasCol(),
-      where("codigoInvitacion", "==", limpio),
-      where("estado", "==", "esperando"),
-    ),
-  );
-  if (snap.empty) return null;
-  const primero = snap.docs[0];
-  return { id: primero.id, ...primero.data() };
+  const codigoSnap = await getDoc(codigoDoc(limpio));
+  if (!codigoSnap.exists()) return null;
+
+  const parejaId = codigoSnap.data()?.parejaId;
+  if (!parejaId) return null;
+
+  try {
+    const snap = await getDoc(parejaDoc(parejaId));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (data.estado !== "esperando" || (data.miembros?.length || 0) >= 2) {
+      return null;
+    }
+    return { id: snap.id, ...data };
+  } catch (error) {
+    if (error?.code === "permission-denied") return null;
+    throw error;
+  }
 };
 
 /**
@@ -232,6 +277,9 @@ export const invitarParejaEnEspacio = async (parejaId, invitado) => {
 
 export const eliminarEspacioPareja = async (parejaId) => {
   if (!parejaId) return;
+  const parejaSnap = await getDoc(parejaDoc(parejaId));
+  const codigo = parejaSnap.exists() ? parejaSnap.data()?.codigoInvitacion : null;
+
   // Limpia subcolecciones en lotes antes de borrar el documento principal.
   const [movsSnap, cortesSnap] = await Promise.all([
     getDocs(movimientosCol(parejaId)),
@@ -242,6 +290,9 @@ export const eliminarEspacioPareja = async (parejaId) => {
     const batch = writeBatch(db);
     refs.slice(i, i + 400).forEach((r) => batch.delete(r));
     await batch.commit();
+  }
+  if (codigo) {
+    await deleteDoc(codigoDoc(String(codigo).trim().toUpperCase())).catch(() => {});
   }
   await deleteDoc(parejaDoc(parejaId));
 };
@@ -306,7 +357,12 @@ export const escucharCortesPareja = (parejaId, alCambiar, alError) => {
 
 // ── Movimientos compartidos (aportes, gastos, retiros, liquidaciones) ──
 
-export const agregarMovimientoPareja = async (parejaId, movimiento) => {
+export const generarIdMovimientoPareja = (parejaId) => {
+  if (!parejaId) return "";
+  return doc(movimientosCol(parejaId)).id;
+};
+
+export const agregarMovimientoPareja = async (parejaId, movimiento, idDocumento = null) => {
   if (!parejaId) throw new Error("Espacio de pareja no válido.");
   const fechaISO = movimiento.fechaISO || new Date().toISOString().slice(0, 10);
   const periodo = movimiento.periodo || extraerPeriodoDeFechaISO(fechaISO);
@@ -318,8 +374,26 @@ export const agregarMovimientoPareja = async (parejaId, movimiento) => {
     fecha: Timestamp.now(),
     corteId: movimiento.corteId || null,
   };
+  if (idDocumento) {
+    const ref = movimientoDoc(parejaId, idDocumento);
+    await setDoc(ref, payload);
+    return { id: idDocumento, ...payload };
+  }
   const docRef = await addDoc(movimientosCol(parejaId), payload);
   return { id: docRef.id, ...payload };
+};
+
+export const eliminarMovimientoParejaSiSinCorte = async (parejaId, movId) => {
+  if (!parejaId || !movId) return;
+  try {
+    const ref = movimientoDoc(parejaId, movId);
+    const snap = await getDoc(ref);
+    if (snap.exists() && !snap.data()?.corteId) {
+      await deleteDoc(ref);
+    }
+  } catch (error) {
+    console.warn("No se pudo limpiar el movimiento en pareja:", error);
+  }
 };
 
 export const editarMovimientoPareja = async (parejaId, movId, cambios = {}) => {

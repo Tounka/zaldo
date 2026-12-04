@@ -637,3 +637,155 @@ export const CheckboxFila = styled.label`
     flex-shrink: 0;
   }
 `;
+
+export const MontoHeroPareja = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 16px;
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  background: #ffffff;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+
+  &:focus-within {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.14);
+  }
+
+  span.moneda {
+    font-size: 24px;
+    font-weight: 800;
+    color: #6366f1;
+  }
+
+  input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-size: 25px;
+    font-weight: 800;
+    color: #0f172a;
+    font-family: "SF Mono", "Fira Code", ui-monospace, monospace;
+
+    &::placeholder {
+      color: #cbd5e1;
+    }
+  }
+`;
+
+export const FilaFechaPareja = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+`;
+
+export const ChipFechaPareja = styled.button`
+  padding: 6px 11px;
+  border: 1px solid ${({ $activo }) => ($activo ? "#6366f1" : "#cbd5e1")};
+  border-radius: 999px;
+  background: ${({ $activo }) => ($activo ? "#eef2ff" : "#ffffff")};
+  color: ${({ $activo }) => ($activo ? "#4338ca" : "#64748b")};
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #6366f1;
+  }
+`;
+
+export const InputFechaPareja = styled.input`
+  flex: 1 1 130px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #f8fafc;
+  color: #0f172a;
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+
+  &:focus {
+    border-color: #6366f1;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  }
+`;
+
+export const GrupoPillsPareja = styled.div`
+  display: grid;
+  grid-template-columns: repeat(${({ $cols = 2 }) => $cols}, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 480px) {
+    grid-template-columns: ${({ $cols = 2 }) => ($cols > 2 ? "1fr" : "repeat(2, minmax(0, 1fr))")};
+  }
+`;
+
+export const PillOpcionPareja = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid ${({ $activo }) => ($activo ? "#6366f1" : "#cbd5e1")};
+  border-radius: 10px;
+  background: ${({ $activo }) => ($activo ? "#ede9fe" : "#ffffff")};
+  color: ${({ $activo }) => ($activo ? "#4338ca" : "#475569")};
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #6366f1;
+  }
+`;
+
+export const InputConIconoPareja = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  transition: all 0.2s ease;
+
+  &:focus-within {
+    border-color: #6366f1;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  }
+
+  svg {
+    color: #6366f1;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  input {
+    width: 100%;
+    border: none;
+    outline: none;
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    color: #0f172a;
+
+    &::placeholder {
+      color: #94a3b8;
+    }
+  }
+`;

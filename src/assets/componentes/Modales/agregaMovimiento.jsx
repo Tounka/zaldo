@@ -25,9 +25,23 @@ import {
   FaUniversity,
   FaExchangeAlt,
   FaThLarge,
+  FaHeart,
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { registrarMovimiento } from "../../funciones/registrarMovimientos";
+import {
+  ORIGENES_PAGO_PAREJA,
+  REGLAS_REPARTO,
+  TIPOS_MOVIMIENTO_PAREJA,
+  calcularVistaPreviaRepartoPareja,
+  extraerPeriodoDeFechaISO,
+  obtenerMiembrosNormalizados,
+  redondearCentavos,
+} from "../../funciones/parejaCalculos";
+import {
+  agregarMovimientoPareja,
+  generarIdMovimientoPareja,
+} from "../../funciones/firebase/pareja";
 import {
   fechaLocalISO,
   fechaLocalISOConDesfase,
@@ -687,6 +701,61 @@ const TarjetaGastoExtraordinario = styled(TarjetaGastoPersonal)`
   }
 `;
 
+const TarjetaGastoPareja = styled(TarjetaGastoPersonal)`
+  border-color: ${({ $checked }) => ($checked ? "#ec4899" : "#e2e8f0")};
+  background: ${({ $checked }) => ($checked ? "#fdf2f8" : "#ffffff")};
+
+  &:hover {
+    border-color: #db2777;
+  }
+`;
+
+const PanelParejaInline = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #fbcfe8;
+  background: #fdf2f8;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #9d174d;
+  }
+
+  select,
+  input {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #f9a8d4;
+    border-radius: 9px;
+    background: #ffffff;
+    color: #1e293b;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    box-sizing: border-box;
+    outline: none;
+  }
+`;
+
+const ResumenParejaInline = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: #831843;
+`;
+
 const InfoPersonal = styled.div`
   display: flex;
   flex-direction: column;
@@ -713,6 +782,10 @@ const TituloPersonal = styled.span`
 
 const TituloExtraordinario = styled(TituloPersonal)`
   color: ${({ $checked }) => ($checked ? "#a46108" : "#334155")};
+`;
+
+const TituloPareja = styled(TituloPersonal)`
+  color: ${({ $checked }) => ($checked ? "#9d174d" : "#334155")};
 `;
 
 const SubtituloPersonal = styled.span`
@@ -848,7 +921,7 @@ const GRUPOS_CUENTA = [
 ======================= */
 
 export const ModalAgregarMovimiento = () => {
-  const { usuario, cuentas, preferencias } = useAppStore();
+  const { usuario, cuentas, preferencias, parejaActiva } = useAppStore();
   const {
     isOpenAgregarMovimiento,
     cuentasParaMovimiento,
@@ -911,6 +984,11 @@ export const ModalAgregarMovimiento = () => {
     return errors;
   };
 
+  const miembrosPareja = useMemo(
+    () => (parejaActiva ? obtenerMiembrosNormalizados(parejaActiva) : []),
+    [parejaActiva]
+  );
+
   const initialValues = {
     cuentaAsociada: cuentaSeleccionada?.id || "",
     nombreCuenta: cuentaSeleccionada?.nombre || "",
@@ -919,6 +997,10 @@ export const ModalAgregarMovimiento = () => {
     nota: "",
     esPersonal: Boolean(preferencias.gastoPersonalPorDefecto),
     esExtraordinario: false,
+    enPareja: false,
+    tipoRepartoPareja: parejaActiva?.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO,
+    porcentajePrimeroPareja: "50",
+    montoPrimeroPareja: "",
     fechaMovimiento: fechaLocalISO(),
     tipoDeMovimiento: "gasto",
     pagoAMeses:
@@ -938,13 +1020,75 @@ export const ModalAgregarMovimiento = () => {
     setIsSubmitting(true);
 
     try {
+      const subirAPareja =
+        values.tipoDeMovimiento === "gasto"
+        && Boolean(values.enPareja)
+        && Boolean(parejaActiva?.id);
+      const parejaMovId = subirAPareja
+        ? generarIdMovimientoPareja(parejaActiva.id)
+        : "";
+
       const resultado = await registrarMovimiento({
-        valores: values,
+        valores: {
+          ...values,
+          ...(subirAPareja
+            ? { parejaId: parejaActiva.id, parejaMovimientoId: parejaMovId }
+            : {}),
+        },
         cuenta: cuentaSeleccionada,
         uid: usuario.uid,
       });
 
       if (resultado) {
+        if (subirAPareja) {
+          try {
+            const montoGasto = Math.max(0, redondearCentavos(values.monto));
+            const fechaISO = values.fechaMovimiento || fechaLocalISO();
+            const tipoReparto = values.tipoRepartoPareja || parejaActiva.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO;
+            const vistaPrevia = calcularVistaPreviaRepartoPareja({
+              monto: montoGasto,
+              miembros: miembrosPareja,
+              tipoReparto,
+              porcentajePrimero: values.porcentajePrimeroPareja,
+              montoPrimero: values.montoPrimeroPareja,
+              prioritarioUid: usuario.uid,
+            });
+
+            await agregarMovimientoPareja(
+              parejaActiva.id,
+              {
+                tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+                monto: montoGasto,
+                categoria: values.categoria || "gastosFijos",
+                fechaISO,
+                periodo: extraerPeriodoDeFechaISO(fechaISO),
+                nota: String(values.nota || "").trim(),
+                origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+                pagadoPorUid: usuario.uid,
+                cuentaPersonalId: cuentaSeleccionada.id,
+                cuentaPersonalNombre: cuentaSeleccionada.nombre,
+                pagoAMeses:
+                  cuentaSeleccionada.tipoDeCuenta === "credito"
+                    ? (values.pagoAMeses || null)
+                    : null,
+                yaRegistradoEnZaldoPorUid: { [usuario.uid]: true },
+                registradoDesdeZaldo: true,
+                tipoReparto,
+                reparto: vistaPrevia.reparto,
+                porcentajesReparto: vistaPrevia.porcentajes,
+                creadoPor: usuario.uid,
+              },
+              parejaMovId,
+            );
+          } catch (errorPareja) {
+            console.error("El gasto se guardó en tu cuenta, pero falló la copia a pareja:", errorPareja);
+            avisarError(
+              "Tu gasto personal sí se guardó, pero no se pudo subir al espacio de pareja.",
+              errorPareja,
+            );
+          }
+        }
+
         // Se toma antes de cerrar, porque cerrar limpia el callback del store
         const callbackGuardado = alGuardarMovimiento;
         callbackGuardado?.(resultado.movimiento);
@@ -1005,6 +1149,9 @@ export const ModalAgregarMovimiento = () => {
                 onVolverPaso1={() => setCuentaSeleccionada(null)}
                 isSubmitting={isSubmitting}
                 ordenarPorUso={preferencias.ordenarCategoriasPorUso}
+                parejaActiva={parejaActiva}
+                miembrosPareja={miembrosPareja}
+                miUid={usuario?.uid}
               />
             )}
           </Formik>
@@ -1221,6 +1368,9 @@ const FormularioContenido = ({
   onCambiarCuenta,
   isSubmitting,
   ordenarPorUso,
+  parejaActiva,
+  miembrosPareja = [],
+  miUid,
 }) => {
   const { values, setFieldValue, errors, touched } = useFormikContext();
   const [desplegadoCategorias, setDesplegadoCategorias] = useState(false);
@@ -1239,6 +1389,27 @@ const FormularioContenido = ({
   const esGasto = values.tipoDeMovimiento === "gasto";
   const mostrarPagoAMeses =
     cuentaSeleccionada?.tipoDeCuenta === "credito" && esGasto;
+  const vistaPreviaPareja = useMemo(() => {
+    if (!esGasto || !values.enPareja || !parejaActiva) return null;
+    return calcularVistaPreviaRepartoPareja({
+      monto: values.monto,
+      miembros: miembrosPareja,
+      tipoReparto: values.tipoRepartoPareja,
+      porcentajePrimero: values.porcentajePrimeroPareja,
+      montoPrimero: values.montoPrimeroPareja,
+      prioritarioUid: miUid,
+    });
+  }, [
+    esGasto,
+    values.enPareja,
+    values.monto,
+    values.tipoRepartoPareja,
+    values.porcentajePrimeroPareja,
+    values.montoPrimeroPareja,
+    parejaActiva,
+    miembrosPareja,
+    miUid,
+  ]);
   return (
     <FormularioStyled>
       <SelectorCuentaDesplegable
@@ -1398,6 +1569,87 @@ const FormularioContenido = ({
               <FaRegClock /> A Meses (MSI)
             </PillMSI>
           </GrupoPillsMSI>
+        </CampoWrapper>
+      )}
+
+      {/* Subir automáticamente a Gastos en pareja */}
+      {esGasto && parejaActiva && !desplegadoCategorias && (
+        <CampoWrapper>
+          <TarjetaGastoPareja $checked={values.enPareja}>
+            <InfoPersonal>
+              <TituloPareja $checked={values.enPareja}>
+                <FaHeart /> Gasto en pareja ({parejaActiva.nombre || "Compartido"})
+              </TituloPareja>
+              <SubtituloPersonal>
+                Se anota en tu cuenta y también se sube a Pareja para repartir al corte
+              </SubtituloPersonal>
+            </InfoPersonal>
+            <SwitchTrack $checked={values.enPareja}>
+              <Field type="checkbox" name="enPareja" />
+            </SwitchTrack>
+          </TarjetaGastoPareja>
+
+          {values.enPareja && (
+            <PanelParejaInline>
+              <label>
+                Cómo se reparte en pareja
+                <select
+                  value={values.tipoRepartoPareja}
+                  onChange={(e) => setFieldValue("tipoRepartoPareja", e.target.value)}
+                >
+                  <option value={REGLAS_REPARTO.EQUITATIVO}>50% / 50% (Partes iguales)</option>
+                  <option value={REGLAS_REPARTO.PROPORCIONAL}>Proporcional a sus aportes</option>
+                  <option value={REGLAS_REPARTO.PORCENTAJE}>Porcentaje manual</option>
+                  <option value={REGLAS_REPARTO.MONTO}>Montos exactos</option>
+                </select>
+              </label>
+
+              {values.tipoRepartoPareja === REGLAS_REPARTO.PORCENTAJE && miembrosPareja.length === 2 && (
+                <label>
+                  % para {miembrosPareja[0].nombre} (el resto para {miembrosPareja[1].nombre})
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value={values.porcentajePrimeroPareja}
+                    onChange={(e) => setFieldValue("porcentajePrimeroPareja", e.target.value)}
+                  />
+                </label>
+              )}
+
+              {values.tipoRepartoPareja === REGLAS_REPARTO.MONTO && miembrosPareja.length === 2 && (
+                <label>
+                  Monto para {miembrosPareja[0].nombre} (el resto para {miembrosPareja[1].nombre})
+                  <input
+                    type="number"
+                    min="0"
+                    max={Number(values.monto) || undefined}
+                    step="0.01"
+                    value={values.montoPrimeroPareja}
+                    onChange={(e) => setFieldValue("montoPrimeroPareja", e.target.value)}
+                  />
+                </label>
+              )}
+
+              <ResumenParejaInline>
+                {miembrosPareja.length >= 2 && vistaPreviaPareja ? (
+                  <>
+                    <span>Reparto estimado:</span>
+                    <strong>
+                      {miembrosPareja
+                        .map((m) => `${m.nombre.split(" ")[0]}: ${formatearMoneda(vistaPreviaPareja.reparto[m.uid] ?? 0)}`)
+                        .join(" · ")}
+                    </strong>
+                  </>
+                ) : (
+                  <span>
+                    Se guardará como pagado por ti y se repartirá automáticamente cuando tu pareja se enlace.
+                  </span>
+                )}
+              </ResumenParejaInline>
+            </PanelParejaInline>
+          )}
         </CampoWrapper>
       )}
 

@@ -66,6 +66,14 @@ export const agregarMovimiento = async (values, uid) => {
       esExtraordinario: values.tipoDeMovimiento === "gasto" && Boolean(values?.esExtraordinario),
     };
 
+    if (values?.parejaId) {
+      movimientoAEnviar.enPareja = true;
+      movimientoAEnviar.parejaId = values.parejaId;
+      if (values?.parejaMovimientoId) {
+        movimientoAEnviar.parejaMovimientoId = values.parejaMovimientoId;
+      }
+    }
+
     await _upsertMovimiento(ref, movimientoAEnviar);
     return { ...movimientoAEnviar };
   } catch (error) {

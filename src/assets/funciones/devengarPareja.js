@@ -210,8 +210,9 @@ export const revertirDevengoCorte = async ({ parejaId, corte, uid }) => {
 };
 
 /**
- * Opcionalmente registra el aporte al fondo compartido como salida/transferencia
- * en una cuenta personal del usuario en Zaldo para mantener sus saldos cuadrados.
+ * Opcionalmente registra el aporte al fondo compartido (o liquidación) como
+ * salida/transferencia en una cuenta personal (p. ej. débito) en Zaldo para
+ * mantener sus saldos cuadrados al instante.
  */
 export const descontarAporteDeCuentaPersonal = async ({
   cuenta,
@@ -219,14 +220,19 @@ export const descontarAporteDeCuentaPersonal = async ({
   nota,
   fechaISO,
   uid,
+  esLiquidacion = false,
 }) => {
   if (!cuenta?.id || !uid || Number(monto) <= 0) return null;
+  const prefijo = esLiquidacion ? "Liquidación pareja" : "Aporte fondo pareja";
+  const notaDefecto = esLiquidacion
+    ? "Liquidación de gastos compartidos en pareja"
+    : "Aporte al fondo compartido en pareja";
   return registrarMovimiento({
     valores: {
       monto: redondearCentavos(monto),
       tipoDeMovimiento: "gasto",
       categoria: "transferencia",
-      nota: nota ? `Aporte fondo pareja · ${nota}` : "Aporte al fondo compartido en pareja",
+      nota: nota ? `${prefijo} · ${nota}` : notaDefecto,
       fechaMovimiento: fechaISO || fechaLocalISO(),
       esPersonal: false,
       esExtraordinario: false,

@@ -129,15 +129,15 @@ service cloud.firestore {
     // Solo los miembros pueden operar el espacio, sus movimientos y sus cortes;
     // un invitado o quien tenga el código puede leer el espacio en espera para unirse.
     function esMiembroPareja(pareja) {
-      return signedIn() && pareja.miembros is list && request.auth.uid in pareja.miembros;
+      return signedIn() && request.auth.uid in pareja.miembros;
     }
 
     function esInvitadoPareja(pareja) {
       return signedIn() && (
         pareja.invitadoUid == request.auth.uid
-        || (pareja.invitadoCorreo is string
-            && request.auth.token.email is string
-            && pareja.invitadoCorreo == request.auth.token.email)
+        || (request.auth.token.email is string
+            && (pareja.invitadoCorreo == request.auth.token.email
+                || pareja.invitadoCorreo == request.auth.token.email.lower()))
       );
     }
 
@@ -150,6 +150,8 @@ service cloud.firestore {
 
     function seUneComoSegundoMiembro() {
       return estaEsperandoSegundoMiembro(resource.data)
+        && !(request.auth.uid in resource.data.miembros)
+        && request.resource.data.estado == 'activa'
         && request.resource.data.miembros is list
         && request.resource.data.miembros.size() == 2
         && request.auth.uid in request.resource.data.miembros
@@ -165,12 +167,30 @@ service cloud.firestore {
         && request.resource.data.invitadoCorreo == null;
     }
 
+    // Índice público de búsqueda por código (solo get por código exacto, sin listar)
+    // para evitar consultas `list` sobre /parejas con reglas de .size() == 1.
+    match /parejasCodigos/{codigo} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.parejaId is string
+        && request.resource.data.codigo == codigo;
+      allow delete: if signedIn() && (
+        resource.data.creadoPor == request.auth.uid
+        || request.auth.uid in get(/databases/$(database)/documents/parejas/$(resource.data.parejaId)).data.miembros
+      );
+    }
+
     match /parejas/{parejaId} {
-      allow read: if esMiembroPareja(resource.data)
+      allow get: if esMiembroPareja(resource.data)
         || esInvitadoPareja(resource.data)
         || estaEsperandoSegundoMiembro(resource.data);
+      allow list: if esMiembroPareja(resource.data)
+        || esInvitadoPareja(resource.data);
       allow create: if signedIn()
         && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.estado == 'esperando'
         && request.resource.data.miembros is list
         && request.resource.data.miembros.size() == 1
         && request.auth.uid in request.resource.data.miembros;

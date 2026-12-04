@@ -11,9 +11,10 @@ import { obtenerPerfilAutenticado } from "./assets/funciones/firebase/usuario";
 import { precargarTopo } from "./assets/componentes/topo/topoAssets";
 import { FONDOS_TARJETAS } from "./assets/funciones/fondosTarjetas";
 import { escucharCuentas } from "./assets/funciones/firebase/cuentas";
+import { escucharPareja } from "./assets/funciones/firebase/pareja";
 
 function App() {
-  const { usuario, cargarDatos, setUsuario } = useAppStore();
+  const { usuario, parejaActiva, cargarDatos, setUsuario, setParejaActiva } = useAppStore();
   const { abrirAgregarMovimiento } = useModalStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -82,6 +83,13 @@ function App() {
       });
     });
   }, [usuario?.uid]);
+
+  useEffect(() => {
+    if (!usuario?.uid || !parejaActiva?.id || auth.currentUser?.uid !== usuario.uid) return undefined;
+    return escucharPareja(parejaActiva.id, (remota) => {
+      setParejaActiva(remota);
+    });
+  }, [usuario?.uid, parejaActiva?.id, setParejaActiva]);
 
   /*
    * Acceso directo de la PWA (?nuevoMovimiento=1): abre el modal de captura y

@@ -45,6 +45,9 @@ export const ModalDevengarCorte = ({
   const [fechaISO, setFechaISO] = useState(fechaLocalISO());
   const [procesando, setProcesando] = useState(false);
 
+  const yaRegistradoEnZaldo = Number(corte?.yaRegistradoPersonalPorMiembro?.[miUid] || 0);
+  const totalADevengar = Number(corte?.totalPorMiembro?.[miUid] || 0);
+
   useEffect(() => {
     if (!isOpen) return;
     const preferida = cuentasUsuario.find((c) => c.id === cuentaPreferidaId)
@@ -53,9 +56,11 @@ export const ModalDevengarCorte = ({
       || null;
     setCuentaSeleccionada(preferida);
     setModoAgrupacion("categoria");
-    setAfectarSaldo(true);
+    // Si ya registraste pagos personales directos en Zaldo por al menos tu parte,
+    // no descontamos saldo otra vez por defecto para evitar cobros dobles.
+    setAfectarSaldo(yaRegistradoEnZaldo < totalADevengar || yaRegistradoEnZaldo === 0);
     setFechaISO(fechaLocalISO());
-  }, [isOpen, cuentasUsuario, cuentaPreferidaId]);
+  }, [isOpen, cuentasUsuario, cuentaPreferidaId, yaRegistradoEnZaldo, totalADevengar]);
 
   const movimientosPreview = useMemo(() => (
     construirMovimientosDevengo({
@@ -66,8 +71,6 @@ export const ModalDevengarCorte = ({
       etiquetasCategorias: etiquetasCategoriasMap,
     })
   ), [corte, miUid, modoAgrupacion, fechaISO]);
-
-  const totalADevengar = Number(corte?.totalPorMiembro?.[miUid] || 0);
 
   const handleConfirmar = async (e) => {
     e.preventDefault();
@@ -161,7 +164,9 @@ export const ModalDevengarCorte = ({
                 <span>
                   <strong>Descontar del saldo de la tarjeta/cuenta seleccionada</strong>
                   <br />
-                  Desmárcalo si ya descontaste tu 50% de salario al depositarlo al fondo y solo quieres que aparezcan tus gastos por categoría en tus reportes.
+                  {yaRegistradoEnZaldo > 0
+                    ? `Ya registraste ${formatoMoneda(yaRegistradoEnZaldo)} directo desde tus cuentas en Zaldo durante este corte; déjalo desmarcado si no quieres volver a descontar saldo.`
+                    : "Desmárcalo si ya descontaste tu aporte al depositarlo al fondo y solo quieres que aparezcan tus gastos por categoría en tus reportes."}
                 </span>
               </CheckboxFila>
             </CampoModalCompleto>

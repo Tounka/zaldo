@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { FaHandHoldingUsd, FaPiggyBank } from "react-icons/fa";
+import { useEffect, useMemo, useState } from "react";
+import { FaHandHoldingUsd, FaPen, FaPiggyBank } from "react-icons/fa";
 import Swal from "sweetalert2";
 import {
   ModalGenerico,
@@ -9,14 +9,17 @@ import {
   CampoModalCompleto,
 } from "../../../componentes/Modales/ModalGenerico";
 import { SelectorCuentaDesplegable } from "../../../componentes/cuentas/SelectorCuentaDesplegable";
-import { fechaLocalISO } from "../../../funciones/utils/fechas";
+import { fechaLocalISO, fechaLocalISOConDesfase } from "../../../funciones/utils/fechas";
 import { useFormatoMoneda } from "../../../funciones/utils/moneda";
 import {
   TIPOS_MOVIMIENTO_PAREJA,
   extraerPeriodoDeFechaISO,
   redondearCentavos,
 } from "../../../funciones/parejaCalculos";
-import { agregarMovimientoPareja } from "../../../funciones/firebase/pareja";
+import {
+  agregarMovimientoPareja,
+  actualizarPerfilMiembroPareja,
+} from "../../../funciones/firebase/pareja";
 import { descontarAporteDeCuentaPersonal } from "../../../funciones/devengarPareja";
 import {
   BtnPrimario,
@@ -24,9 +27,20 @@ import {
   CajaResumenModal,
   CampoGrupo,
   CheckboxFila,
-  InputCampo,
+  ChipFechaPareja,
+  FilaFechaPareja,
+  InputConIconoPareja,
+  InputFechaPareja,
+  MontoHeroPareja,
   SelectCampo,
 } from "../estilos";
+
+const PRIORIDAD_CUENTA_ORIGEN = {
+  debito: 0,
+  efectivo: 1,
+  inversion: 2,
+  credito: 3,
+};
 
 export const ModalAporteFondo = ({
   isOpen,
@@ -36,6 +50,7 @@ export const ModalAporteFondo = ({
   resumenPorMiembro = {},
   miUid,
   cuentasUsuario = [],
+  cuentaAportePreferidaId = "",
   periodoActual,
   modoInicial = TIPOS_MOVIMIENTO_PAREJA.APORTE,
   liquidacionSugerida = null,
@@ -52,6 +67,15 @@ export const ModalAporteFondo = ({
   const [cuentaOrigen, setCuentaOrigen] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
+  const cuentasOrdenadas = useMemo(() => (
+    [...cuentasUsuario].sort((a, b) => {
+      const prioA = PRIORIDAD_CUENTA_ORIGEN[a?.tipoDeCuenta] ?? 9;
+      const prioB = PRIORIDAD_CUENTA_ORIGEN[b?.tipoDeCuenta] ?? 9;
+      if (prioA !== prioB) return prioA - prioB;
+      return Number(b?.saldoALaFecha || 0) - Number(a?.saldoALaFecha || 0);
+    })
+  ), [cuentasUsuario]);
+
   useEffect(() => {
     if (!isOpen) return;
     const hoy = fechaLocalISO();
@@ -59,10 +83,17 @@ export const ModalAporteFondo = ({
       ? `${periodoActual}-01`
       : hoy;
 
+    const preferida = cuentasOrdenadas.find((c) => c.id === cuentaAportePreferidaId)
+      || cuentasOrdenadas.find((c) => c.tipoDeCuenta === "debito")
+      || cuentasOrdenadas.find((c) => c.tipoDeCuenta === "efectivo")
+      || cuentasOrdenadas[0]
+      || null;
+    const esLiquida = preferida && ["debito", "efectivo"].includes(preferida.tipoDeCuenta);
+
     setTipo(modoInicial || TIPOS_MOVIMIENTO_PAREJA.APORTE);
     setFechaISO(fechaSugerida);
-    setDescontarEnZaldo(false);
-    setCuentaOrigen(cuentasUsuario.find((c) => c.tipoDeCuenta !== "credito") || cuentasUsuario[0] || null);
+    setCuentaOrigen(preferida);
+    setDescontarEnZaldo(Boolean(esLiquida));
 
     if (modoInicial === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && liquidacionSugerida) {
       setDeUid(liquidacionSugerida.deUid);
@@ -77,12 +108,27 @@ export const ModalAporteFondo = ({
       setParaUid(otro);
       const faltante = resumenPorMiembro?.[activo]?.faltanteAporteMes || 0;
       setMonto(modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE && faltante > 0 ? String(faltante) : "");
-      setNota(modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE ? "Aporte mensual (50% salario)" : "");
+      setNota(modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE ? "Aporte mensual al fondo" : "");
     }
-  }, [isOpen, modoInicial, miUid, miembros, resumenPorMiembro, cuentasUsuario, periodoActual, liquidacionSugerida]);
+  }, [
+    isOpen,
+    modoInicial,
+    miUid,
+    miembros,
+    resumenPorMiembro,
+    cuentasOrdenadas,
+    cuentaAportePreferidaId,
+    periodoActual,
+    liquidacionSugerida,
+  ]);
 
   const infoMiembro = resumenPorMiembro?.[miembroUid];
   const montoNumero = Math.max(0, redondearCentavos(monto));
+
+  const puedeDescontarDeZaldo = cuentasOrdenadas.length > 0 && (
+    (tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE && miembroUid === miUid)
+    || (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && deUid === miUid)
+  );
 
   const handleGuardar = async (e) => {
     e.preventDefault();
@@ -107,33 +153,37 @@ export const ModalAporteFondo = ({
         creadoPor: miUid,
       };
 
+      const descuentaCuenta = puedeDescontarDeZaldo && descontarEnZaldo && Boolean(cuentaOrigen?.id);
+
       if (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION) {
         await agregarMovimientoPareja(parejaId, {
           ...base,
           deUid,
           paraUid,
+          ...(descuentaCuenta
+            ? { cuentaOrigenId: cuentaOrigen.id, cuentaOrigenNombre: cuentaOrigen.nombre }
+            : {}),
         });
       } else {
         await agregarMovimientoPareja(parejaId, {
           ...base,
           miembroUid: miembroUid || miUid,
+          ...(descuentaCuenta
+            ? { cuentaOrigenId: cuentaOrigen.id, cuentaOrigenNombre: cuentaOrigen.nombre }
+            : {}),
         });
+      }
 
-        // Opcional: reflejar el aporte como transferencia desde una cuenta personal del usuario actual
-        if (
-          tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
-          && miembroUid === miUid
-          && descontarEnZaldo
-          && cuentaOrigen?.id
-        ) {
-          await descontarAporteDeCuentaPersonal({
-            cuenta: cuentaOrigen,
-            monto: montoNumero,
-            nota: nota.trim(),
-            fechaISO,
-            uid: miUid,
-          });
-        }
+      if (descuentaCuenta) {
+        await descontarAporteDeCuentaPersonal({
+          cuenta: cuentaOrigen,
+          monto: montoNumero,
+          nota: nota.trim(),
+          fechaISO,
+          uid: miUid,
+          esLiquidacion: tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
+        });
+        actualizarPerfilMiembroPareja(parejaId, miUid, { cuentaAporteId: cuentaOrigen.id }).catch(() => {});
       }
 
       onClose?.();
@@ -164,7 +214,7 @@ export const ModalAporteFondo = ({
           <ModalEncabezado
             icon={tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION ? <FaHandHoldingUsd /> : <FaPiggyBank />}
             title={titulo}
-            description="Lleva el control exacto de cuánto dinero ha puesto cada persona en la cuenta compartida."
+            description="El ingreso puede salir directo de tu cuenta de débito o efectivo en Zaldo."
             tone={tono}
           />
 
@@ -201,7 +251,9 @@ export const ModalAporteFondo = ({
                   <span>Quién paga</span>
                   <SelectCampo value={deUid} onChange={(e) => setDeUid(e.target.value)}>
                     {miembros.map((m) => (
-                      <option key={m.uid} value={m.uid}>{m.nombre}</option>
+                      <option key={m.uid} value={m.uid}>
+                        {m.nombre}{m.uid === miUid ? " (Tú)" : ""}
+                      </option>
                     ))}
                   </SelectCampo>
                 </CampoGrupo>
@@ -209,46 +261,72 @@ export const ModalAporteFondo = ({
                   <span>Quién recibe</span>
                   <SelectCampo value={paraUid} onChange={(e) => setParaUid(e.target.value)}>
                     {miembros.map((m) => (
-                      <option key={m.uid} value={m.uid}>{m.nombre}</option>
+                      <option key={m.uid} value={m.uid}>
+                        {m.nombre}{m.uid === miUid ? " (Tú)" : ""}
+                      </option>
                     ))}
                   </SelectCampo>
                 </CampoGrupo>
               </>
             )}
 
-            <CampoGrupo>
+            <CampoGrupo as="div">
               <span>Monto</span>
-              <InputCampo
-                type="number"
-                step="0.01"
-                min="0.01"
-                placeholder="Ej. 5000.00"
-                value={monto}
-                onChange={(e) => setMonto(e.target.value)}
-                required
-              />
+              <MontoHeroPareja>
+                <span className="moneda">$</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0.00"
+                  value={monto}
+                  onChange={(e) => setMonto(e.target.value)}
+                  required
+                  autoFocus
+                />
+              </MontoHeroPareja>
             </CampoGrupo>
 
-            <CampoGrupo>
-              <span>Fecha</span>
-              <InputCampo
-                type="date"
-                value={fechaISO}
-                onChange={(e) => setFechaISO(e.target.value)}
-                required
-              />
+            <CampoGrupo as="div">
+              <span>¿Cuándo fue?</span>
+              <FilaFechaPareja>
+                <ChipFechaPareja
+                  type="button"
+                  $activo={fechaISO === fechaLocalISO()}
+                  onClick={() => setFechaISO(fechaLocalISO())}
+                >
+                  Hoy
+                </ChipFechaPareja>
+                <ChipFechaPareja
+                  type="button"
+                  $activo={fechaISO === fechaLocalISOConDesfase(-1)}
+                  onClick={() => setFechaISO(fechaLocalISOConDesfase(-1))}
+                >
+                  Ayer
+                </ChipFechaPareja>
+                <InputFechaPareja
+                  type="date"
+                  value={fechaISO}
+                  onChange={(e) => setFechaISO(e.target.value)}
+                  required
+                />
+              </FilaFechaPareja>
             </CampoGrupo>
 
             <CampoModalCompleto>
-              <CampoGrupo>
+              <CampoGrupo as="div">
                 <span>Nota</span>
-                <InputCampo
-                  type="text"
-                  placeholder="Ej. Quincena 1, aporte 50% salario..."
-                  value={nota}
-                  onChange={(e) => setNota(e.target.value)}
-                  maxLength={140}
-                />
+                <InputConIconoPareja>
+                  <FaPen />
+                  <input
+                    type="text"
+                    placeholder="Ej. Quincena 1, transferencia desde débito..."
+                    value={nota}
+                    onChange={(e) => setNota(e.target.value)}
+                    maxLength={140}
+                  />
+                </InputConIconoPareja>
               </CampoGrupo>
             </CampoModalCompleto>
           </RejillaCamposModal>
@@ -275,7 +353,7 @@ export const ModalAporteFondo = ({
             </CajaResumenModal>
           )}
 
-          {tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE && miembroUid === miUid && cuentasUsuario.length > 0 && (
+          {puedeDescontarDeZaldo && (
             <>
               <CheckboxFila>
                 <input
@@ -284,18 +362,24 @@ export const ModalAporteFondo = ({
                   onChange={(e) => setDescontarEnZaldo(e.target.checked)}
                 />
                 <span>
-                  <strong>También descontar de una de mis cuentas en Zaldo</strong>
+                  <strong>
+                    {tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION
+                      ? "Descontar este pago de una cuenta mía (débito / efectivo)"
+                      : "Sacar este ingreso de una cuenta mía (débito / efectivo)"}
+                  </strong>
                   <br />
-                  Registra una salida por transferencia en tu cuenta personal para que tu saldo en Zaldo quede actualizado.
+                  Registra la salida en tu cuenta de Zaldo para que tu saldo real quede actualizado al instante.
                 </span>
               </CheckboxFila>
 
               {descontarEnZaldo && (
                 <SelectorCuentaDesplegable
-                  etiqueta="Cuenta personal de donde sale el aporte"
-                  cuentas={cuentasUsuario}
+                  etiqueta="Cuenta personal (débito / efectivo) de donde sale el dinero"
+                  cuentas={cuentasOrdenadas}
                   cuentaSeleccionada={cuentaOrigen}
                   onSeleccionar={setCuentaOrigen}
+                  variante="tarjeta"
+                  placeholder="Elige tu cuenta de débito"
                 />
               )}
             </>

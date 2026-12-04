@@ -8,6 +8,7 @@ import {
     PREFERENCIAS_POR_DEFECTO,
 } from "../funciones/firebase/preferencias";
 import { getAnioAhorro, precargarAhorrosAnio } from "../funciones/firebase/ahorros";
+import { obtenerEstadoParejaUsuario } from "../funciones/firebase/pareja";
 
 /*
  * Los Timestamp de Firestore no sobreviven a JSON.stringify: se serializan como
@@ -30,7 +31,33 @@ const revivirTimestamps = (_clave, valor) => {
 export const useAppStore = create(persist((set, get) => ({
     // ── Auth ──
     usuario: undefined,
-    setUsuario: (usuario) => set({ usuario }),
+    setUsuario: (usuario) => set(() => ({
+        usuario,
+        ...(usuario ? {} : { parejaActiva: null, invitacionesPareja: [], parejaCargada: false }),
+    })),
+
+    // ── Pareja ──
+    parejaActiva: null,
+    invitacionesPareja: [],
+    parejaCargada: false,
+    setParejaActiva: (parejaActiva) => set({ parejaActiva }),
+    setInvitacionesPareja: (invitacionesPareja) => set({ invitacionesPareja }),
+    recargarParejaUsuario: async (uid, correo = "") => {
+        if (!uid) {
+            set({ parejaActiva: null, invitacionesPareja: [], parejaCargada: false });
+            return null;
+        }
+        try {
+            const { parejas, invitaciones } = await obtenerEstadoParejaUsuario(uid, correo);
+            const activa = parejas[0] || null;
+            set({ parejaActiva: activa, invitacionesPareja: invitaciones, parejaCargada: true });
+            return { pareja: activa, invitaciones };
+        } catch (error) {
+            console.warn("No se pudo cargar el estado de pareja:", error);
+            set({ parejaCargada: true });
+            return null;
+        }
+    },
 
     // ── Data ──
     cuentas: [],
@@ -128,6 +155,8 @@ export const useAppStore = create(persist((set, get) => ({
         set({ instituciones, cuentas: cuentasOrdenadas, preferencias, preferenciasCargadas: true });
 
         get().precargarAhorros(uid);
+        const correo = get().usuario?.correo || get().usuario?.email || "";
+        get().recargarParejaUsuario(uid, correo);
     },
 
     /*

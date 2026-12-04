@@ -8,6 +8,7 @@ import {
 import { convertirADatosFecha } from "./utils/fechas";
 import { recordarUltimaCuentaUsada, registrarUsoCategoria } from "./utils/preferenciasCaptura";
 import { festejarTopo } from "../stores/useTopoStore";
+import { eliminarMovimientoParejaSiSinCorte } from "./firebase/pareja";
 
 /*
  * Único camino para registrar un movimiento y mover el saldo de su cuenta.
@@ -119,6 +120,10 @@ export const deshacerMovimiento = async ({ movimiento, valores, cuenta, uid }) =
   if (!(await eliminarMovimiento(movimiento, uid))) return null;
 
   quitarDeCacheMovimientos(movimiento);
+
+  if (movimiento?.parejaId && movimiento?.parejaMovimientoId) {
+    eliminarMovimientoParejaSiSinCorte(movimiento.parejaId, movimiento.parejaMovimientoId);
+  }
 
   const cambios = await ajustarSaldoPorEdicionDeMovimiento({
     uid,
