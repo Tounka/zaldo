@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { elegirParaDeshacer, interpretarDeshacer, leerDeshacer, pideDeshacer } from '../src/assets/funciones/ia/deshacerCaptura.js';
-import { historialParaIA, limpiarHistorial, LIMITE_TURNOS_HISTORIAL, notaDeApp } from '../src/assets/funciones/ia/memoriaConversacion.js';
+import { historialParaIA, limpiarHistorial, LIMITE_TEXTO_HISTORIAL, LIMITE_TURNOS_HISTORIAL, notaDeApp } from '../src/assets/funciones/ia/memoriaConversacion.js';
 import { seguimientosDeConsulta } from '../src/assets/funciones/ia/seguimientosConsulta.js';
 import { TEMAS_CONSULTA } from '../src/assets/funciones/ia/contratoConsulta.js';
 
@@ -98,5 +98,5 @@ test('la memoria que viaja a la IA se limpia y no repite la pregunta anterior', 
   assert.deepEqual(limpiarHistorial('nada'), []);
   const largo = Array.from({ length: 20 }, (_, i) => ({ rol: 'usuario', texto: `m${i} ${'x'.repeat(500)}` }));
   assert.equal(limpiarHistorial(largo).length, LIMITE_TURNOS_HISTORIAL);
-  assert.ok(limpiarHistorial(largo).every((turno) => turno.texto.length <= 280));
+  assert.ok(limpiarHistorial(largo).every((turno) => turno.texto.length <= LIMITE_TEXTO_HISTORIAL));
 });

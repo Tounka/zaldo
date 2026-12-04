@@ -25,8 +25,8 @@ export const capturaIADisponible = () => Boolean(URL_CAPTURA_IA);
 
 // Igual que LIMITE_MENSAJE del Worker: una lista del súper dictada es larga.
 export const LIMITE_MENSAJE_CAPTURA = 1200;
-// Un poco más que el tope del Worker (45 s; 90 s con imagen), para recibir su error en vez de cortar antes.
-const TIEMPO_LIMITE_MS = 50000;
+// Un poco más que el tope del Worker (60 s; 90 s con imagen), para recibir su error en vez de cortar antes.
+const TIEMPO_LIMITE_MS = 65000;
 const TIEMPO_LIMITE_IMAGEN_MS = 95000;
 // Mismos límites que valida el Worker (workers/captura-ia/src/solicitud.js).
 const LIMITE_CUENTAS = 50;

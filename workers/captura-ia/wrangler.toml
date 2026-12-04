@@ -21,8 +21,8 @@ ORIGENES_PERMITIDOS = "https://zaldo-desarrollo.netlify.app,http://localhost:517
 OPENAI_MODELO = "gpt-6-luna"
 
 # Esfuerzo de razonamiento: none | low | medium | high | xhigh | max.
-# La captura es una traducción corta de texto a JSON: medium basta.
-OPENAI_ESFUERZO = "medium"
+# La captura interpreta mensajes coloquiales con su contexto: high entiende mejor.
+OPENAI_ESFUERZO = "high"
 
 # El análisis redacta una presentación completa a partir de métricas: high.
 OPENAI_ESFUERZO_ANALISIS = "high"
@@ -30,8 +30,8 @@ OPENAI_ESFUERZO_ANALISIS = "high"
 # Un reporte solo pide títulos, puntos y recomendaciones cortas: medium.
 OPENAI_ESFUERZO_REPORTE = "medium"
 
-# Respuesta amplia (cuando el asistente no supo con sus temas fijos): razona sobre todos los módulos.
-OPENAI_ESFUERZO_RESPUESTA = "medium"
+# Respuesta amplia: razona y saca conclusiones sobre todos los módulos.
+OPENAI_ESFUERZO_RESPUESTA = "high"
 
 # Tarifas del modelo en USD por millón de tokens, para el costo estimado del
 # consumo (src/consumo.js). Vacías = se cuentan los tokens pero el costo queda

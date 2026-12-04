@@ -157,7 +157,7 @@ const PALABRAS_SI = ["si", "sí", "ok", "va", "dale", "guardar", "guarda", "guar
 const PALABRAS_NO = ["no", "cancelar", "cancela", "olvidalo", "nada"];
 
 const CATEGORIAS_POR_PREGUNTA = 8;
-const LIMITE_MEMORIA = 12;
+const LIMITE_MEMORIA = 24;
 
 let contadorMensajes = 0;
 const nuevoId = () => `m${Date.now()}-${++contadorMensajes}`;
@@ -1248,7 +1248,12 @@ export const useConversacionCaptura = () => {
 
     try {
       const panorama = await construirPanorama({ uid, pregunta: preguntaCompleta, hoyISO: fechaLocalISO() });
-      const resultado = await solicitarRespuestaAbierta({ pregunta: preguntaCompleta, panorama });
+      const memoria = memoriaRef.current;
+      // La pregunta ya va aparte: el último turno del usuario no se repite.
+      const historial = historialParaIA(memoria.at(-1)?.rol === "usuario" ? memoria.slice(0, -1) : memoria);
+      const resultado = await solicitarRespuestaAbierta({ pregunta: preguntaCompleta, panorama, historial });
+      recordar("asistente", notaDeApp(`Respondí revisando todos sus datos: ${resultado.respuesta}`));
+      if (consultaAnteriorRef.current) consultaAnteriorRef.current.respuesta = resultado.respuesta;
       setEstadoAvatar("reposo");
       decirBot(resultado.respuesta, { resumen: resumenRespuestaAmplia(resultado) });
     } catch (error) {
@@ -1258,7 +1263,7 @@ export const useConversacionCaptura = () => {
     } finally {
       setPensando(false);
     }
-  }, [decirBot]);
+  }, [decirBot, recordar]);
   revisarTodoRef.current = revisarTodo;
 
   /*
@@ -1542,7 +1547,7 @@ export const useConversacionCaptura = () => {
 
   /* Respuesta a una consulta con sus botones de seguimiento. */
   const decirRespuesta = useCallback((respuesta, consulta) => {
-    recordar("asistente", notaDeApp(`Respondí su pregunta (${consulta.tema}) con sus datos.`));
+    recordar("asistente", notaDeApp(`Respondí su pregunta (${consulta.tema}): ${respuesta.texto}`));
     return decirBot(respuesta.texto, {
       resumen: respuesta.resumen,
       reporte: respuesta.reporte,
@@ -1869,7 +1874,7 @@ export const useConversacionCaptura = () => {
         : null;
       // Solo una pregunta sirve de contexto a la siguiente; registrar algo lo limpia.
       consultaAnteriorRef.current = respuestaConsulta || esAbierta
-        ? { mensaje: texto, consulta: { ...consulta, cuentaId: consulta.cuenta?.id || null } }
+        ? { mensaje: texto, respuesta: respuestaConsulta?.texto || "", consulta: { ...consulta, cuentaId: consulta.cuenta?.id || null } }
         : null;
       const abiertaAnterior = abiertaAnteriorRef.current;
       abiertaAnteriorRef.current = esAbierta ? texto : "";

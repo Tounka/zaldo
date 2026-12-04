@@ -1,6 +1,7 @@
 import { auth } from "../../firebase/dbFirebase";
 import { URL_CAPTURA_IA } from "../solicitarCaptura";
 import { LIMITE_PREGUNTA_ABIERTA, validarRespuestaAbierta } from "../respuestaAbierta.js";
+import { limpiarHistorial } from "../memoriaConversacion.js";
 
 /*
  * Cliente de POST /respuesta (mismo Worker que la captura). A diferencia de
@@ -17,8 +18,8 @@ const URL_RESPUESTA_IA = (() => {
   }
 })();
 
-// El Worker corta a los 60 s.
-const TIEMPO_LIMITE_MS = 65000;
+// El Worker corta a los 90 s.
+const TIEMPO_LIMITE_MS = 95000;
 
 export class ErrorRespuestaAbierta extends Error {}
 
@@ -31,7 +32,7 @@ const MENSAJES = {
  * @returns {Promise<ReturnType<typeof validarRespuestaAbierta>>} ya validada contra el panorama.
  * @throws ErrorRespuestaAbierta con un mensaje para el chat.
  */
-export const solicitarRespuestaAbierta = async ({ pregunta, panorama }) => {
+export const solicitarRespuestaAbierta = async ({ pregunta, panorama, historial = [] }) => {
   if (!URL_RESPUESTA_IA) throw new ErrorRespuestaAbierta("La IA no está configurada en esta app.");
   const usuario = auth.currentUser;
   if (!usuario) throw new ErrorRespuestaAbierta("Tu sesión expiró. Vuelve a iniciar sesión.");
@@ -44,7 +45,7 @@ export const solicitarRespuestaAbierta = async ({ pregunta, panorama }) => {
         Authorization: `Bearer ${await usuario.getIdToken()}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ pregunta: String(pregunta).slice(0, LIMITE_PREGUNTA_ABIERTA), panorama }),
+      body: JSON.stringify({ pregunta: String(pregunta).slice(0, LIMITE_PREGUNTA_ABIERTA), panorama, historial: limpiarHistorial(historial) }),
       signal: AbortSignal.timeout(TIEMPO_LIMITE_MS),
     });
   } catch (error) {

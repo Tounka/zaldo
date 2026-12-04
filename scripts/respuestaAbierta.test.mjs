@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validarRespuestaAbierta } from '../src/assets/funciones/ia/respuestaAbierta.js';
+import { construirMensajeRespuesta, validarRespuestaAbierta } from '../src/assets/funciones/ia/respuestaAbierta.js';
+import { limpiarTurnoAnterior } from '../src/assets/funciones/ia/contratoConsulta.js';
 import { limpiarPreguntas, MAXIMO_PREGUNTAS_IA } from '../src/assets/funciones/ia/metodoAnalisis.js';
 import { validarTextosReporte } from '../src/assets/funciones/ia/reportes/redaccion.js';
 
@@ -45,4 +46,39 @@ test('el reporte solo conserva respuestas que se pudieron contestar con sus cifr
   assert.deepEqual(textos.respuestas, [
     { pregunta: '¿Cuánto gasto al mes?', respuesta: 'Sí: tu promedio es $15,900 al mes.' },
   ]);
+});
+
+test('la respuesta amplia conserva hallazgos calculados si los marca como aproximados', () => {
+  const resultado = validarRespuestaAbierta({
+    respuesta: 'Te sobran unos $2,200 al mes.',
+    hallazgos: ['Te quedan aprox. $2,200 al mes ($18,100 menos $15,900).', 'Gastas $2,200 en café.'],
+    faltantes: [],
+    confianza: 'alta',
+  }, { panorama });
+  assert.deepEqual(resultado.hallazgos, ['Te quedan aprox. $2,200 al mes ($18,100 menos $15,900).']);
+});
+
+test('la respuesta amplia recibe la conversación reciente para entender seguimientos', () => {
+  const mensaje = construirMensajeRespuesta({
+    pregunta: '¿y eso es mucho?',
+    panorama,
+    historial: [
+      { rol: 'usuario', texto: '¿cuánto gasté en comida?' },
+      { rol: 'asistente', texto: '[Zaldo] Respondí su pregunta (gastos_total): $4,300 en comida este mes.' },
+    ],
+  });
+  assert.match(mensaje, /Persona: ¿cuánto gasté en comida\?/);
+  assert.match(mensaje, /Asistente: \[Zaldo\] Respondí/);
+  assert.ok(mensaje.indexOf('Conversación reciente') < mensaje.indexOf('¿y eso es mucho?'));
+});
+
+test('el turno anterior conserva un extracto de lo que se respondió', () => {
+  const turno = limpiarTurnoAnterior({
+    mensaje: '¿cuánto gasté?',
+    respuesta: `Llevas $9,800\neste mes. ${'x'.repeat(800)}`,
+    consulta: { tema: 'gastos_total' },
+  });
+  assert.ok(turno.respuesta.startsWith('Llevas $9,800 este mes.'));
+  assert.ok(turno.respuesta.length <= 500);
+  assert.equal(limpiarTurnoAnterior({ mensaje: 'x', consulta: { tema: 'gastos_total' } }).respuesta, '');
 });

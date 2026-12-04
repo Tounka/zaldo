@@ -4,14 +4,15 @@
  * la IA entiende "otro igual pero de 300", "también con esa tarjeta" o "borra
  * lo del uber".
  *
- * Solo viaja lo que el usuario escribió y lo que la propia IA ya había
- * propuesto: nunca saldos ni cifras calculadas por la app.
+ * Viaja lo que el usuario escribió, lo que la IA ya había propuesto y un
+ * extracto de lo que se le respondió, para que entienda seguimientos como
+ * "¿y eso es mucho?". Nunca saldos ni listas de movimientos completas.
  *
  * Lo usan la app (al mandarlo) y el Worker (al validarlo): sin React ni Firebase.
  */
 
-export const LIMITE_TURNOS_HISTORIAL = 8;
-export const LIMITE_TEXTO_HISTORIAL = 280;
+export const LIMITE_TURNOS_HISTORIAL = 16;
+export const LIMITE_TEXTO_HISTORIAL = 500;
 export const ROLES_HISTORIAL = ["usuario", "asistente"];
 /* Marca las notas que escribe la app, para que la IA no las tome como algo por registrar. */
 export const PREFIJO_NOTA_APP = "[Zaldo]";

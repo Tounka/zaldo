@@ -2,6 +2,7 @@ import { ESQUEMA_CAPTURA } from "../../../src/assets/funciones/ia/contratoCaptur
 import { ESQUEMA_PRESENTACION } from "../../../src/assets/funciones/ia/analisis/esquema.js";
 import { construirEsquemaTextos } from "../../../src/assets/funciones/ia/reportes/redaccion.js";
 import { ESQUEMA_RESPUESTA_ABIERTA } from "../../../src/assets/funciones/ia/respuestaAbierta.js";
+import { PREFIJO_NOTA_APP } from "../../../src/assets/funciones/ia/memoriaConversacion.js";
 import { leerUso } from "./consumo.js";
 
 const URL_OPENAI = "https://api.openai.com/v1/chat/completions";
@@ -94,7 +95,7 @@ const pedirJSONAOpenAI = async ({
  */
 /*
  * La pregunta anterior se reconstruye como un turno usuario → asistente con
- * solo la consulta, igual que la habría devuelto el modelo.
+ * la consulta, igual que la habría devuelto el modelo, más lo que se le respondió.
  */
 const turnoPrevio = (anterior) => (anterior
   ? [
@@ -103,6 +104,7 @@ const turnoPrevio = (anterior) => (anterior
       role: "assistant",
       content: JSON.stringify({ capturas: [], despensa: null, salidaDespensa: null, altas: { instituciones: [], cuentas: [] }, pagosEmpleo: [], consulta: anterior.consulta, deshacer: null, respuesta: "", irA: null }),
     },
+    ...(anterior.respuesta ? [{ role: "assistant", content: `${PREFIJO_NOTA_APP} Le respondí: ${anterior.respuesta}` }] : []),
   ]
   : []);
 
@@ -123,11 +125,11 @@ export const pedirCapturaAOpenAI = async ({ env, instrucciones, mensaje, imagen 
     nombreEsquema: "captura_zaldo",
     esquema: ESQUEMA_CAPTURA,
     estricto: true,
-    esfuerzo: env.OPENAI_ESFUERZO || "medium",
+    esfuerzo: env.OPENAI_ESFUERZO || "high",
     // Un ticket largo trae hasta 40 renglones: más salida y más tiempo de lectura.
-    maxTokens: imagen ? 16000 : 8000,
+    maxTokens: imagen ? 20000 : 14000,
     // El razonamiento tarda más que una respuesta directa.
-    tiempoLimiteMs: imagen ? 90000 : 45000,
+    tiempoLimiteMs: imagen ? 90000 : 60000,
   });
 
   if (!Array.isArray(resultado?.capturas)) throw new ErrorOpenAI("Respuesta sin capturas");
@@ -193,7 +195,7 @@ export const pedirRespuestaAbiertaAOpenAI = ({ env, instrucciones, mensaje, alCo
   nombreEsquema: "respuesta_abierta_zaldo",
   esquema: ESQUEMA_RESPUESTA_ABIERTA,
   estricto: true,
-  esfuerzo: env.OPENAI_ESFUERZO_RESPUESTA || "medium",
-  maxTokens: 10000,
-  tiempoLimiteMs: 60000,
+  esfuerzo: env.OPENAI_ESFUERZO_RESPUESTA || "high",
+  maxTokens: 20000,
+  tiempoLimiteMs: 90000,
 });

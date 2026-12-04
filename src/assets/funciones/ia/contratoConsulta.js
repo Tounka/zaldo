@@ -53,7 +53,7 @@ export const DESCRIPCION_TEMAS_CONSULTA = {
   despensa_gasto: "cuánto ha gastado en despensa por mes",
   gastos_recurrentes: "sus gastos fijos/suscripciones y cuáles faltan por pagar este mes",
   compras_planeadas: "compras que tiene planeadas y su presupuesto",
-  abierta: "una pregunta sobre sus datos que NINGÚN otro tema responde (cruza módulos, pide una opinión o un \"¿me alcanza…?\"); la app primero avisa y, si insiste, revisa todos sus datos",
+  abierta: "una pregunta que pide razonar con sus datos y no solo leer una cifra: cruza módulos, pide un porqué, una opinión, un consejo, un \"¿me alcanza…?\" o da seguimiento a la respuesta anterior; la app revisa todos sus datos y contesta con conclusiones",
   reporte: "un reporte con diseño fijo para ver o descargar en PDF (\"reporte\", \"resumen en PDF\", \"análisis de…\"); di cuál en \"reporte\"",
 };
 
@@ -87,6 +87,7 @@ export const MARCAS_CONSULTA = ["", "personal", "no_personal", "extraordinario",
 
 export const LIMITE_RESPUESTA_IA = 600;
 export const LIMITE_MENSAJE_ANTERIOR = 300;
+export const LIMITE_RESPUESTA_ANTERIOR = 500;
 export const LIMITE_TEXTO_CONSULTA = 60;
 
 /* strict de Structured Outputs: objeto o null, todo en `required`. */
@@ -132,8 +133,8 @@ const PATRON_CATEGORIA = /^[A-Za-z]{0,40}$/;
 /*
  * Turno anterior de la conversación: la pregunta que hizo el usuario y la
  * consulta en que se tradujo. Con eso la IA entiende correcciones como
- * "no, en general los personales" sin perder el periodo. Solo viajan los
- * filtros de la consulta, nunca la respuesta con cifras.
+ * "no, en general los personales" sin perder el periodo, y con un extracto
+ * de lo que se le respondió entiende "¿y eso es mucho?".
  *
  * Lo usan la app (al mandarlo) y el Worker (al validarlo): devuelve null si
  * algo no cuadra, para que un turno raro no tumbe la solicitud.
@@ -151,8 +152,15 @@ export const limpiarTurnoAnterior = (anterior) => {
   if (!Object.values(TEMAS_CONSULTA).includes(consulta.tema)) return null;
 
   const fecha = (valor) => (PATRON_FECHA_CONSULTA.test(String(valor || "")) ? valor : null);
+  const respuesta = String(anterior.respuesta ?? "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, LIMITE_RESPUESTA_ANTERIOR);
   return {
     mensaje,
+    respuesta,
     consulta: {
       tema: consulta.tema,
       desde: fecha(consulta.desde),

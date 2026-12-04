@@ -63,7 +63,7 @@ export const metricasIngresos = (datos) => {
             const empresa = empresas[r.empresaId] || {};
             const fuente = r.tipo === "Finiquito" ? `Finiquito ${empresa.nombre || ""}`.trim() : (empresa.nombre || "Otros");
             if (r.estado !== "Pagado") {
-                pendiente += Number(r.montoReal || 0);
+                if (r.estado !== "Liquidado") pendiente += Number(r.montoReal || 0);
                 return;
             }
             if (clasificacionCobro(r, empresa) === "corte") return;
