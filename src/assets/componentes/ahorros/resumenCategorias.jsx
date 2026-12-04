@@ -148,7 +148,7 @@ export const ResumenCategorias = ({ cuentas = {} }) => {
     let totalCuentas = 0;
 
     Object.entries(CATEGORIA_CONFIG).forEach(([key, config]) => {
-        const arr = cuentas[key] || [];
+        const arr = (cuentas[key] || []).filter((c) => c && !c.cerrada);
         const suma = arr.reduce((acc, c) => acc + Number(c.monto || 0), 0);
         totales[key] = { ...config, suma, numCuentas: arr.length };
         totalCuentas += arr.length;

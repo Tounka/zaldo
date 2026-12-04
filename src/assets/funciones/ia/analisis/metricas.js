@@ -131,7 +131,7 @@ export const metricasAhorros = (datos) => {
      */
     const rendimientoPorCuenta = resumenRendimientoPorCuenta(actual?.historial || []);
     const detalleCuentas = Object.entries(cuentas).flatMap(([grupo, lista]) => (lista || [])
-        .filter((c) => String(c.nombre || "").trim())
+        .filter((c) => !c?.cerrada && String(c.nombre || "").trim())
         .map((c) => {
             const real = rendimientoPorCuenta[c.id];
             return {

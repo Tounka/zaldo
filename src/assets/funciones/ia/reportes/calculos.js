@@ -442,7 +442,7 @@ export const calcularAhorro = ({ data, anio }) => {
   const cuentas = Object.entries(data.cuentas)
     .filter(([clave]) => GRUPOS_AHORRO[clave])
     .flatMap(([clave, lista]) => (lista || [])
-      .filter((cuenta) => cuenta?.id && nombres[cuenta.id])
+      .filter((cuenta) => cuenta?.id && !cuenta?.cerrada && nombres[cuenta.id])
       .map((cuenta) => ({
         nombre: nombres[cuenta.id],
         grupo: GRUPOS_AHORRO[clave],

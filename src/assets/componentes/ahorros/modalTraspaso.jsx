@@ -20,7 +20,7 @@ const NOMBRES_CATEGORIAS = {
 
 const listarCuentas = (cuentas = {}) => Object.entries(cuentas || {}).flatMap(([categoria, lista]) =>
   (lista || [])
-    .filter((cuenta) => cuenta?.id)
+    .filter((cuenta) => cuenta?.id && !cuenta?.cerrada)
     .map((cuenta) => ({
       categoria,
       id: cuenta.id,

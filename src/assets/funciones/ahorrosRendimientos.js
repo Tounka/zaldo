@@ -62,12 +62,12 @@ export const cargarSobrante = (partes, sobrante, extra = {}) => {
   return [...previas, { categoria: categoriaPorSigno(monto), monto, nota: "", ...extra }];
 };
 
-/* Saldo de cada cuenta con el signo con el que entra al capital. */
+/* Saldo de cada cuenta activa con el signo con el que entra al capital. */
 export const saldosDeCuentas = (cuentas = {}) => {
   const saldos = {};
   Object.entries(cuentas || {}).forEach(([categoria, lista]) => {
     (lista || []).forEach((cuenta) => {
-      if (!cuenta?.id) return;
+      if (!cuenta?.id || cuenta.cerrada) return;
       const monto = Number(cuenta.monto) || 0;
       saldos[cuenta.id] = redondear(categoria === "responsabilidades" ? -monto : monto);
     });

@@ -3,7 +3,7 @@
  */
 import { FiArrowLeft, FiBarChart2, FiCalendar, FiGrid, FiTarget, FiTrendingUp } from "react-icons/fi";
 
-export const pasosAhorros = () => [
+export const pasosAhorros = ({ esTactil } = {}) => [
     {
         element: '[data-tour="ahorros-anios"]',
         icono: FiCalendar,
@@ -25,7 +25,9 @@ export const pasosAhorros = () => [
         icono: FiGrid,
         popover: {
             title: "Dónde está tu dinero",
-            description: "Líquido, inversiones, largo plazo y responsabilidades. Edita montos y nombres directo en la tabla; cada cambio queda en el historial.",
+            description: esTactil
+                ? "Líquido, inversiones, largo plazo y responsabilidades. Edita montos y nombres directo en la tabla; <b>mantén presionado</b> un monto y toca otro para traspasar, y si una cuenta queda en $0 puedes cerrarla."
+                : "Líquido, inversiones, largo plazo y responsabilidades. Edita montos y nombres directo en la tabla; usa <b>Shift + clic</b> en dos montos para traspasar, y si una cuenta queda en $0 puedes cerrarla.",
             side: "top",
         },
     },

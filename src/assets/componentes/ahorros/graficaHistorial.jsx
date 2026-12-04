@@ -1658,19 +1658,32 @@ export const GraficaHistorial = ({ historial = [], kpis = {}, cuentas = {}, onAc
         setIncrementoEditando(null);
     };
 
-    /* Cuentas para asignar cada parte del desglose; las borradas conservan su nombre guardado. */
+    /* Cuentas para asignar cada parte del desglose; las cerradas o borradas conservan su nombre guardado. */
     const nombresCuentas = useMemo(() => nombresDeCuentas(cuentas), [cuentas]);
+    const cuentasCerradasIds = useMemo(() => {
+        const ids = new Set();
+        Object.values(cuentas || {}).forEach((lista) => {
+            (lista || []).forEach((cuenta) => {
+                if (cuenta?.id && cuenta.cerrada) ids.add(cuenta.id);
+            });
+        });
+        return ids;
+    }, [cuentas]);
     const opcionesCuenta = useMemo(() => {
+        const idsEnBorrador = new Set(borradoresIncremento.map((item) => item.cuentaId).filter(Boolean));
         const opciones = Object.entries(nombresCuentas)
-            .filter(([, nombre]) => nombre)
-            .map(([value, label]) => ({ value, label }));
+            .filter(([id, nombre]) => nombre && (!cuentasCerradasIds.has(id) || idsEnBorrador.has(id)))
+            .map(([value, label]) => ({
+                value,
+                label: cuentasCerradasIds.has(value) ? `${label} (cerrada)` : label,
+            }));
         borradoresIncremento.forEach((item) => {
             if (item.cuentaId && !nombresCuentas[item.cuentaId]) {
                 opciones.push({ value: item.cuentaId, label: `${item.cuenta || "Cuenta"} (eliminada)` });
             }
         });
         return [{ value: "", label: "Sin cuenta" }, ...opciones];
-    }, [nombresCuentas, borradoresIncremento]);
+    }, [nombresCuentas, cuentasCerradasIds, borradoresIncremento]);
 
     const corregirLectura = (valor) => {
         if (!incrementoEditando || !onCorregirLectura || !Number.isFinite(Number(valor))) return;

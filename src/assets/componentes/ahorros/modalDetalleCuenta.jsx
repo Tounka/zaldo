@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import styled from "styled-components";
-import { FaCheck, FaPen } from "react-icons/fa";
+import { FaBan, FaCheck, FaPen } from "react-icons/fa";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "../Modales/ModalGenerico";
+import { puedeCerrarCuenta } from "../../funciones/ahorrosCuentas";
 
 /*
  * Información de contexto de una cuenta de Ahorros: para qué es y cuánto se
@@ -12,10 +13,10 @@ import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "..
 const formatMoney = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
 /**
- * `cuenta` = { categoria, nombreCategoria, id, nombre, descripcion, rendimientoEstimado } o null.
+ * `cuenta` = { categoria, nombreCategoria, id, nombre, monto, descripcion, rendimientoEstimado } o null.
  * `resumen` = rendimiento real del año para esa cuenta (resumenRendimientoPorCuenta).
  */
-export const ModalDetalleCuenta = ({ cuenta, resumen, onClose, onGuardar }) => {
+export const ModalDetalleCuenta = ({ cuenta, resumen, onClose, onGuardar, onCerrarCuenta }) => {
   const [descripcion, setDescripcion] = useState("");
   const [estimado, setEstimado] = useState("");
 
@@ -124,9 +125,33 @@ export const ModalDetalleCuenta = ({ cuenta, resumen, onClose, onGuardar }) => {
               Las subidas de saldo cuentan como rendimiento salvo que en el desglose del día las marques como
               {" "}<b>Aumento a capital</b>; las bajas entran como <b>Retiro</b>. La tasa compone el % de cada día
               sobre el saldo del día anterior, así que meter o sacar dinero no la mueve. Para mover dinero entre
-              cuentas usa <b>Traspaso entre cuentas</b> (o Shift + clic en los montos): así no se confunde con rendimiento.
+              cuentas usa <b>Traspaso entre cuentas</b> (o Shift + clic en los montos; en celular mantén presionado
+              un monto y luego toca otro): así no se confunde con rendimiento.
             </small>
           </Real>
+
+          {onCerrarCuenta && (
+            <ZonaCierre>
+              <div>
+                <strong>Cerrar o cancelar cuenta</strong>
+                <small>
+                  {puedeCerrarCuenta(cuenta)
+                    ? "La cuenta está en $0. Al cerrarla sale de la tabla activa y conserva su historial del año."
+                    : `Saldo actual: ${formatMoney(cuenta.monto)}. Déjala en $0 para poder cerrarla.`}
+                </small>
+              </div>
+              <BotonCerrar
+                type="button"
+                disabled={!puedeCerrarCuenta(cuenta)}
+                onClick={async () => {
+                  const cerro = await onCerrarCuenta(cuenta.categoria, cuenta);
+                  if (cerro) onClose?.();
+                }}
+              >
+                <FaBan /> Cerrar cuenta
+              </BotonCerrar>
+            </ZonaCierre>
+          )}
 
           <Botones>
             <Boton type="button" $secundario onClick={onClose}>Cancelar</Boton>
@@ -292,6 +317,71 @@ const Boton = styled.button`
 
   &:focus-visible {
     outline: 2px solid var(--colorMorado);
+    outline-offset: 2px;
+  }
+`;
+
+const ZonaCierre = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid rgba(219, 43, 57, 0.22);
+  background: rgba(219, 43, 57, 0.04);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+
+  strong {
+    font-size: 12px;
+    font-weight: 800;
+    color: #9f2630;
+  }
+
+  small {
+    font-size: 11px;
+    line-height: 1.4;
+    color: #6b5e63;
+  }
+`;
+
+const BotonCerrar = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1.5px solid #c2303c;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #b33a3a;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #c2303c;
+    color: #ffffff;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #c2303c;
     outline-offset: 2px;
   }
 `;

@@ -11,6 +11,17 @@ import {
 } from "firebase/firestore";
 import { db } from "./dbFirebase";
 import { cargarSobrante, CATEGORIA_RETIRO, desglosePorCuenta, nombresDeCuentas, rendimientoTipicoPorCuenta, saldosDeCuentas } from "../ahorrosRendimientos";
+import {
+    toFechaKey,
+    esCuentaActiva,
+    puedeCerrarCuenta,
+    eliminarCuentaLocal,
+    cerrarCuentaLocal,
+    reabrirCuentaLocal,
+    eliminarFilaLocal,
+    reordenarFilasLocal,
+    calcularTotales,
+} from "../ahorrosCuentas";
 
 const CATEGORIAS = ["liquido", "inversiones", "inversionesLargo", "responsabilidades"];
 
@@ -52,10 +63,6 @@ export const fechaCierreAnio = (year) => new Date(year, MES_CORTE - 1, 0);
 
 // Lo que un año abre es lo que el anterior cerró: misma fecha, 31/jul.
 export const fechaAperturaAnio = (year) => fechaCierreAnio(year - 1);
-
-// Fecha local, no UTC: toISOString() adelanta un día en husos negativos.
-export const toFechaKey = (d) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 const fechaUltimoMovimientoHoy = () => toFechaKey(new Date());
 
@@ -144,10 +151,12 @@ export const inicializarAnio = async (uid, year, anteriorEnCache = null) => {
 
     if (anterior?.cuentas) {
         CATEGORIAS.forEach((cat) => {
-            cuentas[cat] = (anterior.cuentas[cat] || []).map((c) => ({
-                ...c,
-                monto: Number(c.monto || 0),
-            }));
+            cuentas[cat] = (anterior.cuentas[cat] || [])
+                .filter(esCuentaActiva)
+                .map((c) => ({
+                    ...c,
+                    monto: Number(c.monto || 0),
+                }));
         });
 
         const apertura = fechaAperturaAnio(year);
@@ -560,29 +569,6 @@ export const agregarCuentaLocal = (data, categoria, nombre) => {
     };
 };
 
-export const eliminarCuentaLocal = (data, categoria, cuentaId) => {
-    return {
-        ...data,
-        cuentas: {
-            ...data.cuentas,
-            [categoria]: (data.cuentas[categoria] || []).filter((c) => c.id !== cuentaId),
-        },
-    };
-};
-
-/*
- * Las filas de la tabla son posiciones: la fila N es la cuenta N de cada
- * categoría. Quitar una fila saca esa posición de todas las categorías para
- * que las demás filas no se desalineen.
- */
-export const eliminarFilaLocal = (data, filaIdx) => {
-    const cuentas = { ...data.cuentas };
-    Object.keys(cuentas).forEach((cat) => {
-        cuentas[cat] = (cuentas[cat] || []).filter((_, idx) => idx !== filaIdx);
-    });
-    return { ...data, cuentas };
-};
-
 export const actualizarNotaCuentaLocal = (data, categoria, cuentaId, nota) => {
     const arr = (data.cuentas[categoria] || []).map((c) =>
         c.id === cuentaId ? { ...c, nota: String(nota || "") } : c
@@ -660,34 +646,6 @@ export const actualizarNombreLocal = (data, categoria, cuentaId, nuevoNombre) =>
             ...data.cuentas,
             [categoria]: arr,
         },
-    };
-};
-
-export const reordenarFilasLocal = (data, categoria, fromIdx, toIdx) => {
-    const arr = [...(data.cuentas[categoria] || [])];
-    const [item] = arr.splice(fromIdx, 1);
-    arr.splice(toIdx, 0, item);
-    return {
-        ...data,
-        cuentas: {
-            ...data.cuentas,
-            [categoria]: arr,
-        },
-    };
-};
-
-export const calcularTotales = (cuentas) => {
-    const sumar = (arr) => (arr || []).reduce((acc, c) => acc + Number(c.monto || 0), 0);
-    const liquido = sumar(cuentas.liquido);
-    const inversiones = sumar(cuentas.inversiones);
-    const inversionesLargo = sumar(cuentas.inversionesLargo);
-    const responsabilidades = sumar(cuentas.responsabilidades);
-    return {
-        liquido,
-        inversiones,
-        inversionesLargo,
-        responsabilidades,
-        capitalTotal: liquido + inversiones + inversionesLargo - responsabilidades,
     };
 };
 
@@ -900,7 +858,7 @@ export const construirPropuestaSaldos = (data, cuentasZaldo = []) => {
     const porNombre = new Map(cuentasZaldo.map((cuenta) => [claveNombre(cuenta.nombre), cuenta]));
 
     return CATEGORIAS.flatMap((categoria) => (data?.cuentas?.[categoria] || [])
-        .filter((cuenta) => String(cuenta.nombre || "").trim())
+        .filter((cuenta) => esCuentaActiva(cuenta) && String(cuenta.nombre || "").trim())
         .map((cuenta) => {
             const sugerida = porId.get(cuenta.cuentaZaldoId) || porNombre.get(claveNombre(cuenta.nombre)) || null;
             return {
@@ -954,8 +912,12 @@ export const construirPlanConciliacion = (dataOrigen, dataDestino) => {
     const soloEnDestino = [];
 
     CATEGORIAS.forEach((categoria) => {
-        const origen = dataOrigen?.cuentas?.[categoria] || [];
-        const destino = dataDestino?.cuentas?.[categoria] || [];
+        const origen = (dataOrigen?.cuentas?.[categoria] || []).filter(esCuentaActiva);
+        const listaDestino = dataDestino?.cuentas?.[categoria] || [];
+        const destino = listaDestino.filter(esCuentaActiva);
+        const cerradasDestino = listaDestino.filter((c) => !esCuentaActiva(c));
+        const idsCerradas = new Set(cerradasDestino.map((c) => c.id));
+        const nombresCerradas = new Set(cerradasDestino.map((c) => claveNombre(c.nombre)).filter(Boolean));
 
         const usadasDeOrigen = new Set();
 
@@ -989,6 +951,7 @@ export const construirPlanConciliacion = (dataOrigen, dataDestino) => {
 
         origen.forEach((cuentaOrigen) => {
             if (usadasDeOrigen.has(cuentaOrigen.id)) return;
+            if (idsCerradas.has(cuentaOrigen.id) || nombresCerradas.has(claveNombre(cuentaOrigen.nombre))) return;
             agregar.push({
                 categoria,
                 cuenta: { ...cuentaOrigen, monto: Number(cuentaOrigen.monto || 0) },
@@ -1022,17 +985,19 @@ export const aplicarPlanConciliacion = (dataDestino, plan, opciones = {}) => {
 
     const cuentas = {};
     CATEGORIAS.forEach((categoria) => {
-        const base = (dataDestino?.cuentas?.[categoria] || []).map((cuenta) => (
+        const lista = dataDestino?.cuentas?.[categoria] || [];
+        const base = lista.filter(esCuentaActiva).map((cuenta) => (
             montosPorId.has(cuenta.id)
                 ? { ...cuenta, monto: montosPorId.get(cuenta.id) }
                 : cuenta
         ));
+        const cerradas = lista.filter((cuenta) => !esCuentaActiva(cuenta));
 
         const nuevas = incluirNuevas
             ? plan.agregar.filter((item) => item.categoria === categoria).map((item) => item.cuenta)
             : [];
 
-        cuentas[categoria] = [...base, ...nuevas];
+        cuentas[categoria] = [...base, ...nuevas, ...cerradas];
     });
 
     let historial = dataDestino?.historial || [];
@@ -1189,9 +1154,13 @@ export const importarCuentasDesdeExcel = (data, texto, categoria) => {
 
         if (existente) {
             const montoAnterior = Number(existente.monto || 0);
+            const { cerrada, fechaCierre, ...baseExistente } = existente;
+            const base = (!cerrada || monto !== 0)
+                ? baseExistente
+                : { ...baseExistente, cerrada, fechaCierre };
             return montoAnterior === monto
-                ? existente
-                : { ...existente, monto, fechaUltimoMovimiento: fechaUltimoMovimientoHoy() };
+                ? base
+                : { ...base, monto, fechaUltimoMovimiento: fechaUltimoMovimientoHoy() };
         }
 
         return {
@@ -1202,13 +1171,30 @@ export const importarCuentasDesdeExcel = (data, texto, categoria) => {
         };
     });
 
+    const idsImportados = new Set(nuevasCuentas.map((c) => c.id));
+    const cerradasPreservadas = cuentasExistentes.filter(
+        (c) => !esCuentaActiva(c) && !idsImportados.has(c.id),
+    );
+
     return {
         ...data,
         cuentas: {
             ...data.cuentas,
-            [categoria]: nuevasCuentas,
+            [categoria]: [...nuevasCuentas, ...cerradasPreservadas],
         },
     };
 };
 
-export { CATEGORIAS, MES_CORTE };
+export {
+    CATEGORIAS,
+    MES_CORTE,
+    toFechaKey,
+    esCuentaActiva,
+    puedeCerrarCuenta,
+    eliminarCuentaLocal,
+    cerrarCuentaLocal,
+    reabrirCuentaLocal,
+    eliminarFilaLocal,
+    reordenarFilasLocal,
+    calcularTotales,
+};

@@ -11,7 +11,12 @@ import {
     escucharAhorrosAnio,
     fusionarAhorros,
     agregarCuentaLocal,
+    cerrarCuentaLocal,
+    reabrirCuentaLocal,
+    eliminarCuentaLocal,
     eliminarFilaLocal,
+    puedeCerrarCuenta,
+    esCuentaActiva,
     actualizarNotaCuentaLocal,
     actualizarMontoLocal,
     traspasarLocal,
@@ -454,12 +459,80 @@ export const PaginaAhorrosUx = () => {
         setData((prev) => {
             let nueva = prev;
             Object.keys(prev.cuentas).forEach((cat) => {
-                if ((prev.cuentas[cat] || []).length > Math.max(fromIdx, toIdx)) {
+                if ((prev.cuentas[cat] || []).filter(esCuentaActiva).length > Math.max(fromIdx, toIdx)) {
                     nueva = reordenarFilasLocal(nueva, cat, fromIdx, toIdx);
                 }
             });
             return nueva;
         });
+        programarGuardado();
+    };
+
+    const handleCerrarCuenta = async (categoria, cuenta) => {
+        if (!cuenta?.id || !puedeCerrarCuenta(cuenta)) return false;
+
+        const tieneHistorial = (dataRef.current?.historial || []).some((h) =>
+            (h.incrementos || []).some((inc) => inc?.cuentaId === cuenta.id)
+        );
+        const sinNombreNiContexto = !String(cuenta.nombre || "").trim()
+            && !String(cuenta.nota || "").trim()
+            && !String(cuenta.descripcion || "").trim()
+            && (cuenta.rendimientoEstimado ?? "") === ""
+            && !tieneHistorial;
+
+        if (sinNombreNiContexto) {
+            setData((prev) => eliminarCuentaLocal(prev, categoria, cuenta.id));
+            programarGuardado();
+            return true;
+        }
+
+        const nombre = String(cuenta.nombre || "").trim() || "Sin nombre";
+        const decision = await Swal.fire({
+            icon: "warning",
+            title: `¿Cerrar "${nombre}"?`,
+            text: "La cuenta pasará a Cuentas cerradas con saldo $0. Su rendimiento e historial del año se conservan y podrás reabrirla cuando quieras.",
+            showCancelButton: true,
+            confirmButtonText: "Cerrar cuenta",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#b33a3a",
+            cancelButtonColor: "#533b8f",
+            focusCancel: true,
+        });
+        if (!decision.isConfirmed) return false;
+
+        setData((prev) => cerrarCuentaLocal(prev, categoria, cuenta.id));
+        programarGuardado();
+        return true;
+    };
+
+    const handleReabrirCuenta = (categoria, cuenta) => {
+        if (!cuenta?.id) return;
+        setData((prev) => reabrirCuentaLocal(prev, categoria, cuenta.id));
+        programarGuardado();
+    };
+
+    const handleEliminarCuentaCerrada = async (categoria, cuenta) => {
+        if (!cuenta?.id) return;
+        const nombre = String(cuenta.nombre || "").trim() || "Sin nombre";
+        const tieneHistorial = (dataRef.current?.historial || []).some((h) =>
+            (h.incrementos || []).some((inc) => inc?.cuentaId === cuenta.id)
+        );
+        const decision = await Swal.fire({
+            icon: "warning",
+            title: `¿Eliminar definitivamente "${nombre}"?`,
+            text: tieneHistorial
+                ? "Esta cuenta tiene movimientos en el historial del año; si la eliminas definitivamente, las gráficas mostrarán «Cuenta» en lugar de su nombre."
+                : "Esta acción quitará la cuenta de forma permanente.",
+            showCancelButton: true,
+            confirmButtonText: "Eliminar",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#b33a3a",
+            cancelButtonColor: "#533b8f",
+            focusCancel: true,
+        });
+        if (!decision.isConfirmed) return;
+
+        setData((prev) => eliminarCuentaLocal(prev, categoria, cuenta.id));
         programarGuardado();
     };
 
@@ -671,6 +744,9 @@ export const PaginaAhorrosUx = () => {
                 cuentas={cuentas}
                 onAgregarFila={handleAgregarFila}
                 onEliminarFila={handleEliminarFila}
+                onCerrarCuenta={handleCerrarCuenta}
+                onReabrirCuenta={handleReabrirCuenta}
+                onEliminarCuentaCerrada={handleEliminarCuentaCerrada}
                 onActualizarNota={handleActualizarNotaCuenta}
                 onActualizarDetalle={handleActualizarDetalleCuenta}
                 historial={historial}
