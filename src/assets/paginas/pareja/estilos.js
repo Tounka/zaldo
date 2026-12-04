@@ -32,7 +32,9 @@ export const TituloGrupo = styled.div`
 export const Subtitulo = styled.p`
   margin: 0;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
+  line-height: 1.45;
+  color: #5e5474;
 `;
 
 export const AccionesHeader = styled.div`
@@ -90,7 +92,7 @@ export const BtnPrimario = styled.button`
   background: ${({ $tono }) => {
     if ($tono === "verde") return "linear-gradient(135deg, #006c67 0%, #059669 100%)";
     if ($tono === "rojo") return "linear-gradient(135deg, #b91c1c 0%, #db2b39 100%)";
-    if ($tono === "dorado") return "linear-gradient(135deg, #b45309 0%, #d97706 100%)";
+    if ($tono === "dorado") return "linear-gradient(135deg, #92400e 0%, #b45309 100%)";
     return "linear-gradient(135deg, #432d79 0%, #533b8f 100%)";
   }};
   color: #ffffff;
@@ -107,7 +109,7 @@ export const BtnPrimario = styled.button`
   }
 
   &:disabled {
-    opacity: 0.55;
+    opacity: 0.65;
     cursor: not-allowed;
   }
 `;
@@ -251,11 +253,10 @@ export const BarraTabs = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  background: rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(8px);
+  background: rgba(83, 59, 143, 0.08);
   padding: 6px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(83, 59, 143, 0.16);
 `;
 
 export const TabBtn = styled.button`
@@ -268,17 +269,30 @@ export const TabBtn = styled.button`
   padding: 0 14px;
   border: none;
   border-radius: 10px;
-  background: ${({ $activo }) => ($activo ? "#ffffff" : "transparent")};
-  color: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#ffffff")};
+  background: ${({ $activo }) => (
+    $activo
+      ? "linear-gradient(135deg, #432d79 0%, #533b8f 100%)"
+      : "rgba(255, 255, 255, 0.78)"
+  )};
+  color: ${({ $activo }) => ($activo ? "#ffffff" : "#433463")};
   font: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: ${({ $activo }) => ($activo ? "0 4px 12px rgba(20, 12, 35, 0.14)" : "none")};
+  box-shadow: ${({ $activo }) => (
+    $activo
+      ? "0 6px 14px rgba(67, 45, 121, 0.24)"
+      : "0 1px 2px rgba(31, 20, 56, 0.05)"
+  )};
   transition: background 0.15s ease, color 0.15s ease;
 
   &:hover {
-    background: ${({ $activo }) => ($activo ? "#ffffff" : "rgba(255, 255, 255, 0.12)")};
+    background: ${({ $activo }) => (
+      $activo
+        ? "linear-gradient(135deg, #432d79 0%, #533b8f 100%)"
+        : "#ffffff"
+    )};
+    color: ${({ $activo }) => ($activo ? "#ffffff" : "var(--colorMorado)")};
   }
 `;
 

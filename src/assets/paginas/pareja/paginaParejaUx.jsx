@@ -493,7 +493,7 @@ export const PaginaParejaUx = () => {
     <PaginaContenedor>
       <HeaderPrincipal data-tour="pareja-header">
         <TituloGrupo>
-          <H2 style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <H2 color="var(--colorMorado)" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <FaHeart /> {pareja.nombre || "Gastos en pareja"}
           </H2>
           <Subtitulo>
