@@ -9,6 +9,7 @@ import { PaginaDespensa } from "./assets/paginas/despensa";
 import { PaginaIngresos } from "./assets/paginas/ingresos";
 import { PaginaPerfil } from "./assets/paginas/perfil";
 import { PaginaSuperAdmin } from "./assets/paginas/superadmin";
+import { PaginaPareja } from "./assets/paginas/pareja";
 
 export const rutasConMenu = [
   {
@@ -60,6 +61,11 @@ export const rutasConMenu = [
     path: '/despensa',
     element: <PaginaDespensa />,
     name: 'despensa'
+  },
+  {
+    path: '/pareja',
+    element: <PaginaPareja />,
+    name: 'pareja'
   },
   {
     path: '/perfil',

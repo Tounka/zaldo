@@ -65,6 +65,7 @@ export const DESTINOS_BOTON_PRINCIPAL = [
     { ruta: "/prestamos", nombre: "Préstamos" },
     { ruta: "/ahorros", nombre: "Ahorros" },
     { ruta: "/despensa", nombre: "Despensa" },
+    { ruta: "/pareja", nombre: "Gastos en pareja" },
 ];
 
 const CAMPO_PREFERENCIAS = "preferencias";

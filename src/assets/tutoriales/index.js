@@ -6,6 +6,7 @@ import { pasosAhorros, pasosAhorrosAnual } from "./ahorros";
 import { pasosPrestamos } from "./prestamos";
 import { pasosDespensa } from "./despensa";
 import { pasosPerfil } from "./perfil";
+import { pasosPareja } from "./pareja";
 
 /*
  * Tutoriales por ruta. Para agregar uno:
@@ -25,6 +26,7 @@ export const TUTORIALES_POR_RUTA = {
     "/ahorros/anual": { clave: "ahorrosAnual", pasos: pasosAhorrosAnual },
     "/prestamos": { clave: "prestamos", pasos: pasosPrestamos },
     "/despensa": { clave: "despensa", pasos: pasosDespensa },
+    "/pareja": { clave: "pareja", pasos: pasosPareja },
     "/perfil": { clave: "perfil", pasos: pasosPerfil },
 };
 

@@ -12,6 +12,7 @@ import {
   FaHome,
   FaUserShield,
   FaShoppingBag,
+  FaHeart,
 } from "react-icons/fa";
 import { motion as Motion } from "framer-motion";
 import { useAppStore } from "../../stores/useAppStore";
@@ -351,6 +352,7 @@ export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
     { txt: "Préstamos", icono: FaHandHoldingUsd, ruta: "/prestamos", activa: ["/prestamos", "/cobranza"].includes(location.pathname) },
     { txt: "Ahorros", icono: FaPiggyBank, ruta: "/ahorros", activa: location.pathname.startsWith("/ahorros") },
     { txt: "Despensa", icono: FaWarehouse, ruta: "/despensa" },
+    { txt: "Gastos en pareja", icono: FaHeart, ruta: "/pareja" },
     { txt: "Mi perfil", icono: FaUserCircle, ruta: "/perfil" },
     // Solo con el claim de super admin (usuario.js); la página también lo valida.
     ...(usuario?.superadmin === true ? [{ txt: "Super admin", icono: FaUserShield, ruta: "/superadmin" }] : []),

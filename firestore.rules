@@ -124,5 +124,65 @@ service cloud.firestore {
     match /ingresos/{userId}/{documentPath=**} {
       allow read, write: if isOwner(userId);
     }
+
+    // Gastos en pareja: espacio compartido entre máximo 2 cuentas enlazadas.
+    // Solo los miembros pueden operar el espacio, sus movimientos y sus cortes;
+    // un invitado o quien tenga el código puede leer el espacio en espera para unirse.
+    function esMiembroPareja(pareja) {
+      return signedIn() && pareja.miembros is list && request.auth.uid in pareja.miembros;
+    }
+
+    function esInvitadoPareja(pareja) {
+      return signedIn() && (
+        pareja.invitadoUid == request.auth.uid
+        || (pareja.invitadoCorreo is string
+            && request.auth.token.email is string
+            && pareja.invitadoCorreo == request.auth.token.email)
+      );
+    }
+
+    function estaEsperandoSegundoMiembro(pareja) {
+      return signedIn()
+        && pareja.estado == 'esperando'
+        && pareja.miembros is list
+        && pareja.miembros.size() == 1;
+    }
+
+    function seUneComoSegundoMiembro() {
+      return estaEsperandoSegundoMiembro(resource.data)
+        && request.resource.data.miembros is list
+        && request.resource.data.miembros.size() == 2
+        && request.auth.uid in request.resource.data.miembros
+        && request.resource.data.miembros.hasAll(resource.data.miembros)
+        && request.resource.data.creadoPor == resource.data.creadoPor;
+    }
+
+    function rechazaInvitacionPareja() {
+      return esInvitadoPareja(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['invitadoUid', 'invitadoCorreo', 'invitadoNombre', 'fechaModificacion'])
+        && request.resource.data.invitadoUid == null
+        && request.resource.data.invitadoCorreo == null;
+    }
+
+    match /parejas/{parejaId} {
+      allow read: if esMiembroPareja(resource.data)
+        || esInvitadoPareja(resource.data)
+        || estaEsperandoSegundoMiembro(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.creadoPor == request.auth.uid
+        && request.resource.data.miembros is list
+        && request.resource.data.miembros.size() == 1
+        && request.auth.uid in request.resource.data.miembros;
+      allow update: if esMiembroPareja(resource.data)
+        || seUneComoSegundoMiembro()
+        || rechazaInvitacionPareja();
+      allow delete: if esMiembroPareja(resource.data);
+
+      match /{subcoleccion}/{docId} {
+        allow read, write: if signedIn()
+          && request.auth.uid in get(/databases/$(database)/documents/parejas/$(parejaId)).data.miembros;
+      }
+    }
   }
 }
