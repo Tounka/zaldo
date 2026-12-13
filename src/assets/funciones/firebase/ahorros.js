@@ -1,5 +1,6 @@
 import {
     collection,
+    deleteDoc,
     doc,
     getDoc,
     getDocs,
@@ -7,6 +8,7 @@ import {
     runTransaction,
     setDoc,
     updateDoc,
+    writeBatch,
     Timestamp,
 } from "firebase/firestore";
 import { db } from "./dbFirebase";
@@ -22,6 +24,14 @@ import {
     reordenarFilasLocal,
     calcularTotales,
 } from "../ahorrosCuentas";
+import {
+    PERFIL_PRINCIPAL,
+    NOMBRE_PERFIL_PRINCIPAL,
+    MAX_DESCRIPCION_PERFIL,
+    normalizarPerfilId,
+    claveCacheAhorros,
+    ordenarPerfilesAhorro,
+} from "../ahorrosPerfiles";
 
 const CATEGORIAS = ["liquido", "inversiones", "inversionesLargo", "responsabilidades"];
 
@@ -84,10 +94,101 @@ const crearCuentaVacia = (nombre) => ({
 const crearCuentasVacias = () =>
     CATEGORIAS.reduce((acc, cat) => ({ ...acc, [cat]: [] }), {});
 
-const getDocRef = (uid, year) => doc(db, "ahorros", uid, "años", String(year));
+const getPerfilesColRef = (uid) => collection(db, "ahorros", uid, "perfiles");
+const getPerfilDocRef = (uid, perfilId) => doc(db, "ahorros", uid, "perfiles", perfilId);
 
-export const obtenerAhorrosAnio = async (uid, year) => {
-    const ref = getDocRef(uid, year);
+const getAniosColRef = (uid, perfilId = null) => {
+    const id = normalizarPerfilId(perfilId);
+    return id
+        ? collection(db, "ahorros", uid, "perfiles", id, "años")
+        : collection(db, "ahorros", uid, "años");
+};
+
+const getDocRef = (uid, year, perfilId = null) => {
+    const id = normalizarPerfilId(perfilId);
+    return id
+        ? doc(db, "ahorros", uid, "perfiles", id, "años", String(year))
+        : doc(db, "ahorros", uid, "años", String(year));
+};
+
+/* ─────────────────  Perfiles / cuentas de ahorro  ───────────────── */
+
+export const obtenerPerfilesAhorro = async (uid) => {
+    if (!uid) return [];
+    const snap = await getDocs(getPerfilesColRef(uid));
+    return ordenarPerfilesAhorro(
+        snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+    );
+};
+
+export const escucharPerfilesAhorro = (uid, alCambiar) => {
+    if (!uid) return () => {};
+    return onSnapshot(
+        getPerfilesColRef(uid),
+        (snap) => {
+            const lista = ordenarPerfilesAhorro(
+                snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+            );
+            alCambiar(lista);
+        },
+        (error) => console.error("Error al escuchar perfiles de ahorro:", error),
+    );
+};
+
+export const crearPerfilAhorro = async (uid, { nombre, descripcion = "" } = {}) => {
+    const nombreLimpio = String(nombre || "").trim();
+    if (!uid || !nombreLimpio) {
+        throw new Error("El nombre de la cuenta de ahorro es obligatorio.");
+    }
+    const descripcionLimpia = String(descripcion || "").trim().slice(0, MAX_DESCRIPCION_PERFIL);
+    const ref = doc(getPerfilesColRef(uid));
+    const ahora = Timestamp.now();
+    const datos = {
+        nombre: nombreLimpio,
+        descripcion: descripcionLimpia,
+        fechaCreacion: ahora,
+        fechaModificacion: ahora,
+    };
+    await setDoc(ref, datos);
+    return { id: ref.id, ...datos };
+};
+
+export const actualizarPerfilAhorro = async (uid, perfilId, { nombre, descripcion = "" } = {}) => {
+    const id = normalizarPerfilId(perfilId);
+    const nombreLimpio = String(nombre || "").trim();
+    if (!uid || !id || !nombreLimpio) {
+        throw new Error("Datos inválidos para actualizar la cuenta de ahorro.");
+    }
+    const descripcionLimpia = String(descripcion || "").trim().slice(0, MAX_DESCRIPCION_PERFIL);
+    const ahora = Timestamp.now();
+    await updateDoc(getPerfilDocRef(uid, id), {
+        nombre: nombreLimpio,
+        descripcion: descripcionLimpia,
+        fechaModificacion: ahora,
+    });
+    return { id, nombre: nombreLimpio, descripcion: descripcionLimpia, fechaModificacion: ahora };
+};
+
+export const eliminarPerfilAhorro = async (uid, perfilId) => {
+    const id = normalizarPerfilId(perfilId);
+    if (!uid || !id) {
+        throw new Error("No se puede eliminar la cuenta principal.");
+    }
+
+    const snapAnios = await getDocs(getAniosColRef(uid, id));
+    const docs = snapAnios.docs;
+    const BATCH_LIMIT = 400;
+    for (let i = 0; i < docs.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        docs.slice(i, i + BATCH_LIMIT).forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+    }
+
+    await deleteDoc(getPerfilDocRef(uid, id));
+};
+
+export const obtenerAhorrosAnio = async (uid, year, perfilId = null) => {
+    const ref = getDocRef(uid, year, perfilId);
     try {
         const snap = await getDoc(ref);
         if (snap.exists()) {
@@ -103,12 +204,13 @@ export const obtenerAhorrosAnio = async (uid, year) => {
 };
 
 /**
- * Lee todos los años de ahorro del usuario, ordenados del más antiguo al más
- * reciente. Es solo lectura: a diferencia de `obtenerOAInicializarAnio` no
- * normaliza ni crea documentos, porque la vista anual solo los grafica.
+ * Lee todos los años de ahorro del usuario (o de un perfil específico),
+ * ordenados del más antiguo al más reciente. Es solo lectura: a diferencia de
+ * `obtenerOAInicializarAnio` no normaliza ni crea documentos, porque la vista
+ * anual solo los grafica.
  */
-export const obtenerTodosLosAniosAhorro = async (uid) => {
-    const snap = await getDocs(collection(db, "ahorros", uid, "años"));
+export const obtenerTodosLosAniosAhorro = async (uid, perfilId = null) => {
+    const snap = await getDocs(getAniosColRef(uid, perfilId));
     return snap.docs
         .map((d) => ({ id: d.id, year: Number(d.id), ...d.data() }))
         .filter((d) => Number.isFinite(d.year))
@@ -118,8 +220,8 @@ export const obtenerTodosLosAniosAhorro = async (uid) => {
 // Corte anual: el año nuevo arranca con las cuentas de cierre del anterior
 // y un snapshot de apertura fechado el día del corte, para que "Cantidad
 // Inicial", el % de aumento y el ritmo diario tengan una base real.
-export const inicializarAnio = async (uid, year, anteriorEnCache = null) => {
-    const ref = getDocRef(uid, year);
+export const inicializarAnio = async (uid, year, anteriorEnCache = null, perfilId = null) => {
+    const ref = getDocRef(uid, year, perfilId);
 
     // PROTECCIÓN CRÍTICA DE DATOS:
     // Verificar si el documento ya existe en Firestore antes de hacer cualquier escritura.
@@ -139,7 +241,7 @@ export const inicializarAnio = async (uid, year, anteriorEnCache = null) => {
     let anterior = anteriorEnCache;
     if (!anterior) {
         try {
-            anterior = await obtenerAhorrosAnio(uid, year - 1);
+            anterior = await obtenerAhorrosAnio(uid, year - 1, perfilId);
         } catch {
             anterior = null;
         }
@@ -220,11 +322,11 @@ export const tieneLineaBase = (data) => data?.kpis?.capitalInicial !== undefined
  *
  * Una vez fijada NO se recalcula, para que ninguna edición la mueva.
  */
-const asegurarLineaBase = async (uid, data, year, anteriorEnCache = null) => {
+const asegurarLineaBase = async (uid, data, year, anteriorEnCache = null, perfilId = null) => {
     if (!data || tieneLineaBase(data)) return data;
 
     // 1) Heredar del cierre del año anterior
-    const anterior = anteriorEnCache ?? await obtenerAhorrosAnio(uid, year - 1);
+    const anterior = anteriorEnCache ?? await obtenerAhorrosAnio(uid, year - 1, perfilId);
     if (anterior?.cuentas) {
         return {
             ...data,
@@ -284,12 +386,12 @@ export const repararAperturaColisionada = (data, year) => {
     };
 };
 
-const normalizarExistente = async (uid, year, existente, anteriorEnCache) => {
-    const conBase = await asegurarLineaBase(uid, existente, year, anteriorEnCache);
+const normalizarExistente = async (uid, year, existente, anteriorEnCache, perfilId = null) => {
+    const conBase = await asegurarLineaBase(uid, existente, year, anteriorEnCache, perfilId);
     const reparado = repararAperturaColisionada(conBase, year);
 
     if (reparado !== existente) {
-        const marca = await guardarDocumentoCompleto(uid, year, reparado);
+        const marca = await guardarDocumentoCompleto(uid, year, reparado, { perfilId });
         // La marca nueva viaja con el documento: si no, el siguiente guardado
         // de la página se tomaría como un conflicto contra sí mismo.
         if (marca) return { ...reparado, fechaModificacion: marca };
@@ -297,7 +399,7 @@ const normalizarExistente = async (uid, year, existente, anteriorEnCache) => {
     return reparado;
 };
 
-// Precargas lanzadas al iniciar sesión, por `${uid}_${year}`. Si la página
+// Precargas lanzadas al iniciar sesión, por claveCacheAhorros. Si la página
 // llega mientras una sigue en vuelo, espera esa en vez de leer otra vez.
 const precargasEnCurso = new Map();
 
@@ -307,12 +409,12 @@ const precargasEnCurso = new Map();
  * cuenta que no usa Ahorros no debe quedarse con un año vacío por entrar a la
  * app. Devuelve null si no existe.
  */
-export const precargarAhorrosAnio = (uid, year) => {
-    const clave = `${uid}_${year}`;
+export const precargarAhorrosAnio = (uid, year, perfilId = null) => {
+    const clave = claveCacheAhorros(uid, year, perfilId);
     if (precargasEnCurso.has(clave)) return precargasEnCurso.get(clave);
 
-    const promesa = obtenerAhorrosAnio(uid, year)
-        .then((existente) => (existente ? normalizarExistente(uid, year, existente, null) : null))
+    const promesa = obtenerAhorrosAnio(uid, year, perfilId)
+        .then((existente) => (existente ? normalizarExistente(uid, year, existente, null, perfilId) : null))
         .finally(() => precargasEnCurso.delete(clave));
 
     precargasEnCurso.set(clave, promesa);
@@ -326,9 +428,9 @@ export const precargarAhorrosAnio = (uid, year) => {
  * fantasma), y un año pasado vacío no tiene nada que heredar.
  */
 export const obtenerOAInicializarAnio = async (uid, year, opciones = {}) => {
-    const { anteriorEnCache = null, crear = true } = opciones;
+    const { anteriorEnCache = null, crear = true, perfilId = null } = opciones;
 
-    const enCurso = precargasEnCurso.get(`${uid}_${year}`);
+    const enCurso = precargasEnCurso.get(claveCacheAhorros(uid, year, perfilId));
     if (enCurso) {
         const precargado = await enCurso.catch(() => null);
         if (precargado) return precargado;
@@ -336,17 +438,17 @@ export const obtenerOAInicializarAnio = async (uid, year, opciones = {}) => {
 
     let existente = null;
     try {
-        existente = await obtenerAhorrosAnio(uid, year);
+        existente = await obtenerAhorrosAnio(uid, year, perfilId);
     } catch (error) {
         console.error(`Error al consultar ahorros del año ${year}. Se cancela inicialización para proteger los datos:`, error);
         throw error;
     }
 
     if (!existente) {
-        return crear ? await inicializarAnio(uid, year, anteriorEnCache) : null;
+        return crear ? await inicializarAnio(uid, year, anteriorEnCache, perfilId) : null;
     }
 
-    return normalizarExistente(uid, year, existente, anteriorEnCache);
+    return normalizarExistente(uid, year, existente, anteriorEnCache, perfilId);
 };
 
 export const CONFLICTO_AHORROS = "ahorros/conflicto";
@@ -368,12 +470,12 @@ const mismaMarca = (a, b) => {
  * escribe y se lanza un error con code `CONFLICTO_AHORROS`.
  */
 export const guardarDocumentoCompleto = async (uid, year, data, opciones = {}) => {
-    const { validarConcurrencia = false } = opciones;
+    const { validarConcurrencia = false, perfilId = null } = opciones;
     if (!uid || !year || !data || !data.cuentas) {
         console.warn("Intento de guardar documento de ahorros inválido o vacío. Abortando guardado.");
         return false;
     }
-    const ref = getDocRef(uid, year);
+    const ref = getDocRef(uid, year, perfilId);
     const marca = Timestamp.now();
     const cambios = {
         cuentas: data.cuentas,
@@ -488,9 +590,9 @@ export const fusionarAhorros = (base, local, remoto) => {
  * `fusionarAhorros(base, data, servidor)` dentro de la misma transacción.
  * @returns {{ marca, escrito, fusiono }}
  */
-export const guardarAhorrosSincronizado = async (uid, year, data, { base = null, marca = null } = {}) => {
+export const guardarAhorrosSincronizado = async (uid, year, data, { base = null, marca = null, perfilId = null } = {}) => {
     if (!uid || !year || !data?.cuentas) return null;
-    const ref = getDocRef(uid, year);
+    const ref = getDocRef(uid, year, perfilId);
     const nuevaMarca = Timestamp.now();
     let escrito = data;
     let fusiono = false;
@@ -517,10 +619,10 @@ export const guardarAhorrosSincronizado = async (uid, year, data, { base = null,
 };
 
 /** Escucha el año en vivo. Ignora los ecos locales que aún no llegan al servidor. */
-export const escucharAhorrosAnio = (uid, year, alCambiar) => {
+export const escucharAhorrosAnio = (uid, year, alCambiar, perfilId = null) => {
     if (!uid || !year) return () => {};
     return onSnapshot(
-        getDocRef(uid, year),
+        getDocRef(uid, year, perfilId),
         (snap) => {
             if (!snap.exists() || snap.metadata.hasPendingWrites) return;
             alCambiar({ id: snap.id, ...snap.data() }, { desdeCache: snap.metadata.fromCache });
@@ -1119,19 +1221,19 @@ export const importarHistorialDesdeExcel = (data, lineas) => {
  * Reparte los registros en el documento de cada año de ahorro, creando los que
  * falten. Devuelve { [anio]: cantidadImportada } para poder reportarlo.
  */
-export const importarHistorialEnVariosAnios = async (uid, lineas) => {
+export const importarHistorialEnVariosAnios = async (uid, lineas, perfilId = null) => {
     const porAnio = agruparHistorialPorAnio(lineas);
     const resultado = {};
 
     for (const [anioTexto, registros] of Object.entries(porAnio)) {
         const anio = Number(anioTexto);
-        const dataAnio = await obtenerOAInicializarAnio(uid, anio);
+        const dataAnio = await obtenerOAInicializarAnio(uid, anio, { perfilId });
         if (!dataAnio) {
             resultado[anio] = 0;
             continue;
         }
         const fusionado = fusionarHistorial({ ...dataAnio, year: anio }, registros);
-        const ok = await guardarDocumentoCompleto(uid, anio, fusionado);
+        const ok = await guardarDocumentoCompleto(uid, anio, fusionado, { perfilId });
         resultado[anio] = ok ? registros.length : 0;
     }
 
@@ -1188,6 +1290,10 @@ export const importarCuentasDesdeExcel = (data, texto, categoria) => {
 export {
     CATEGORIAS,
     MES_CORTE,
+    PERFIL_PRINCIPAL,
+    NOMBRE_PERFIL_PRINCIPAL,
+    normalizarPerfilId,
+    claveCacheAhorros,
     toFechaKey,
     esCuentaActiva,
     puedeCerrarCuenta,

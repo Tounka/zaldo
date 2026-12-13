@@ -7,7 +7,13 @@ import {
     obtenerPreferencias,
     PREFERENCIAS_POR_DEFECTO,
 } from "../funciones/firebase/preferencias";
-import { getAnioAhorro, precargarAhorrosAnio } from "../funciones/firebase/ahorros";
+import {
+    claveCacheAhorros,
+    getAnioAhorro,
+    normalizarPerfilId,
+    obtenerPerfilesAhorro,
+    precargarAhorrosAnio,
+} from "../funciones/firebase/ahorros";
 import { obtenerEstadoParejaUsuario } from "../funciones/firebase/pareja";
 
 /*
@@ -33,7 +39,16 @@ export const useAppStore = create(persist((set, get) => ({
     usuario: undefined,
     setUsuario: (usuario) => set(() => ({
         usuario,
-        ...(usuario ? {} : { parejaActiva: null, invitacionesPareja: [], parejaCargada: false }),
+        ...(usuario
+            ? {}
+            : {
+                parejaActiva: null,
+                invitacionesPareja: [],
+                parejaCargada: false,
+                ahorrosPorAnio: {},
+                ahorrosPerfiles: [],
+                ahorrosPerfilActivo: null,
+            }),
     })),
 
     // ── Pareja ──
@@ -92,13 +107,37 @@ export const useAppStore = create(persist((set, get) => ({
 
     // ── Cache por módulo ──
     ahorrosPorAnio: {},
-    setAhorrosAnio: (uid, year, data) => set((state) => ({
+    ahorrosPerfiles: [],
+    ahorrosPerfilActivo: null,
+    setAhorrosPerfiles: (ahorrosPerfiles) => set({
+        ahorrosPerfiles: typeof ahorrosPerfiles === "function"
+            ? ahorrosPerfiles(get().ahorrosPerfiles)
+            : ahorrosPerfiles,
+    }),
+    setAhorrosPerfilActivo: (perfilId) => set({
+        ahorrosPerfilActivo: normalizarPerfilId(perfilId),
+    }),
+    setAhorrosAnio: (uid, year, data, perfilId = null) => set((state) => ({
         ahorrosPorAnio: {
             ...state.ahorrosPorAnio,
-            [`${uid}_${year}`]: data,
+            [claveCacheAhorros(uid, year, perfilId)]: data,
         },
     })),
-    limpiarAhorros: () => set({ ahorrosPorAnio: {} }),
+    limpiarAhorrosPerfil: (uid, perfilId) => set((state) => {
+        const id = normalizarPerfilId(perfilId);
+        if (!id) return state;
+        const prefijo = `${uid}_${id}_`;
+        const copia = { ...state.ahorrosPorAnio };
+        Object.keys(copia).forEach((clave) => {
+            if (clave.startsWith(prefijo)) delete copia[clave];
+        });
+        return { ahorrosPorAnio: copia };
+    }),
+    limpiarAhorros: () => set({
+        ahorrosPorAnio: {},
+        ahorrosPerfiles: [],
+        ahorrosPerfilActivo: null,
+    }),
 
     prestamosPorUsuario: {},
     setPrestamosCache: (uid, incluirInactivos, data) => set((state) => ({
@@ -166,15 +205,31 @@ export const useAppStore = create(persist((set, get) => ({
      */
     precargarAhorros: async (uid) => {
         const year = getAnioAhorro();
-        const clave = `${uid}_${year}`;
-        if (get().ahorrosPorAnio[clave]) return;
-        try {
-            const data = await precargarAhorrosAnio(uid, year);
-            // Si la página ya lo cargó (y quizá lo editó) mientras tanto, lo suyo manda.
-            if (data && !get().ahorrosPorAnio[clave]) get().setAhorrosAnio(uid, year, data);
-        } catch (error) {
-            console.warn("No se pudo precargar ahorros:", error);
+        const clave = claveCacheAhorros(uid, year, null);
+        const tareas = [];
+
+        if (!get().ahorrosPorAnio[clave]) {
+            tareas.push(
+                precargarAhorrosAnio(uid, year, null)
+                    .then((data) => {
+                        // Si la página ya lo cargó (y quizá lo editó) mientras tanto, lo suyo manda.
+                        if (data && !get().ahorrosPorAnio[clave]) get().setAhorrosAnio(uid, year, data, null);
+                    })
+                    .catch((error) => console.warn("No se pudo precargar ahorros:", error)),
+            );
         }
+
+        tareas.push(
+            obtenerPerfilesAhorro(uid)
+                .then((perfiles) => {
+                    if (perfiles.length && get().ahorrosPerfiles.length === 0) {
+                        get().setAhorrosPerfiles(perfiles);
+                    }
+                })
+                .catch((error) => console.warn("No se pudieron precargar perfiles de ahorros:", error)),
+        );
+
+        await Promise.all(tareas);
     },
 }), {
     name: "zaldo-cache",

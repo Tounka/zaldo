@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import styled from "styled-components";
 import { FaCheck } from "react-icons/fa";
 
@@ -37,6 +37,10 @@ export const useAniosExcluidos = (idGrafica) => {
     const [excluidos, setExcluidos] = useState(
         () => new Set((leerTodo()[idGrafica] || []).map(Number))
     );
+
+    useEffect(() => {
+        setExcluidos(new Set((leerTodo()[idGrafica] || []).map(Number)));
+    }, [idGrafica]);
 
     const alternar = useCallback((anio) => {
         setExcluidos((prev) => {

@@ -3,9 +3,15 @@ import { useNavigate } from "react-router-dom";
 import styled, { keyframes } from "styled-components";
 import { FaArrowLeft, FaChartArea } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
-import { obtenerTodosLosAniosAhorro } from "../../funciones/firebase/ahorros";
+import {
+    claveCacheAhorros,
+    escucharPerfilesAhorro,
+    normalizarPerfilId,
+    obtenerTodosLosAniosAhorro,
+} from "../../funciones/firebase/ahorros";
 import { resumirAnios } from "../../funciones/ahorrosAnualCalculos";
 import { H2 } from "../../componentes/genericos/titulos";
+import { SelectorCuentaAhorro } from "../../componentes/ahorros/selectorCuentaAhorro";
 import {
     coloresPorAnio,
     GraficaAvanceAcumulado,
@@ -40,11 +46,13 @@ const Pagina = styled.div`
 const Header = styled.div`
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 
   > svg {
     font-size: 22px;
     color: var(--colorMorado);
+    flex-shrink: 0;
   }
 `;
 
@@ -108,33 +116,52 @@ export const PaginaAhorrosAnual = () => {
     const navigate = useNavigate();
     const usuario = useAppStore((s) => s.usuario);
     const ahorrosPorAnio = useAppStore((s) => s.ahorrosPorAnio);
+    const ahorrosPerfiles = useAppStore((s) => s.ahorrosPerfiles);
+    const setAhorrosPerfiles = useAppStore((s) => s.setAhorrosPerfiles);
+    const ahorrosPerfilActivo = useAppStore((s) => s.ahorrosPerfilActivo);
+    const setAhorrosPerfilActivo = useAppStore((s) => s.setAhorrosPerfilActivo);
+    const perfilId = normalizarPerfilId(ahorrosPerfilActivo);
+
     const [documentos, setDocumentos] = useState(null);
     const [error, setError] = useState(false);
 
     useEffect(() => {
         if (!usuario?.uid) return undefined;
+        return escucharPerfilesAhorro(usuario.uid, (lista) => {
+            setAhorrosPerfiles(lista);
+            const activoActual = normalizarPerfilId(useAppStore.getState().ahorrosPerfilActivo);
+            if (activoActual && !lista.some((p) => p.id === activoActual)) {
+                setAhorrosPerfilActivo(null);
+            }
+        });
+    }, [usuario?.uid, setAhorrosPerfiles, setAhorrosPerfilActivo]);
+
+    useEffect(() => {
+        if (!usuario?.uid) return undefined;
         let vigente = true;
-        obtenerTodosLosAniosAhorro(usuario.uid)
+        setDocumentos(null);
+        setError(false);
+        obtenerTodosLosAniosAhorro(usuario.uid, perfilId)
             .then((docs) => vigente && setDocumentos(docs))
             .catch((e) => {
                 console.error("Error al cargar los años de ahorro:", e);
                 if (vigente) setError(true);
             });
         return () => { vigente = false; };
-    }, [usuario?.uid]);
+    }, [usuario?.uid, perfilId]);
 
     // Lo que está en memoria puede ser más reciente que Firestore (el guardado
     // de /ahorros va con debounce), así que tiene prioridad.
     const resumenes = useMemo(() => {
         if (!documentos) return [];
         const fusionados = documentos.map((d) =>
-            ahorrosPorAnio[`${usuario?.uid}_${d.year}`] ?? d
+            ahorrosPorAnio[claveCacheAhorros(usuario?.uid, d.year, perfilId)] ?? d
         );
         return resumirAnios(fusionados);
-    }, [documentos, ahorrosPorAnio, usuario?.uid]);
+    }, [documentos, ahorrosPorAnio, usuario?.uid, perfilId]);
 
     const colores = useMemo(() => coloresPorAnio(resumenes.map((r) => r.anio)), [resumenes]);
-    const [excluidos, alternarAnio] = useAniosExcluidos("global");
+    const [excluidos, alternarAnio] = useAniosExcluidos(perfilId ? `global_${perfilId}` : "global");
     const incluidos = useMemo(() => resumenes.filter((r) => !excluidos.has(r.anio)), [resumenes, excluidos]);
 
     let contenido;
@@ -179,6 +206,13 @@ export const PaginaAhorrosAnual = () => {
                 </BtnVolver>
                 <FaChartArea aria-hidden="true" />
                 <H2 size="22px" color="var(--colorMorado)">Ahorros · Vista anual</H2>
+                {ahorrosPerfiles.length > 0 && (
+                    <SelectorCuentaAhorro
+                        perfiles={ahorrosPerfiles}
+                        perfilActivoId={perfilId}
+                        onSeleccionar={setAhorrosPerfilActivo}
+                    />
+                )}
             </Header>
             {contenido}
         </Pagina>

@@ -38,6 +38,7 @@ const ALCANCE_COMPLETO = {
     subcolecciones: SUBCOLECCIONES_USUARIO,
     anidadas: SUBCOLECCIONES_ANIDADAS,
     raiz: COLECCIONES_RAIZ,
+    incluirPerfilesAhorro: true,
 };
 
 /*
@@ -138,6 +139,20 @@ export const construirRespaldo = async (uid, infoAuth = null, alcance = ALCANCE_
 
     for (const [raiz, sub] of alcance.raiz) {
         await intentar(`${raiz}/${uid}/${sub}`, () => leerColeccion(raiz, uid, sub));
+    }
+
+    if (alcance.incluirPerfilesAhorro) {
+        let perfiles = [];
+        await intentar(`ahorros/${uid}/perfiles`, async () => {
+            perfiles = await leerColeccion("ahorros", uid, "perfiles");
+            return perfiles;
+        });
+        for (const perfil of perfiles) {
+            await intentar(
+                `ahorros/${uid}/perfiles/${perfil.id}/años`,
+                () => leerColeccion("ahorros", uid, "perfiles", perfil.id, "años"),
+            );
+        }
     }
 
     const totalDocumentos = Object.values(contenido).reduce(

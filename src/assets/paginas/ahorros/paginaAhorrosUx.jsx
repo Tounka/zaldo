@@ -9,6 +9,10 @@ import {
     obtenerOAInicializarAnio,
     guardarAhorrosSincronizado,
     escucharAhorrosAnio,
+    escucharPerfilesAhorro,
+    crearPerfilAhorro,
+    actualizarPerfilAhorro,
+    eliminarPerfilAhorro,
     fusionarAhorros,
     agregarCuentaLocal,
     cerrarCuentaLocal,
@@ -37,12 +41,21 @@ import {
     getAnioAhorro,
     actualizarCapitalInicialLocal,
     actualizarMetaAnualLocal,
+    claveCacheAhorros,
+    normalizarPerfilId,
+    NOMBRE_PERFIL_PRINCIPAL,
 } from "../../funciones/firebase/ahorros";
+import {
+    claveEstadoAhorros,
+    clavePerfilAhorros,
+    slugArchivoPerfil,
+} from "../../funciones/ahorrosPerfiles";
 import { TablaCuentas } from "../../componentes/ahorros/tablaCuentas";
 import { GraficaHistorial } from "../../componentes/ahorros/graficaHistorial";
 import { KpisAnuales } from "../../componentes/ahorros/kpisAnuales";
 import { ModalImportar } from "../../componentes/ahorros/modalImportar";
 import { ModalSaldosCuentas } from "../../componentes/ahorros/modalSaldosCuentas";
+import { SelectorCuentaAhorro } from "../../componentes/ahorros/selectorCuentaAhorro";
 import { H2 } from "../../componentes/genericos/titulos";
 import { Topo } from "../../componentes/topo/Topo";
 import { TopoCargando } from "../../componentes/topo/TopoCargando";
@@ -75,10 +88,12 @@ const HeaderTituloWrapper = styled.div`
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 
-  svg {
+  > svg {
     font-size: 24px;
     color: var(--colorMorado);
+    flex-shrink: 0;
   }
 `;
 
@@ -227,13 +242,33 @@ const GuardandoIndicator = styled.div`
 
 const DEBOUNCE_MS = 2000;
 
-// Cada documento sabe a qué año pertenece; es la única fuente confiable
-// mientras el estado `year` y el `data` en mano están desfasados.
+// Cada documento sabe a qué año y cuenta de ahorro pertenece; es la única fuente
+// confiable mientras el estado `year`/`perfilId` y el `data` en mano están desfasados.
 const anioDeData = (d) => Number(d?.year ?? d?.id) || null;
+const perfilDeData = (d) => normalizarPerfilId(d?.__perfilId ?? null);
+const etiquetarPerfil = (d, perfilId) => (
+    d ? { ...d, __perfilId: normalizarPerfilId(perfilId) } : null
+);
 
 export const PaginaAhorrosUx = () => {
     const navigate = useNavigate();
-    const { usuario, setAhorrosAnio } = useAppStore();
+    const {
+        usuario,
+        setAhorrosAnio,
+        ahorrosPerfiles,
+        setAhorrosPerfiles,
+        ahorrosPerfilActivo,
+        setAhorrosPerfilActivo,
+        limpiarAhorrosPerfil,
+    } = useAppStore();
+    const perfilId = normalizarPerfilId(ahorrosPerfilActivo);
+    const perfilKey = clavePerfilAhorros(perfilId);
+    const perfilActivo = useMemo(
+        () => (perfilId ? ahorrosPerfiles.find((p) => p.id === perfilId) || null : null),
+        [ahorrosPerfiles, perfilId],
+    );
+    const nombrePerfilActivo = perfilActivo ? perfilActivo.nombre : NOMBRE_PERFIL_PRINCIPAL;
+
     const anioActual = getAnioAhorro();
     const [year, setYear] = useState(anioActual);
     const [data, setData] = useState(null);
@@ -251,45 +286,61 @@ export const PaginaAhorrosUx = () => {
 
     const debounceRef = useRef(null);
     const dataRef = useRef(data);
+    const cargaIdRef = useRef(0);
     /*
-     * `fechaModificacion` que el servidor tiene para cada año según esta pestaña.
-     * Vive fuera de `data` para que dos guardados seguidos usen siempre la marca
-     * del último, y los guardados van en fila para no competir entre sí.
+     * `fechaModificacion` que el servidor tiene para cada (cuenta, año) según
+     * esta pestaña. Vive fuera de `data` para que dos guardados seguidos usen
+     * siempre la marca del último, y los guardados van en fila para no competir.
      */
     const marcasRef = useRef({});
     /*
-     * Última versión de cada año que esta pestaña y el servidor comparten. Es
-     * la referencia de la fusión: lo que cambió desde aquí, de cada lado, se
-     * combina en vez de pisarse.
+     * Última versión de cada (cuenta, año) que esta pestaña y el servidor
+     * comparten. Es la referencia de la fusión: lo que cambió desde aquí, de
+     * cada lado, se combina en vez de pisarse.
      */
     const basesRef = useRef({});
     const colaGuardadoRef = useRef(Promise.resolve());
 
-    const recordarServidor = useCallback((anio, version) => {
-        marcasRef.current[anio] = version?.fechaModificacion ?? null;
-        basesRef.current[anio] = version;
+    const recordarServidor = useCallback((anio, version, perfil = null) => {
+        const clave = claveEstadoAhorros(anio, perfil);
+        marcasRef.current[clave] = version?.fechaModificacion ?? null;
+        basesRef.current[clave] = version;
     }, []);
 
     useEffect(() => {
         dataRef.current = data;
     }, [data]);
 
+    // Sincroniza las cuentas adicionales de ahorro en tiempo real entre dispositivos.
+    useEffect(() => {
+        if (!usuario?.uid) return undefined;
+        return escucharPerfilesAhorro(usuario.uid, (lista) => {
+            setAhorrosPerfiles(lista);
+            const activoActual = normalizarPerfilId(useAppStore.getState().ahorrosPerfilActivo);
+            if (activoActual && !lista.some((p) => p.id === activoActual)) {
+                setAhorrosPerfilActivo(null);
+            }
+        });
+    }, [usuario?.uid, setAhorrosPerfiles, setAhorrosPerfilActivo]);
+
     useEffect(() => {
         if (!usuario?.uid || !data) return;
-        // Al cambiar de año este efecto corre antes de que llegue la data nueva:
-        // sin este guard escribiría la data vieja bajo la llave del año nuevo,
-        // y cargarDatos la leería como si fuera buena.
-        if (anioDeData(data) !== year) return;
-        setAhorrosAnio(usuario.uid, year, data);
-    }, [data, setAhorrosAnio, usuario?.uid, year]);
+        // Al cambiar de año o cuenta este efecto corre antes de que llegue la data
+        // nueva: sin este guard escribiría la data vieja bajo la llave nueva.
+        if (anioDeData(data) !== year || perfilDeData(data) !== perfilId) return;
+        setAhorrosAnio(usuario.uid, year, data, perfilId);
+    }, [data, perfilId, setAhorrosAnio, usuario?.uid, year]);
 
     const cargarDatos = useCallback(async () => {
         if (!usuario?.uid) return;
-        const cacheKey = `${usuario.uid}_${year}`;
+        const idSolicitud = ++cargaIdRef.current;
+        const cacheKey = claveCacheAhorros(usuario.uid, year, perfilId);
+        const claveEstado = claveEstadoAhorros(year, perfilId);
         const dataCache = useAppStore.getState().ahorrosPorAnio[cacheKey];
         if (dataCache) {
-            if (!(year in marcasRef.current)) recordarServidor(year, dataCache);
-            setData(dataCache);
+            const etiquetada = etiquetarPerfil(dataCache, perfilId);
+            if (!(claveEstado in marcasRef.current)) recordarServidor(year, etiquetada, perfilId);
+            setData(etiquetada);
             setCargando(false);
             return;
         }
@@ -299,21 +350,24 @@ export const PaginaAhorrosUx = () => {
             // El año anterior casi siempre ya está en memoria (vienes de verlo).
             // Pasarlo evita que el corte anual tenga que releerlo de Firestore.
             const anteriorEnCache =
-                useAppStore.getState().ahorrosPorAnio[`${usuario.uid}_${year - 1}`] || null;
+                useAppStore.getState().ahorrosPorAnio[claveCacheAhorros(usuario.uid, year - 1, perfilId)] || null;
             const result = await obtenerOAInicializarAnio(usuario.uid, year, {
                 anteriorEnCache,
                 crear: year === getAnioAhorro(),
+                perfilId,
             });
-            recordarServidor(year, result);
-            // Sin documento se limpia: si no, se quedaría en pantalla el año anterior.
-            setData(result);
-            if (result) setAhorrosAnio(usuario.uid, year, result);
+            if (cargaIdRef.current !== idSolicitud) return;
+            const etiquetada = etiquetarPerfil(result, perfilId);
+            recordarServidor(year, etiquetada, perfilId);
+            // Sin documento se limpia: si no, se quedaría en pantalla el año/cuenta anterior.
+            setData(etiquetada);
+            if (etiquetada) setAhorrosAnio(usuario.uid, year, etiquetada, perfilId);
         } catch (error) {
             console.error("Error al cargar año de ahorros:", error);
         } finally {
-            setCargando(false);
+            if (cargaIdRef.current === idSolicitud) setCargando(false);
         }
-    }, [recordarServidor, setAhorrosAnio, usuario?.uid, year]);
+    }, [perfilId, recordarServidor, setAhorrosAnio, usuario?.uid, year]);
 
     useEffect(() => {
         cargarDatos();
@@ -326,42 +380,52 @@ export const PaginaAhorrosUx = () => {
     useEffect(() => {
         if (!usuario?.uid) return undefined;
         const enLinea = () => typeof navigator === "undefined" || navigator.onLine !== false;
+        const claveEstado = claveEstadoAhorros(year, perfilId);
         return escucharAhorrosAnio(usuario.uid, year, (remoto, { desdeCache }) => {
             if (desdeCache && enLinea()) return;
-            const marca = marcasRef.current[year];
+            const marca = marcasRef.current[claveEstado];
             const msRemoto = remoto.fechaModificacion?.toMillis?.() ?? 0;
             const msLocal = marca?.toMillis?.() ?? 0;
             if (msRemoto <= msLocal) return;
 
-            const base = basesRef.current[year];
-            recordarServidor(year, remoto);
+            const base = basesRef.current[claveEstado];
+            const remotoEtiquetado = etiquetarPerfil(remoto, perfilId);
+            recordarServidor(year, remotoEtiquetado, perfilId);
             setData((previa) => {
-                if (!previa || anioDeData(previa) !== year) return { ...remoto, year };
-                return { ...fusionarAhorros(base, previa, remoto), year };
+                if (!previa || anioDeData(previa) !== year || perfilDeData(previa) !== perfilId) {
+                    return etiquetarPerfil({ ...remoto, year }, perfilId);
+                }
+                return etiquetarPerfil({ ...fusionarAhorros(base, previa, remoto), year }, perfilId);
             });
-        });
-    }, [recordarServidor, usuario?.uid, year]);
+        }, perfilId);
+    }, [perfilId, recordarServidor, usuario?.uid, year]);
 
     const guardar = useCallback((payload) => {
         const anio = anioDeData(payload);
+        const perfilPayload = perfilDeData(payload);
         if (!usuario?.uid || !payload || !anio) return Promise.resolve();
+        const claveEstado = claveEstadoAhorros(anio, perfilPayload);
 
         colaGuardadoRef.current = colaGuardadoRef.current.then(async () => {
             setGuardando(true);
             try {
-                // El año sale del payload, no del estado: si el usuario ya cambió
-                // de año el guardado sigue yendo al documento correcto.
+                // El año y la cuenta salen del payload, no del estado: si el usuario ya
+                // cambió de año o cuenta el guardado sigue yendo al documento correcto.
                 const resultado = await guardarAhorrosSincronizado(usuario.uid, anio, payload, {
-                    base: basesRef.current[anio],
-                    marca: marcasRef.current[anio],
+                    base: basesRef.current[claveEstado],
+                    marca: marcasRef.current[claveEstado],
+                    perfilId: perfilPayload,
                 });
                 if (!resultado) return;
-                recordarServidor(anio, resultado.escrito);
+                const escritoEtiquetado = etiquetarPerfil(resultado.escrito, perfilPayload);
+                recordarServidor(anio, escritoEtiquetado, perfilPayload);
                 if (resultado.fusiono) {
                     // Lo que se editó mientras se guardaba se conserva encima de lo fusionado.
-                    setData((previa) => (previa && anioDeData(previa) === anio
-                        ? { ...fusionarAhorros(payload, previa, resultado.escrito), year: anio }
-                        : previa));
+                    setData((previa) => (
+                        previa && anioDeData(previa) === anio && perfilDeData(previa) === perfilPayload
+                            ? etiquetarPerfil({ ...fusionarAhorros(payload, previa, resultado.escrito), year: anio }, perfilPayload)
+                            : previa
+                    ));
                 }
             } catch (error) {
                 console.error("Error al guardar ahorros:", error);
@@ -382,8 +446,8 @@ export const PaginaAhorrosUx = () => {
         }, DEBOUNCE_MS);
     }, [guardar]);
 
-    // Al cambiar de año (o desmontar) se descarga lo que quedó pendiente
-    // antes de que dataRef apunte al año nuevo.
+    // Al cambiar de año, cambiar de cuenta o desmontar se descarga lo que quedó
+    // pendiente antes de que dataRef apunte al documento nuevo.
     useEffect(() => {
         return () => {
             if (!debounceRef.current) return;
@@ -391,7 +455,81 @@ export const PaginaAhorrosUx = () => {
             debounceRef.current = null;
             guardar(dataRef.current);
         };
-    }, [year, guardar]);
+    }, [year, perfilId, guardar]);
+
+    const handleSeleccionarPerfil = (nuevoPerfilId) => {
+        const normalizado = normalizarPerfilId(nuevoPerfilId);
+        if (normalizado === perfilId) return;
+        if (usuario?.uid) {
+            const cacheKey = claveCacheAhorros(usuario.uid, year, normalizado);
+            if (!useAppStore.getState().ahorrosPorAnio[cacheKey]) {
+                setCargando(true);
+            }
+        }
+        setAhorrosPerfilActivo(normalizado);
+    };
+
+    const handleCrearPerfil = async ({ nombre, descripcion }) => {
+        if (!usuario?.uid) return;
+        const nuevo = await crearPerfilAhorro(usuario.uid, { nombre, descripcion });
+        setAhorrosPerfiles((prev) => (
+            prev.some((p) => p.id === nuevo.id) ? prev : [...prev, nuevo]
+        ));
+        setYear(anioActual);
+        setAhorrosPerfilActivo(nuevo.id);
+    };
+
+    const handleEditarPerfil = async (id, { nombre, descripcion }) => {
+        if (!usuario?.uid) return;
+        const actualizado = await actualizarPerfilAhorro(usuario.uid, id, { nombre, descripcion });
+        setAhorrosPerfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...actualizado } : p)));
+    };
+
+    const handleEliminarPerfil = async (perfil) => {
+        if (!usuario?.uid || !perfil?.id) return;
+        const decision = await Swal.fire({
+            icon: "warning",
+            title: `¿Eliminar la cuenta "${perfil.nombre}"?`,
+            text: "Se borrarán todos los años, cuentas e historial guardados dentro de esta cuenta de ahorro. Tus ahorros principales no se verán afectados.",
+            showCancelButton: true,
+            confirmButtonText: "Eliminar cuenta",
+            cancelButtonText: "Cancelar",
+            confirmButtonColor: "#b33a3a",
+            cancelButtonColor: "#533b8f",
+            focusCancel: true,
+        });
+        if (!decision.isConfirmed) return;
+
+        // Si había un guardado pendiente justo de esta cuenta, se cancela antes de borrar.
+        if (debounceRef.current && perfilDeData(dataRef.current) === perfil.id) {
+            clearTimeout(debounceRef.current);
+            debounceRef.current = null;
+        }
+
+        try {
+            await eliminarPerfilAhorro(usuario.uid, perfil.id);
+            limpiarAhorrosPerfil(usuario.uid, perfil.id);
+            const prefijo = `${perfil.id}_`;
+            Object.keys(marcasRef.current).forEach((k) => {
+                if (k.startsWith(prefijo)) {
+                    delete marcasRef.current[k];
+                    delete basesRef.current[k];
+                }
+            });
+            setAhorrosPerfiles((prev) => prev.filter((p) => p.id !== perfil.id));
+            if (perfilId === perfil.id) {
+                setAhorrosPerfilActivo(null);
+            }
+        } catch (error) {
+            console.error("Error al eliminar cuenta de ahorro:", error);
+            Swal.fire({
+                icon: "error",
+                title: "No se pudo eliminar",
+                text: "Intenta de nuevo en unos momentos.",
+                confirmButtonColor: "#533b8f",
+            });
+        }
+    };
 
     const handleAgregarFila = () => {
         setData((prev) => {
@@ -586,13 +724,13 @@ export const PaginaAhorrosUx = () => {
          */
         try {
             setGuardando(true);
-            const repartido = await importarHistorialEnVariosAnios(usuario.uid, lineas);
+            const repartido = await importarHistorialEnVariosAnios(usuario.uid, lineas, perfilId);
             // Las cachés de los años tocados quedan obsoletas: se invalidan para
             // que al cambiar de año se relean desde Firestore.
             Object.keys(repartido).forEach((anio) => {
                 if (Number(anio) === year) return;
-                setAhorrosAnio(usuario.uid, Number(anio), null);
-                delete marcasRef.current[Number(anio)];
+                setAhorrosAnio(usuario.uid, Number(anio), null, perfilId);
+                delete marcasRef.current[claveEstadoAhorros(Number(anio), perfilId)];
             });
         } catch (error) {
             console.error("Error al repartir el historial por año:", error);
@@ -608,7 +746,7 @@ export const PaginaAhorrosUx = () => {
      */
     const handlePrevisualizarConciliacion = async (anioOrigen) => {
         if (!usuario?.uid || !data) return null;
-        const dataOrigen = await obtenerAhorrosAnio(usuario.uid, anioOrigen);
+        const dataOrigen = await obtenerAhorrosAnio(usuario.uid, anioOrigen, perfilId);
         if (!dataOrigen) return null;
         return construirPlanConciliacion(dataOrigen, data);
     };
@@ -648,16 +786,25 @@ export const PaginaAhorrosUx = () => {
 
     const handleExportar = () => {
         if (!data) return;
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const { __perfilId, ...exportable } = data;
+        void __perfilId;
+        const blob = new Blob([JSON.stringify(exportable, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `ahorros-${year}.json`;
+        a.download = perfilActivo
+            ? `ahorros-${slugArchivoPerfil(perfilActivo.nombre)}-${year}.json`
+            : `ahorros-${year}.json`;
         a.click();
         URL.revokeObjectURL(url);
     };
 
-    if (cargando) {
+    const dataVigente = data && anioDeData(data) === year && perfilDeData(data) === perfilId
+        ? data
+        : null;
+    const esperandoDatos = cargando || (data !== null && !dataVigente);
+
+    if (esperandoDatos) {
         return (
             <Pagina>
                 <Cargando><TopoCargando tamano={110} /> Cargando ahorros...</Cargando>
@@ -665,9 +812,9 @@ export const PaginaAhorrosUx = () => {
         );
     }
 
-    const cuentas = data?.cuentas || {};
-    const historial = data?.historial || [];
-    const kpis = data?.kpis || {};
+    const cuentas = dataVigente?.cuentas || {};
+    const historial = dataVigente?.historial || [];
+    const kpis = dataVigente?.kpis || {};
 
     return (
         <Pagina>
@@ -677,6 +824,14 @@ export const PaginaAhorrosUx = () => {
                     <H2 size="22px" color="var(--colorMorado)">
                         Mis Ahorros
                     </H2>
+                    <SelectorCuentaAhorro
+                        perfiles={ahorrosPerfiles}
+                        perfilActivoId={perfilId}
+                        onSeleccionar={handleSeleccionarPerfil}
+                        onCrear={handleCrearPerfil}
+                        onEditar={handleEditarPerfil}
+                        onEliminar={handleEliminarPerfil}
+                    />
                 </HeaderTituloWrapper>
 
                 <ControlesHeader>
@@ -715,7 +870,7 @@ export const PaginaAhorrosUx = () => {
                 </ControlesHeader>
             </Header>
 
-            {!data ? (
+            {!dataVigente ? (
                 <AnioSinDatos>
                     <Topo estado={year > anioActual ? "durmiendo" : "pensando"} tamano={110} style={{ display: "block", margin: "0 auto 10px" }} />
                     {year > anioActual ? (
@@ -731,7 +886,7 @@ export const PaginaAhorrosUx = () => {
             ) : (
             <>
             <KpisAnuales
-                key={`kpis-${year}`}
+                key={`kpis-${perfilKey}-${year}`}
                 historial={historial}
                 kpis={kpis}
                 esAnioActivo={year === anioActual}
@@ -740,7 +895,7 @@ export const PaginaAhorrosUx = () => {
             />
 
             <TablaCuentas
-                key={`tabla-${year}`}
+                key={`tabla-${perfilKey}-${year}`}
                 cuentas={cuentas}
                 onAgregarFila={handleAgregarFila}
                 onEliminarFila={handleEliminarFila}
@@ -758,9 +913,10 @@ export const PaginaAhorrosUx = () => {
             />
 
             <GraficaHistorial
+                key={`grafica-${perfilKey}-${year}`}
                 historial={historial}
                 cuentas={cuentas}
-                kpis={data?.kpis || {}}
+                kpis={kpis}
                 onActualizarNota={handleActualizarNota}
                 onActualizarIncrementos={handleActualizarIncrementos}
                 onCorregirLectura={handleCorregirLectura}
@@ -781,7 +937,7 @@ export const PaginaAhorrosUx = () => {
             <ModalSaldosCuentas
                 isOpen={modalSaldosCuentas}
                 onClose={() => setModalSaldosCuentas(false)}
-                data={data}
+                data={dataVigente}
                 cuentasZaldo={cuentasZaldo}
                 onAplicar={handleAplicarSaldosCuentas}
             />
@@ -789,8 +945,8 @@ export const PaginaAhorrosUx = () => {
             <ModalDatos
                 isOpen={isModalAccionesDatosOpen}
                 onClose={() => setIsModalAccionesDatosOpen(false)}
-                titulo="Datos de ahorros"
-                descripcion={`Carga o descarga tus registros de ahorros de ${year}.`}
+                titulo={perfilActivo ? `Datos de ahorros · ${nombrePerfilActivo}` : "Datos de ahorros"}
+                descripcion={`Carga o descarga los registros de ${nombrePerfilActivo} de ${year}.`}
                 cargar={[
                     {
                         id: "saldos-cuentas",
@@ -800,7 +956,7 @@ export const PaginaAhorrosUx = () => {
                             : `Solo disponible en el año en curso (${anioActual}).`,
                         icono: <FaSyncAlt />,
                         onClick: () => setModalSaldosCuentas(true),
-                        deshabilitado: !data || year !== anioActual || cuentasZaldo.length === 0,
+                        deshabilitado: !dataVigente || year !== anioActual || cuentasZaldo.length === 0,
                     },
                     {
                         id: "importar-excel",
@@ -808,7 +964,7 @@ export const PaginaAhorrosUx = () => {
                         descripcion: `Copia y pega celdas desde Excel para cargar saldos de ${year}.`,
                         icono: <FaFileImport />,
                         onClick: () => setModalImportar(true),
-                        deshabilitado: !data,
+                        deshabilitado: !dataVigente,
                     },
                 ]}
                 descargar={[
@@ -818,7 +974,7 @@ export const PaginaAhorrosUx = () => {
                         descripcion: `Cuentas, historial y metas de ${year}.`,
                         icono: <FaDownload />,
                         onClick: handleExportar,
-                        deshabilitado: !data,
+                        deshabilitado: !dataVigente,
                     },
                 ]}
             />
