@@ -1,3 +1,4 @@
+import { TituloPagina } from "../../componentes/genericos/encabezadoPagina";
 import styled, { keyframes } from "styled-components";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -23,6 +24,7 @@ import {
   FaBolt,
 } from "react-icons/fa";
 import { DataGrid } from "@mui/x-data-grid";
+import { esES } from "@mui/x-data-grid/locales";
 import Swal from "sweetalert2";
 import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
@@ -172,6 +174,11 @@ const fadeUp = keyframes`
   to   { opacity: 1; transform: translateY(0); }
 `;
 
+const TEXTOS_TABLA = {
+  ...esES.components.MuiDataGrid.defaultProps.localeText,
+  paginationDisplayedRows: ({ from, to, count }) => `${from}–${to} de ${count}`,
+};
+
 const ContenedorPagina = styled.main`
   width: 100%;
   min-height: 80dvh;
@@ -198,35 +205,6 @@ const Encabezado = styled.header`
   @media (max-width: 680px) {
     flex-wrap: nowrap;
     align-items: center;
-  }
-`;
-
-const TituloGrupo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`;
-
-const Titulo = styled.h1`
-  margin: 0;
-  color: var(--colorMorado);
-  font-size: 26px;
-  font-weight: 800;
-  line-height: 1.2;
-
-  @media (max-width: 500px) {
-    font-size: 21px;
-  }
-`;
-
-const Subtitulo = styled.p`
-  margin: 0;
-  color: #666;
-  font-size: 13px;
-
-  /* En celular el título basta: el subtítulo empujaba todo hacia abajo. */
-  @media (max-width: 680px) {
-    display: none;
   }
 `;
 
@@ -1369,12 +1347,6 @@ const PanelTitulo = styled.h2`
   }
 `;
 
-const PanelTexto = styled.p`
-  margin: 3px 0 0;
-  color: #666;
-  font-size: 12px;
-`;
-
 const Heatmap = styled.div`
   display: grid;
   grid-template-columns: repeat(7, minmax(20px, 1fr));
@@ -2378,12 +2350,7 @@ export const PaginaMovimientosUx = () => {
     <ContenedorPagina>
       {/* Encabezado Principal */}
       <Encabezado>
-        <TituloGrupo>
-          <Titulo>Movimientos</Titulo>
-          <Subtitulo>
-            Control y categorización inteligente de tus finanzas
-          </Subtitulo>
-        </TituloGrupo>
+        <TituloPagina>Movimientos</TituloPagina>
         <AccionesEncabezado>
           <Navegacion aria-label="Secciones de movimientos" data-tour="mov-secciones">
             <Tab
@@ -2645,7 +2612,7 @@ export const PaginaMovimientosUx = () => {
                 ) : filasVisibles.length === 0 ? (
                   <EstadoVacio>
                     <IlustracionMadriguera variante="topo-dormido-camara" ancho={112} />
-                    No hay movimientos con esos filtros para este periodo.
+                    {filas.length === 0 ? "Aún no hay movimientos en este periodo." : "No hay movimientos con esos filtros."}
                   </EstadoVacio>
                 ) : esMovil ? (
                   <ListaMovil aria-label="Movimientos financieros">
@@ -2717,6 +2684,7 @@ export const PaginaMovimientosUx = () => {
                 ) : (
                   <DataGrid
                     aria-label="Movimientos financieros"
+                    localeText={TEXTOS_TABLA}
                     rows={filasVisibles}
                     columns={columnas}
                     loading={loading}
@@ -2733,10 +2701,8 @@ export const PaginaMovimientosUx = () => {
                       "& .MuiDataGrid-columnHeaders": {
                         backgroundColor: "rgba(83, 59, 143, 0.05)",
                         color: "var(--colorMorado)",
-                        fontSize: 11,
+                        fontSize: 12.5,
                         fontWeight: 700,
-                        textTransform: "uppercase",
-                        letterSpacing: ".5px",
                         borderBottom: "1px solid rgba(83, 59, 143, 0.12)",
                       },
                       "& .MuiDataGrid-cell": {
@@ -2747,6 +2713,9 @@ export const PaginaMovimientosUx = () => {
                         padding: "1px 12px 1px 2px",
                       },
                       "& .MuiDataGrid-cell[data-field='acciones']": {
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
                         overflow: "visible",
                         position: "relative",
                         zIndex: 2,
@@ -2773,10 +2742,7 @@ export const PaginaMovimientosUx = () => {
                 <Panel>
                   <PanelHeader>
                     <div>
-                      <PanelTitulo>Mapa de calor de gasto diario</PanelTitulo>
-                      <PanelTexto>
-                        Concentración de gastos personales en {etiquetaMesSeleccionado}. Haz clic en un día para ver a qué corresponde cada gasto.
-                      </PanelTexto>
+                      <PanelTitulo>Gasto por día en {etiquetaMesSeleccionado}</PanelTitulo>
                     </div>
                     <ChipPersonal $tipo="personal">
                       <FaUser /> {soloNoExtraordinarios ? "Personal (sin extraordinarios)" : "Solo personal"}
@@ -2843,10 +2809,7 @@ export const PaginaMovimientosUx = () => {
                 <Panel>
                   <PanelHeader>
                     <div>
-                      <PanelTitulo>Top Categorías Personales</PanelTitulo>
-                      <PanelTexto>
-                        Gasto personal acumulado en {etiquetaPeriodoGraficas}{soloNoExtraordinarios ? " · Sin extraordinarios" : ""}
-                      </PanelTexto>
+                      <PanelTitulo>Categorías con más gasto en {etiquetaPeriodoGraficas}</PanelTitulo>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <SwitchPeriodo
@@ -2911,10 +2874,7 @@ export const PaginaMovimientosUx = () => {
               <Panel>
                 <PanelHeader>
                   <div>
-                    <PanelTitulo>¿En qué se va tu dinero?</PanelTitulo>
-                    <PanelTexto>
-                      Cada bloque es una categoría y su tamaño, lo que pesa en tu gasto personal de {etiquetaPeriodoGraficas}{soloNoExtraordinarios ? " · Sin extraordinarios" : ""}. Tócalo para ver sus movimientos.
-                    </PanelTexto>
+                    <PanelTitulo>En qué se fue tu dinero en {etiquetaPeriodoGraficas}</PanelTitulo>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <SwitchPeriodo
@@ -2967,11 +2927,8 @@ export const PaginaMovimientosUx = () => {
                     <PanelTitulo>
                       {verGraficasMensuales
                         ? `Resumen de ${etiquetaMesSeleccionado}`
-                        : `Resumen del Año ${anioAnalisis}`}
+                        : `Resumen de ${anioAnalisis}`}
                     </PanelTitulo>
-                    <PanelTexto>
-                      Diferenciación entre consumos personales y gastos por terceros
-                    </PanelTexto>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <SwitchPeriodo
@@ -3032,7 +2989,6 @@ export const PaginaMovimientosUx = () => {
           <ModalEncabezado
             icon={<FaTag />}
             title="Cambiar categoría"
-            description="Elige una imagen para actualizar este movimiento."
           />
           <SelectorCategoriaVisual
             value={categoriaSeleccionada}
@@ -3069,8 +3025,7 @@ export const PaginaMovimientosUx = () => {
         <DetalleCategoriaModal>
           <ModalEncabezado
             icon={categoriaDetalle ? <IconoCategoriaDetalle /> : <FaTag />}
-            title={`Detalle de ${estiloCategoriaDetalle.label}`}
-            description={`Gastos personales filtrados en ${etiquetaPeriodoGraficas}.`}
+            title={`${estiloCategoriaDetalle.label} en ${etiquetaPeriodoGraficas}`}
           />
           <DetalleCategoriaKpis>
             <DetalleKpi>
@@ -3129,7 +3084,6 @@ export const PaginaMovimientosUx = () => {
           <ModalEncabezado
             icon={<FaCalendarAlt />}
             title={`Gastos del ${diaDetalle} de ${infoDiaDetalle?.nombreMes || ""}`}
-            description={infoDiaDetalle?.fechaTexto || `Día ${diaDetalle}`}
             badge={resumenDiaDetalle.total > 0 ? formatoMoneda(resumenDiaDetalle.total) : undefined}
           />
 

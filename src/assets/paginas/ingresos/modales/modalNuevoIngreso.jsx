@@ -228,11 +228,9 @@ const TarjetaPagoTeorico = styled.div`
 `;
 
 const LabelTeorico = styled.span`
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--colorMorado);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 `;
 
 const MontoTeoricoDestacado = styled.div`
@@ -520,6 +518,12 @@ const obtenerPrecioUnitarioInicial = (registro, empresas) => {
     if (!["quincenal", "mensual"].includes(tipoEsquema) && dias > 0) return subtotal / dias;
 
     return subtotal;
+};
+
+const ETIQUETA_PRECIO_UNITARIO = {
+    por_horas: "Precio hora",
+    quincenal: "Pago de la quincena",
+    mensual: "Pago del mes",
 };
 
 export const ModalNuevoIngreso = ({
@@ -832,7 +836,6 @@ export const ModalNuevoIngreso = ({
                 <ModalEncabezado
                     icon={<FaDollarSign />}
                     title={registro ? "Editar pago / percepción" : "Nuevo ingreso / percepción"}
-                    description="Registra los detalles del corte y compara lo teórico con lo recibido."
                 />
 
                 <GridPrincipal>
@@ -1086,7 +1089,7 @@ export const ModalNuevoIngreso = ({
                         <ListaDesglose>
                             <FilaDesglose>
                                 <span>
-                                    {empresaActual?.tipoEsquema === "por_horas" ? "Precio hora" : "Salario diario"}
+                                    {ETIQUETA_PRECIO_UNITARIO[empresaActual?.tipoEsquema] || "Salario diario"}
                                 </span>
                                 <ValorDesglose>{fnFormatMoney(precioUnitario)}</ValorDesglose>
                             </FilaDesglose>

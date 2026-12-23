@@ -68,7 +68,7 @@ const fadeUp = keyframes`
 
 const Pagina = styled.div`
   width: 100%;
-  max-width: 1320px;
+  max-width: 1560px;
   margin: 0 auto;
   min-height: 80dvh;
   display: flex;
@@ -955,7 +955,6 @@ export const PaginaAhorrosUx = () => {
                 isOpen={isModalAccionesDatosOpen}
                 onClose={() => setIsModalAccionesDatosOpen(false)}
                 titulo={perfilActivo ? `Datos de ahorros · ${nombrePerfilActivo}` : "Datos de ahorros"}
-                descripcion={`Carga o descarga los registros de ${nombrePerfilActivo} de ${year}.`}
                 cargar={[
                     {
                         id: "saldos-cuentas",

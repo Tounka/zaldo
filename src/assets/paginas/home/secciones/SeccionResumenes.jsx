@@ -12,6 +12,10 @@ const ContenedorSeccionResumenes = styled.div`
     max-width: 1200px;
     gap: 10px;
 
+    @media (min-width: 1025px) {
+        max-width: none;
+    }
+
     /* En escritorio, Balance ocupa la tarjeta central sin alterar el orden móvil. */
     @media (min-width: 801px) {
         & > * {

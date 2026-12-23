@@ -85,54 +85,53 @@ export const Subtitulo = styled.h2`
 
 const ContenedorInternoField = styled.div`
     width: 100%;
-    min-height: 40px;
-    display: grid;
-    grid-template-columns: 40px minmax(0, 1fr);
-    gap: 5px;
     min-width: 0;
+    min-height: 44px;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: center;
     box-sizing: border-box;
+    padding: 0 10px 0 4px;
+    border: 1px solid #dedbee;
+    border-radius: 11px;
+    background-color: ${props => props.disable ? "#f1eff7" : "#ffffff"};
+    color: #211b38;
+    font-size: 14px;
+    transition: border-color .15s ease, box-shadow .15s ease;
 
-    font-size: var(--SizeNormal);
-    padding: 5px;
-    border-radius: 10px;
-    background-color: ${props => props.disable ? "gray" : "transparent"};
-    color: ${props => props.disable ? "var(--colorMorado)" : "white"};
-    
-    
-    border: solid 1px var(--colorMorado);
-
-    > *{
-      color: ${props => props.disable ? "var(--colorMorado)" : "var(--colorMorado)"};
-        &::placeholder {
-           color: ${props => props.disable ? "var(--colorMorado)" : "var(--colorMorado)"};
-            font-size: var(--SizeNormal);
-        }
+    &:hover {
+      border-color: #b9b0d6;
     }
-    @media (max-width:600px) {
-  grid-template-columns: 30px minmax(0, 1fr);
-}
 
+    &:focus-within {
+      border-color: var(--colorMorado);
+      box-shadow: 0 0 0 3px rgba(83, 59, 143, .11);
+    }
 `;
 
 const ContenedorInternoFieldPassword = styled(ContenedorInternoField)`
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
 `;
 
 const FieldStyled = styled(Field)`
     border: none;
-    height: 100%;
-    width:100%;
-    border-radius: 4px;
+    height: 42px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     outline: none;
     background-color: transparent;
+    color: #211b38;
+    font: inherit;
 
     &::placeholder {
-      color: rgba(83, 59, 143, 0.8);
-      opacity: 0.8;
+      color: #8a83a3;
+      opacity: 1;
     }
 
-    &:focus {
-        
+    /* Evita el zoom automático de iOS al enfocar. */
+    @media (max-width: 600px) {
+      font-size: 16px;
     }
 `;
 const LabelFormStyled = styled.label`
@@ -153,31 +152,25 @@ const ContenedorIconoField = styled.label`
     display: flex;
     justify-content: center;
     align-items: center;
-
-    border-right: 1px solid var(--colorPrincipal);
-    border-radius: 2px;
-    cursor:pointer;
+    color: #8a83a3;
+    font-size: 14px;
+    cursor: pointer;
 `
 const ContenedorIconoFieldNoBorder = styled(ContenedorIconoField)`
     border:none;
 `
 export const BtnSubmit = styled.button`
     min-width: 100px;
-    height: 60px;
+    height: 44px;
     padding: 0 20px;
-    font-size: 16px;
     border: none;
-    border-radius: 5px;
+    border-radius: 11px;
     background-color: var(--colorMorado);
     color: var(--colorBlanco);
     cursor: pointer;
     
-    font-weight: bold;
-    font-size: var(--SizeLarge);
-
-    @media (max-width: 500px) {
-      height: 40px;
-    }
+    font-weight: 700;
+    font-size: 14px;
 `
 export const BtnSecundario = styled.button`
     min-width: 100px;
@@ -221,12 +214,9 @@ const TxtLinkStyled = styled.div`
 
 const ErrorMessageStyled = styled.div`
     width: 100%;
-    color:  brown;
-    font-size: var(--SizeSmall);
-
-    padding: 4px;
-  
-    animation: ${shake} 0.5s ease, ${slideDown} 0.3s ease-out;
+    color: var(--colorRojo);
+    font-size: 12px;
+    padding: 4px 2px 0;
     animation: ${shake} 0.5s ease, ${slideDown} 0.3s ease-out;
 `;
 
@@ -237,47 +227,19 @@ export const TxtLink = ({ txt, onClick, side = "right" }) => {
     </TxtLinkStyled>
   );
 }
-const ContenedorSelectField = styled.div`
-width: 100%;
-min-height: 40px;
-display: grid;
-grid-template-columns: 40px minmax(0, 1fr);
-gap: 5px;
-min-width: 0;
-box-sizing: border-box;
-overflow: visible;
+const ContenedorSelectField = styled(ContenedorInternoField)`
+    padding-right: 0;
 
-font-size: var(--SizeNormal);
-padding: 5px;
-border-radius: 10px;
-background-color: ${props => props.disable ? "gray" : "transparent"};
-    
-color: ${props => props.disable ? "var(--colorMorado)" : "var(--colorPrincipal)"};
-    border: solid 1px var(--colorPrincipal);
-&> * {
-  min-width: 0;
-  color: ${props => props.disable ? "var(--colorMorado)" : "var(--colorPrincipal)"};
-  &::placeholder {
-    color: ${props => props.disable ? "var(--colorMorado)" : "var(--colorPrincipal)"};
-    font-size: var(--SizeNormal);
-  }
-}
-@media (max-width:600px) {
-  grid-template-columns: 30px auto;
-}
+    & > div:last-child button {
+      min-height: 42px;
+      padding-left: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+    }
 `;
 
-const ContenedorIconoSelect = styled.label`
-width: 100%;
-height: 100%;
-display: flex;
-justify-content: center;
-align-items: center;
-
-border-right: 1px solid var(--colorMorado);
-border-radius: 2px;
-cursor: pointer;
-`;
+const ContenedorIconoSelect = styled(ContenedorIconoField)``;
 
 /*
  * Miniatura de la opción elegida. Ocupa el mismo hueco que el icono, así que el
@@ -369,15 +331,11 @@ export const ContenedorFields = styled.div`
     margin: 10px 0; 
 `
 const LabelStyled = styled.label`
-  font-size: 16px;
-  font-weight: bold;
-  margin-bottom: 4px;
   display: inline-block;
-  color: var(--colorPrincipal, #333);
-  @media (max-width: 400px) {
-    font-size: 14px;
-
-  }
+  margin-bottom: 5px;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 

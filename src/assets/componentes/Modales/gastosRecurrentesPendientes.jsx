@@ -69,11 +69,9 @@ const Campo = styled.label`
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: #64748b;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 const FilaCampos = styled.div`
@@ -100,8 +98,8 @@ const Entrada = styled.input`
   outline: none;
 
   &:focus {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    border-color: #533b8f;
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
   }
 `;
 
@@ -147,13 +145,13 @@ const BtnRegistrar = styled.button`
   gap: 7px;
   border: none;
   border-radius: 11px;
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #533b8f 0%, #432d79 100%);
   color: #ffffff;
   font: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 12px rgba(83, 59, 143, 0.3);
 
   &:hover { transform: translateY(-1px); }
   &:disabled { opacity: 0.6; cursor: wait; transform: none; }
@@ -291,8 +289,7 @@ export const ModalGastosRecurrentesPendientes = () => {
       <Contenedor>
         <ModalEncabezado
           icon={<FaCalendarCheck />}
-          title="¿Ya tuviste este gasto?"
-          description={`Lo tienes marcado como recurrente cada día ${actual.diaDelMes}. Se registra solo si lo confirmas.`}
+          title={`¿Ya pagaste ${actual.nombre || "este gasto"}?`}
         />
 
         <Tarjeta>

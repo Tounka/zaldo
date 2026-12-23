@@ -363,7 +363,6 @@ export const ModalImportar = ({
                 <ModalEncabezado
                     icon={<FaFileImport />}
                     title="Importar datos"
-                    description="Pega cuentas, historial o concilia montos de otro año de ahorro."
                 />
             }
         >

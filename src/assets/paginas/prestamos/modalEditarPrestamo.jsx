@@ -253,10 +253,7 @@ export const ModalEditarPrestamo = ({
             <ContenedorModal>
                 <ModalEncabezado
                     icon={<FaDollarSign />}
-                    title="Editar Préstamo / Configuración"
-                    description={prestamo.activo === false
-                        ? "Este préstamo está actualmente OCULTO / DESACTIVADO."
-                        : "Modifica montos, fechas de corte, cuotas o cobrador asignado."}
+                    title={prestamo.activo === false ? "Editar préstamo (oculto)" : "Editar préstamo"}
                 />
 
                 <Formik

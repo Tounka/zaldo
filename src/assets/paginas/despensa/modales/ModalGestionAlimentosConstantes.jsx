@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import styled from "styled-components";
+import { SelectVisual } from "../../../componentes/genericos/SelectVisual";
 import {
     FaUtensils,
     FaPlus,
@@ -574,7 +575,6 @@ export const ModalGestionAlimentosConstantes = ({
                 <ModalEncabezado
                     icon={<FaUtensils />}
                     title={editando ? (idActual ? "Editar Alimento Frecuente" : "Nuevo Alimento Frecuente") : "Mis Alimentos Constantes"}
-                    description="Guarda platillos y alimentos habituales para registrarlos con 1 solo toque y descontar despensa automáticamente."
                 />
 
                 {!editando ? (
@@ -646,12 +646,12 @@ export const ModalGestionAlimentosConstantes = ({
                         <GridDosColumnas>
                             <Campo>
                                 <label>Momento habitual</label>
-                                <select value={momento} onChange={(e) => setMomento(e.target.value)}>
+                                <SelectVisual value={momento} onChange={(e) => setMomento(e.target.value)} aria-label="Momento habitual">
                                     <option value="desayuno">Desayuno ☀️</option>
                                     <option value="comida">Comida / Almuerzo 🍲</option>
                                     <option value="cena">Cena 🌙</option>
                                     <option value="snack">Snack / Antojo 🍎</option>
-                                </select>
+                                </SelectVisual>
                             </Campo>
 
                             <Campo>

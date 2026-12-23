@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { AyudaCorta } from "../../genericos/ayudaCorta";
 import {
     Area,
     AreaChart,
@@ -144,8 +145,10 @@ const TarjetaGrafica = ({ id, titulo, lectura, descripcion, ancho, children }) =
     <Tarjeta $ancho={ancho} aria-labelledby={`titulo-${id}`}>
         <Cabecera>
             <span className="eyebrow">{titulo}</span>
-            <h3 id={`titulo-${id}`}>{lectura || titulo}</h3>
-            {descripcion && <p>{descripcion}</p>}
+            <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 9px" }}>
+                <h3 id={`titulo-${id}`}>{lectura || titulo}</h3>
+                {descripcion && <AyudaCorta>{descripcion}</AyudaCorta>}
+            </div>
         </Cabecera>
         {children}
     </Tarjeta>

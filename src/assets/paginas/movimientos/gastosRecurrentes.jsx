@@ -21,20 +21,6 @@ const Pagina = styled.section`
   gap: 16px;
 `;
 
-const Intro = styled.p`
-  max-width: 70ch;
-  /* Comparte desplegable con el formulario: el margen reemplaza el gap de la página. */
-  margin: 0 0 16px;
-  color: #666;
-  font-size: 13px;
-  line-height: 1.55;
-
-  @media (max-width: 680px) {
-    margin: 0 4px 10px;
-    font-size: 12.5px;
-  }
-`;
-
 const Formulario = styled.form`
   display: grid;
   grid-template-columns: minmax(170px, 1.4fr) minmax(110px, 0.7fr) minmax(95px, 0.5fr) minmax(170px, 0.9fr) auto;
@@ -66,11 +52,9 @@ const Campo = styled.label`
   display: flex;
   flex-direction: column;
   gap: 5px;
-  color: #555;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 const Entrada = styled.input`
@@ -90,7 +74,7 @@ const Entrada = styled.input`
   &:focus {
     border-color: var(--colorMorado);
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
   }
 `;
 
@@ -139,7 +123,7 @@ const BtnPrimario = styled.button`
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
+  box-shadow: 0 2px 8px rgba(83, 59, 143, 0.25);
 
   &:hover { transform: translateY(-1px); }
   &:disabled { opacity: 0.6; cursor: wait; transform: none; }
@@ -332,12 +316,6 @@ export const GastosRecurrentes = () => {
   return (
     <Pagina>
       <DesplegableMovil titulo="Agregar gasto recurrente" icono={<FaPlus />}>
-      <Intro>
-        Renta, suscripciones y servicios que se repiten cada mes. Al llegar el día,
-        la app te pregunta al entrar si ya tuviste ese gasto: nada se registra solo,
-        y puedes ajustar monto y fecha antes de confirmarlo.
-      </Intro>
-
       <Formulario onSubmit={crear}>
         <Campo>
           ¿Qué gasto se repite?
@@ -432,7 +410,7 @@ export const GastosRecurrentes = () => {
         {recurrentes.length === 0 ? (
           <EstadoVacio>
             <Topo estado="durmiendo" tamano={100} style={{ display: "block", margin: "0 auto 10px" }} />
-            <div>Aún no tienes gastos recurrentes. Agrega el primero arriba.</div>
+            <div>Agrega arriba tu renta, suscripciones o servicios. Cuando llegue el día te preguntaré si ya los pagaste: nada se registra solo.</div>
           </EstadoVacio>
         ) : (
           <Tabla>

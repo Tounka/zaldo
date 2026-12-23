@@ -334,7 +334,6 @@ export const ModalRegistrarComida = ({
                 <ModalEncabezado
                     icon={<FaUtensils />}
                     title="Anotar Comida del Día"
-                    description="Registra qué comiste y cuánto costó aprox para llevar tu historial diario."
                 />
 
                 {/* Acceso rápido a alimentos constantes */}

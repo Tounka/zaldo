@@ -181,7 +181,7 @@ const BadgeDiferencia = styled.div`
 const BarraFlotanteInferior = styled.div`
   position: fixed;
   bottom: 0;
-  left: 0;
+  left: var(--anchoRiel, 0px);
   right: 0;
   background: #ffffff;
   border-top: 1px solid rgba(83, 59, 143, 0.12);
@@ -303,8 +303,7 @@ export const TabConciliacion = ({ catalogo, onAplicarConciliacion }) => {
             <TarjetaExplicacion>
                 <FaClipboardCheck />
                 <div>
-                    <strong>Auditoría y Conciliación Física</strong>
-                    <span>Cuenta lo que realmente tienes en casa y actualiza el stock de golpe</span>
+                    <strong>Cuenta lo que realmente tienes en casa</strong>
                 </div>
             </TarjetaExplicacion>
 
@@ -354,7 +353,7 @@ export const TabConciliacion = ({ catalogo, onAplicarConciliacion }) => {
                 })}
             </ListaAuditoria>
 
-            <BarraFlotanteInferior>
+            <BarraFlotanteInferior data-barra-fija>
                 <div style={{ display: "flex", flexDirection: "column" }}>
                     <strong style={{ fontSize: "14px", color: "#211b38" }}>
                         {ajustesPendientes.length} {ajustesPendientes.length === 1 ? "cambio" : "cambios"} por aplicar

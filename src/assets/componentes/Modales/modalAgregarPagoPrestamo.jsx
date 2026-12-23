@@ -223,8 +223,7 @@ export const ModalAgregarPagoPrestamo = ({
                     <ContenedorFormulario>
                         <ModalEncabezado
                             icon={<FaDollarSign />}
-                            title="Agregar Pago"
-                            description={`Préstamo: ${prestamo.nombre}`}
+                            title={`Agregar pago de ${prestamo.nombre}`}
                         />
 
                         <ContenedorInputs>

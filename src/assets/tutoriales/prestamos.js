@@ -1,7 +1,7 @@
 /*
- * Tutorial de Préstamos: notas de deuda, abonos y recordatorios de cobro.
+ * Tutorial de Préstamos: notas de deuda, abonos y próximas fechas de cobro.
  */
-import { FiAlertCircle, FiFilePlus, FiFilter, FiList, FiPieChart } from "react-icons/fi";
+import { FiFilePlus, FiFilter, FiList, FiPieChart } from "react-icons/fi";
 
 export const pasosPrestamos = () => [
     {
@@ -17,15 +17,7 @@ export const pasosPrestamos = () => [
         icono: FiPieChart,
         popover: {
             title: "Cómo va tu cartera",
-            description: "Total prestado, lo ya cobrado, el saldo pendiente y cuántas notas siguen activas.",
-        },
-    },
-    {
-        element: '[data-tour="pres-recordatorios"]',
-        icono: FiAlertCircle,
-        popover: {
-            title: "Próximos cobros",
-            description: "Aquí aparecen los pagos que tocan o están vencidos, con el monto sugerido para cobrarlos en un toque.",
+            description: "Lo que te falta por cobrar, lo que toca esta semana, lo ya cobrado y el total prestado.",
         },
     },
     {
@@ -40,8 +32,8 @@ export const pasosPrestamos = () => [
         element: '[data-tour="pres-tabla"]',
         icono: FiList,
         popover: {
-            title: "Abonos e historial",
-            description: "En cada nota registras abonos, ves el historial con su comprobante y editas o archivas la nota.",
+            title: "Quién sigue y cuánto falta",
+            description: "Van ordenados por la próxima fecha de cobro, con el monto sugerido. En cada nota registras abonos, ves el historial con su comprobante y editas o archivas la nota.",
             side: "top",
         },
     },

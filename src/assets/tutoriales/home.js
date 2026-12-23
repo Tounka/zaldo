@@ -11,6 +11,10 @@ import {
     FiCompass, FiCreditCard, FiHelpCircle, FiLayers, FiMenu, FiMic, FiPieChart, FiPlusCircle, FiZap,
 } from "react-icons/fi";
 
+import { BREAKPOINT_RIEL } from "../componentes/genericos/responsivoEstilos";
+
+const hayRiel = () => window.matchMedia?.(`(min-width: ${BREAKPOINT_RIEL}px)`).matches ?? false;
+
 export const pasosHome = ({ esTactil }) => [
     {
         icono: FiCompass,
@@ -59,9 +63,7 @@ export const pasosHome = ({ esTactil }) => [
         icono: FiZap,
         popover: {
             title: "Atajo escondido",
-            description: esTactil
-                ? "Toca el saludo para ir a <b>Ahorros</b>. Mantenlo presionado para ir a <b>Cuentas</b>."
-                : "Haz clic en el saludo para ir a <b>Ahorros</b>. Mantenlo presionado para ir a <b>Cuentas</b>.",
+            description: `${esTactil ? "Toca" : "Haz clic en"} ${hayRiel() ? "el topo" : "el saludo"} para ir a <b>Ahorros</b>. Mantenlo presionado para ir a <b>Cuentas</b>.`,
         },
     },
     {
@@ -70,6 +72,7 @@ export const pasosHome = ({ esTactil }) => [
         popover: {
             title: "Todas las secciones",
             description: "Ingresos, movimientos, préstamos, despensa y tu perfil están en este menú.",
+            side: hayRiel() ? "right" : undefined,
         },
     },
     {

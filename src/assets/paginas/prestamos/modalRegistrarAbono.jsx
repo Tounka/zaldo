@@ -79,14 +79,12 @@ const Campo = styled.div`
 `;
 
 const Label = styled.label`
-  font-size: 11px;
-  font-weight: 700;
-  color: #555;
+  font-size: 13px;
+  font-weight: 600;
+  color: #211b38;
   display: flex;
   align-items: center;
   gap: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 `;
 
 const Input = styled.input`
@@ -382,8 +380,7 @@ export const ModalRegistrarAbono = ({
             <ContenidoModal>
                 <ModalEncabezado
                     icon={pagoAEditar ? <FaEdit /> : <FaCoins />}
-                    title={pagoAEditar ? "Editar Abono" : "Registrar Abono / Pago"}
-                    description="Registra el monto recibido y conserva la fecha y la nota del abono."
+                    title={pagoAEditar ? "Editar abono" : "Registrar abono"}
                 />
 
                 <Body>

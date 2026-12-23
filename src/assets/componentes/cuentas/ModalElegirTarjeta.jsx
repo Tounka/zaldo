@@ -138,7 +138,6 @@ export const ModalElegirTarjeta = ({
   cuentaSeleccionada = null,
   onSeleccionar,
   titulo = "Elige una cuenta",
-  descripcion = "Toca la tarjeta que quieres usar.",
 }) => {
   const [busqueda, setBusqueda] = useState("");
   const [tipo, setTipo] = useState("todas");
@@ -170,7 +169,7 @@ export const ModalElegirTarjeta = ({
   return (
     <ModalGenerico isOpen={isOpen} onClose={onClose} wide maxAncho="880px">
       <Contenido>
-        <ModalEncabezado icon={<FaWallet />} title={titulo} description={descripcion} />
+        <ModalEncabezado icon={<FaWallet />} title={titulo} />
 
         <Barra>
           <Buscador>

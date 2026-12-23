@@ -2,8 +2,11 @@ import styled from "styled-components";
 import { CardCuentaTarjeta } from "../../componentes/cards/cardCuentaTarjeta";
 import { VisorTarjetas } from "../../componentes/cuentas/VisorTarjetas";
 import { useAppStore } from "../../stores/useAppStore"
+import { useModalStore } from "../../stores/useModalStore";
+import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
+import { Topo } from "../../componentes/topo/Topo";
 import { useCallback, useMemo, useState } from "react";
-import { FaCreditCard, FaMoneyBillWave, FaPiggyBank, FaUniversity } from "react-icons/fa";
+import { FaCreditCard, FaMoneyBillWave, FaPiggyBank, FaPlus, FaUniversity } from "react-icons/fa";
 import { DesplegableMovil } from "../../componentes/genericos/responsivo";
 import { ocultarEnMovil } from "../../componentes/genericos/responsivoEstilos";
 
@@ -43,9 +46,9 @@ const ContenedorTitular = styled.div`
     line-height: 1.1;
 
     color: var(--colorPrincipal);
-    font-size: 34px;
-    
-    font-weight: bold;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+    font-weight: 800;
 
     /* En celular el título lo pone el desplegable del grupo. */
     ${ocultarEnMovil}
@@ -65,6 +68,32 @@ const Grupo = styled(DesplegableMovil)`
         }
     }
 `
+
+const SinCuentas = styled.div`
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 48px 16px;
+
+    p { margin: 0; color: #4b4162; font-size: 15px; }
+
+    button {
+        min-height: 40px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 11px;
+        background: var(--colorMorado);
+        color: #fff;
+        font: inherit;
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+`;
 
 const TIPOS = [
     { tipo: "credito", titulo: "Crédito", icono: <FaCreditCard /> },
@@ -114,6 +143,7 @@ const CuentasPorTipo = ({ tipoDeCuenta, titulo, icono, inicialAbierto, onAbrir, 
 
 export const ResumenCuentasUx = () => {
     const { cuentas } = useAppStore();
+    const setIsOpenAgregarCuenta = useModalStore((state) => state.setIsOpenAgregarCuenta);
     /* { indice, origen } mientras el visor está abierto. */
     const [visor, setVisor] = useState(null);
     const [idEnVisor, setIdEnVisor] = useState(null);
@@ -125,7 +155,7 @@ export const ResumenCuentasUx = () => {
             cuentas: ordenadas.filter((cuenta) => cuenta.tipoDeCuenta === tipo.tipo),
         }));
     }, [cuentas]);
-    const primerGrupoConCuentas = grupos.find((grupo) => grupo.cuentas.length > 0);
+    const gruposConCuentas = grupos.filter((grupo) => grupo.cuentas.length > 0);
 
     // El visor navega en el mismo orden en que se ven las tarjetas.
     const ids = useMemo(() => grupos.flatMap((grupo) => grupo.cuentas.map((cuenta) => cuenta.id)), [grupos]);
@@ -142,14 +172,25 @@ export const ResumenCuentasUx = () => {
 
     return (
         <ContenedorResumenCuentas>
+            <EncabezadoPagina titulo="Tarjetas" />
 
-            {grupos.map((grupo) => (
+            {ids.length === 0 && (
+                <SinCuentas>
+                    <Topo estado="senalando" tamano={110} />
+                    <p>Aún no tienes cuentas.</p>
+                    <button type="button" onClick={() => setIsOpenAgregarCuenta(true)}>
+                        <FaPlus aria-hidden="true" /> Agregar cuenta
+                    </button>
+                </SinCuentas>
+            )}
+
+            {gruposConCuentas.map((grupo) => (
                 <CuentasPorTipo
                     key={grupo.tipo}
                     tipoDeCuenta={grupo.cuentas}
                     titulo={grupo.titulo}
                     icono={grupo.icono}
-                    inicialAbierto={grupo === primerGrupoConCuentas}
+                    inicialAbierto={grupo === gruposConCuentas[0]}
                     onAbrir={abrirVisor}
                     idEnVisor={idEnVisor}
                 />

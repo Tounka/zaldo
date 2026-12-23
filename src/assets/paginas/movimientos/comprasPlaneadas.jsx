@@ -1,3 +1,4 @@
+import { FranjaCifras } from "../../componentes/genericos/franjaCifras";
 import styled from "styled-components";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { SelectVisual } from "../../componentes/genericos/SelectVisual";
@@ -80,11 +81,9 @@ const Campo = styled.label`
   display: flex;
   flex-direction: column;
   gap: 5px;
-  color: #555;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 /* Marca los campos que no bloquean el alta, para que se note al capturar. */
@@ -113,7 +112,7 @@ const Input = styled.input`
   &:focus {
     border-color: var(--colorMorado);
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
   }
 `;
 
@@ -147,7 +146,7 @@ const Select = styled(SelectVisual)`
       outline: none;
       border-color: var(--colorMorado);
       background: #ffffff;
-      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+      box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
     }
   }
 `;
@@ -182,57 +181,17 @@ const BtnPrimario = styled.button`
   font-weight: 800;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
+  box-shadow: 0 2px 8px rgba(83, 59, 143, 0.25);
   transition: all 0.15s ease;
 
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 4px 12px rgba(83, 59, 143, 0.35);
   }
   &:disabled {
     opacity: 0.6;
     cursor: wait;
   }
-`;
-
-const ResumenCompras = styled.div`
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  @media (max-width: 600px) {
-    grid-template-columns: 1fr;
-  }
-`;
-
-const ResumenItem = styled.div`
-  padding: 16px;
-  border-radius: 14px;
-  background: white;
-  border: 1px solid rgba(83, 59, 143, 0.12);
-  box-shadow: 0 2px 8px rgba(83, 59, 143, 0.04);
-`;
-
-const ResumenEtiqueta = styled.span`
-  display: block;
-  color: #777;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
-`;
-
-const ResumenValor = styled.strong`
-  display: block;
-  margin-top: 4px;
-  color: ${({ $tone }) =>
-    $tone === "green"
-      ? "var(--colorVerde)"
-      : $tone === "orange"
-        ? "#a37f18"
-        : "var(--colorMorado)"};
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: clamp(16px, 3.4vw, 19px);
-  font-weight: 800;
 `;
 
 const ListaShell = styled.div`
@@ -714,26 +673,11 @@ export const ComprasPlaneadas = () => {
 
       {error && <ErrorTexto>{error}</ErrorTexto>}
 
-      <ResumenCompras>
-        <ResumenItem>
-          <ResumenEtiqueta>
-            Por apartar · {totales.pendientes} pendientes
-          </ResumenEtiqueta>
-          <ResumenValor>{Formato.format(totales.presupuesto)}</ResumenValor>
-        </ResumenItem>
-        <ResumenItem $tone="green">
-          <ResumenEtiqueta>Gasto final registrado</ResumenEtiqueta>
-          <ResumenValor $tone="green">
-            {Formato.format(totales.real)}
-          </ResumenValor>
-        </ResumenItem>
-        <ResumenItem $tone="orange">
-          <ResumenEtiqueta>Margen contra presupuesto</ResumenEtiqueta>
-          <ResumenValor $tone="orange">
-            {Formato.format(totales.presupuesto - totales.real)}
-          </ResumenValor>
-        </ResumenItem>
-      </ResumenCompras>
+      <FranjaCifras cifras={[
+        { etiqueta: "Por apartar", valor: Formato.format(totales.presupuesto), detalle: totales.pendientes === 1 ? "1 pendiente" : `${totales.pendientes} pendientes` },
+        { etiqueta: "Ya gastado", valor: Formato.format(totales.real) },
+        { etiqueta: "Margen", valor: Formato.format(totales.presupuesto - totales.real), tono: totales.presupuesto - totales.real < 0 ? "mal" : "bien" },
+      ]} />
 
       <ListaShell>
         {cargando ? (
@@ -741,7 +685,7 @@ export const ComprasPlaneadas = () => {
         ) : compras.length === 0 ? (
           <EstadoVacio>
             <Topo estado="senalando" tamano={100} style={{ display: "block", margin: "0 auto 10px" }} />
-            Aún no tienes compras próximas. Agrega la primera arriba.
+            Aparta aquí lo que quieres comprar y compáralo después con lo que gastaste. Agrega la primera arriba.
           </EstadoVacio>
         ) : (
           <Tabla aria-label="Lista de compras próximas">

@@ -1,7 +1,9 @@
 import styled from "styled-components";
+import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
+import { AyudaCorta } from "../../componentes/genericos/ayudaCorta";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { FaRobot, FaSearch, FaUserShield } from "react-icons/fa";
+import { FaRobot, FaSearch } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
 import { obtenerUsuarios } from "../../funciones/firebase/usuario";
 import {
@@ -24,36 +26,9 @@ import { PanelConsumoIA } from "./PanelConsumoIA";
 
 const Pagina = styled.main`
   width: 100%;
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 8px 0 36px;
+  max-width: 1100px;
+  padding: 0 0 20px;
   color: #25212d;
-`;
-
-const Eyebrow = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--colorMorado);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-`;
-
-const Titulo = styled.h1`
-  margin: 4px 0 0;
-  color: #282132;
-  font-size: clamp(24px, 4vw, 34px);
-  line-height: 1.08;
-  letter-spacing: -0.04em;
-`;
-
-const Subtitulo = styled.p`
-  margin: 8px 0 18px;
-  color: #6c6675;
-  font-size: 13px;
-  line-height: 1.5;
 `;
 
 const Panel = styled.section`
@@ -442,11 +417,11 @@ export const PaginaSuperAdmin = () => {
 
   return (
     <Pagina>
-      <Eyebrow><FaUserShield aria-hidden /> Super admin</Eyebrow>
-      <Titulo>Accesos a la IA</Titulo>
-      <Subtitulo>
-        Da acceso de prueba al asistente por un tiempo. Al vencer, la persona ya no puede usar la IA hasta que lo extiendas.
-      </Subtitulo>
+      <EncabezadoPagina
+        titulo="Accesos a la IA"
+        junto={<AyudaCorta>Da acceso de prueba al asistente por un tiempo. Al vencer, la persona ya no puede usar la IA hasta que lo extiendas.</AyudaCorta>}
+        style={{ marginBottom: 16 }}
+      />
 
       <Panel>
         <Buscador>

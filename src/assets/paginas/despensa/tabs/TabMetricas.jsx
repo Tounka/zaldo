@@ -18,19 +18,12 @@ import {
 } from "recharts";
 import {
     FaChartLine,
-    FaCalendarAlt,
-    FaShoppingCart,
     FaHistory,
-    FaArrowDown,
     FaChartPie,
     FaChartBar,
-    FaWarehouse,
     FaBoxes,
-    FaStore,
-    FaCheckCircle,
-    FaExclamationTriangle,
-    FaTimesCircle,
 } from "react-icons/fa";
+import { FranjaCifras } from "../../../componentes/genericos/franjaCifras";
 import { derivarResumenProducto, obtenerMesKey } from "../../../funciones/firebase/despensa";
 import {
     AREAS_DESPENSA,
@@ -44,49 +37,6 @@ const Contenedor = styled.div`
   flex-direction: column;
   gap: 18px;
   width: 100%;
-`;
-
-const TarjetasGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-`;
-
-const TarjetaMetrica = styled.div`
-  background: #ffffff;
-  border: 1px solid rgba(83, 59, 143, 0.1);
-  border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  position: relative;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-
-  small {
-    font-size: 11px;
-    font-weight: 700;
-    color: #8a8a9a;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  strong {
-    font-size: 20px;
-    font-weight: 700;
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    color: ${({ $color }) => ($color || "#1a1a2e")};
-  }
-
-  span.subinfo {
-    font-size: 11px;
-    color: #718096;
-    margin-top: 2px;
-  }
 `;
 
 const GridGraficas = styled.div`
@@ -115,8 +65,6 @@ const TituloSeccion = styled.h3`
   margin: 0;
   font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
   color: var(--colorMorado, #6c5ce7);
   display: flex;
   align-items: center;
@@ -222,6 +170,8 @@ const formatoCorto = (val) => {
     if (val >= 1000) return `$${(val / 1000).toFixed(1)}k`;
     return `$${val}`;
 };
+
+const formatearPesos = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
 export const TabMetricas = ({
     catalogo,
@@ -381,36 +331,23 @@ export const TabMetricas = ({
 
     return (
         <Contenedor>
-            {/* KPIs Principales */}
-            <TarjetasGrid>
-                <TarjetaMetrica $color="#2f7d54">
-                    <small><FaCalendarAlt /> Gasto este mes</small>
-                    <strong>${gastoMesActual.toFixed(2)}</strong>
-                    <span className="subinfo">Mes en curso</span>
-                </TarjetaMetrica>
-
-                <TarjetaMetrica $color="var(--colorMorado, #6c5ce7)">
-                    <small><FaShoppingCart /> Inversión Histórica</small>
-                    <strong>${totalHistorico.toFixed(2)}</strong>
-                    <span className="subinfo">
-                        {datosGastoMensual.length} {datosGastoMensual.length === 1 ? "mes registrado" : "meses registrados"}
-                    </span>
-                </TarjetaMetrica>
-
-                <TarjetaMetrica $color="#2980b9">
-                    <small><FaWarehouse /> Valor de Despensa</small>
-                    <strong>${valorTotalInventario.toFixed(2)}</strong>
-                    <span className="subinfo">Inventario actual estimado</span>
-                </TarjetaMetrica>
-
-                <TarjetaMetrica $color={tasaAbasto >= 80 ? "#22a06b" : tasaAbasto >= 50 ? "#e67e22" : "#e74c3c"}>
-                    <small><FaBoxes /> Nivel de Abasto</small>
-                    <strong>{tasaAbasto}%</strong>
-                    <span className="subinfo">
-                        {totalProductosActivos} productos en catálogo
-                    </span>
-                </TarjetaMetrica>
-            </TarjetasGrid>
+            <FranjaCifras
+                cifras={[
+                    { etiqueta: "Gasto este mes", valor: formatearPesos(gastoMesActual), tono: "mal" },
+                    {
+                        etiqueta: "Gasto total",
+                        valor: formatearPesos(totalHistorico),
+                        detalle: `${datosGastoMensual.length} ${datosGastoMensual.length === 1 ? "mes" : "meses"}`,
+                    },
+                    { etiqueta: "Valor de lo que tienes", valor: formatearPesos(valorTotalInventario) },
+                    {
+                        etiqueta: "Abasto",
+                        valor: `${tasaAbasto}%`,
+                        detalle: `${totalProductosActivos} productos`,
+                        tono: tasaAbasto >= 80 ? "bien" : tasaAbasto >= 50 ? "aviso" : "mal",
+                    },
+                ]}
+            />
 
             {/* Gráfica 1: Historial de Gasto Mensual (AreaChart) */}
             <Seccion>

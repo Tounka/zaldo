@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
+import { SelectVisual } from "../genericos/SelectVisual";
 import { FaExchangeAlt, FaCheck, FaArrowRight } from "react-icons/fa";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "../Modales/ModalGenerico";
 
@@ -72,7 +73,7 @@ export const ModalTraspaso = ({ inicial, cuentas, onClose, onConfirmar }) => {
   const selector = (valorActual, onCambiar, etiqueta) => (
     <Campo>
       {etiqueta}
-      <select value={valorActual} onChange={(evento) => onCambiar(evento.target.value)}>
+      <SelectVisual value={valorActual} onChange={(evento) => onCambiar(evento.target.value)} aria-label={etiqueta}>
         <option value="">Elige una cuenta</option>
         {Object.keys(NOMBRES_CATEGORIAS).map((categoria) => {
           const lista = opciones.filter((cuenta) => cuenta.categoria === categoria);
@@ -87,7 +88,7 @@ export const ModalTraspaso = ({ inicial, cuentas, onClose, onConfirmar }) => {
             </optgroup>
           );
         })}
-      </select>
+      </SelectVisual>
     </Campo>
   );
 
@@ -99,7 +100,7 @@ export const ModalTraspaso = ({ inicial, cuentas, onClose, onConfirmar }) => {
         <ModalEncabezado
           icon={<FaExchangeAlt />}
           title="Traspaso entre cuentas"
-          description="Mueve dinero sin que cuente como rendimiento, aporte ni retiro"
+          ayuda="Mueve dinero sin que cuente como rendimiento, aporte ni retiro"
         />
       }
     >
@@ -191,7 +192,6 @@ const Campo = styled.label`
   font-size: 12px;
   font-weight: 800;
 
-  select,
   input {
     width: 100%;
     box-sizing: border-box;

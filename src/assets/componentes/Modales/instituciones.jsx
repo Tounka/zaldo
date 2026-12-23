@@ -61,10 +61,10 @@ const BuscadorWrapper = styled.div`
   transition: all 0.2s ease;
 
   &:focus-within {
-    border-color: #6366f1;
+    border-color: #533b8f;
     background: #fff;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
-    color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
+    color: #533b8f;
   }
 
   input {
@@ -90,12 +90,12 @@ const BtnAgregarToggle = styled.button`
   padding: 0 14px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #533b8f 0%, #432d79 100%);
   color: #fff;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
+  box-shadow: 0 2px 8px rgba(83, 59, 143, 0.25);
   transition: all 0.15s ease;
   white-space: nowrap;
 
@@ -105,7 +105,7 @@ const BtnAgregarToggle = styled.button`
 
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+    box-shadow: 0 4px 12px rgba(83, 59, 143, 0.35);
   }
 `;
 
@@ -142,8 +142,8 @@ const FormularioAgregarRapido = styled.form`
     outline: none;
 
     &:focus {
-      border-color: #6366f1;
-      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15);
+      border-color: #533b8f;
+      box-shadow: 0 0 0 2px rgba(83, 59, 143, 0.15);
     }
   }
 `;
@@ -293,7 +293,7 @@ const EditorInstitucion = styled.input`
   font: inherit;
   font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
 `;
 
 const DetalleCuentas = styled.span`
@@ -551,7 +551,6 @@ export const ModalInstituciones = () => {
         <ModalEncabezado
           icon={<FaLandmark />}
           title="Instituciones"
-          description="Administra tus bancos, billeteras y entidades en un solo lugar."
           badge={instituciones.length}
         />
       }

@@ -30,6 +30,7 @@
   --alturaTopMenu: 80px;
   --alturaTopMenuTelefono: 60px;
   --anchoMenuLatera: 20%;
+  --anchoRiel: 0px;
 
   --fontXs: 12px;
   --fontSm: 16px;
@@ -37,4 +38,17 @@
   --fontLg: 28px;
   --fontXl: 37px;
   --fontXxl: 49px;
+}
+
+/* Hay una barra de acciones fija abajo: el asistente se aparta. */
+:root:has([data-barra-fija]) {
+  --alzaAsistente: 68px;
+}
+
+/* Riel lateral (menuTop/rielEscritorio.jsx): sin barra superior que descontar. */
+@media (min-width: 1025px) {
+  :root {
+    --alturaTopMenu: 0px;
+    --anchoRiel: 92px;
+  }
 }

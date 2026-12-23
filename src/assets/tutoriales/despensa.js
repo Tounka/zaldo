@@ -1,6 +1,5 @@
 /*
- * Tutorial de Despensa. Los botones de escritorio y de móvil comparten
- * marca; el gestor usa el que esté visible.
+ * Tutorial de Despensa.
  */
 import { FiCamera, FiCoffee, FiGrid, FiLayers, FiPlusCircle } from "react-icons/fi";
 

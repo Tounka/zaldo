@@ -338,7 +338,6 @@ export const ModalGastoPareja = ({
           <ModalEncabezado
             icon={<FaReceipt />}
             title={gastoEditar ? "Editar gasto compartido" : "Nuevo gasto compartido"}
-            description="Registra el gasto como en tu pantalla principal y se divide automáticamente."
           />
 
           {/* Selector de origen al estilo Zaldo */}

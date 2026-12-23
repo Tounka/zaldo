@@ -1,14 +1,18 @@
 import styled from "styled-components"
 
 import { FaPlus, FaBars, FaXmark, FaQuestion } from "react-icons/fa6";
-import { useState, useRef, useCallback } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion as Motion } from "framer-motion";
 import { MenuSecundario } from "./menuSecundarioLateral";
 import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { useTutorialStore } from "../../stores/useTutorialStore";
 import { obtenerTutorial } from "../../tutoriales";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { saludoSegunHora, primerNombre } from "../../funciones/utils/saludo";
+import { useEsEscritorio } from "../genericos/useEsEscritorio";
+import { RielEscritorio } from "./rielEscritorio";
+import { useGestoSaludo } from "./useGestoSaludo";
 
 const ContenedorMenuTop = styled.div`
     display: grid;
@@ -153,102 +157,18 @@ const BtnAyuda = styled.button`
     }
 `;
 
-const saludoSegunHora = () => {
-    const hora = new Date().getHours();
-    if (hora < 12) return "Buenos días";
-    if (hora < 19) return "Buenas tardes";
-    return "Buenas noches";
-};
-
-export const MenuTop = () => {
-
-    const { usuario, preferencias } = useAppStore();
+const BarraSuperior = () => {
+    const { usuario } = useAppStore();
     const { setIsOpenAgregarMovimiento } = useModalStore();
     const pedirTutorial = useTutorialStore((state) => state.pedirTutorial);
     const [isOpenMenuLateral, setIsOpenMenuLateral] = useState(false);
-    const [progresoLongPress, setProgresoLongPress] = useState(0);
-
-    const location = useLocation();
-    const navigate = useNavigate();
-    const hayTutorial = Boolean(obtenerTutorial(location.pathname));
-    
-    const longPressStartRef = useRef(null);
-    const isLongPressRef = useRef(false);
-    const animFrameRef = useRef(null);
-    
-    const LONG_PRESS_DURATION = 600;
-
-    const handleClickMenuIzquierdo = () => {
-        setIsOpenAgregarMovimiento(prev => !prev);
-    };
-
-    const iniciarLongPress = useCallback((e) => {
-        // Solo el botón principal; el clic derecho o el central no navegan.
-        if (e.button !== 0) return;
-        if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-        isLongPressRef.current = false;
-        longPressStartRef.current = Date.now();
-        setProgresoLongPress(0);
-
-        const actualizarProgreso = () => {
-            if (!longPressStartRef.current) return;
-            const elapsed = Date.now() - longPressStartRef.current;
-            const progreso = Math.min((elapsed / LONG_PRESS_DURATION) * 100, 100);
-            setProgresoLongPress(progreso);
-
-            if (progreso >= 100) {
-                isLongPressRef.current = true;
-                if (location.pathname === "/home") {
-                    navigate("/cuentas");
-                } else {
-                    navigate("/home");
-                }
-                longPressStartRef.current = null;
-                setProgresoLongPress(0);
-                return;
-            }
-
-            animFrameRef.current = requestAnimationFrame(actualizarProgreso);
-        };
-
-        animFrameRef.current = requestAnimationFrame(actualizarProgreso);
-    }, [location.pathname, navigate]);
-
-    const destinoBotonPrincipal = preferencias.destinoBotonPrincipal || "/ahorros";
-
-    const handleClickTitulo = useCallback(() => {
-        if (location.pathname === destinoBotonPrincipal) {
-            navigate("/home");
-            return;
-        }
-
-        navigate(destinoBotonPrincipal);
-    }, [destinoBotonPrincipal, location.pathname, navigate]);
-
-    const terminarLongPress = useCallback(() => {
-        if (animFrameRef.current) {
-            cancelAnimationFrame(animFrameRef.current);
-        }
-        
-        if (!isLongPressRef.current && longPressStartRef.current) {
-            handleClickTitulo();
-        }
-        
-        longPressStartRef.current = null;
-        setProgresoLongPress(0);
-    }, [handleClickTitulo]);
-
-    const cancelarLongPress = useCallback(() => {
-        if (animFrameRef.current) {
-            cancelAnimationFrame(animFrameRef.current);
-        }
-        longPressStartRef.current = null;
-        setProgresoLongPress(0);
-    }, []);
+    const { progreso, eventos } = useGestoSaludo();
+    const { pathname } = useLocation();
+    const hayTutorial = Boolean(obtenerTutorial(pathname));
 
     return (
         <ContenedorMenuTop>
-            <ContenedorBtnStyled onClick={() => handleClickMenuIzquierdo()} $lado="izq" aria-label="Agregar movimiento" data-tour="menu-nuevo-movimiento">
+            <ContenedorBtnStyled onClick={() => setIsOpenAgregarMovimiento(true)} $lado="izq" aria-label="Agregar movimiento" data-tour="menu-nuevo-movimiento">
                 <FaPlus />
             </ContenedorBtnStyled>
 
@@ -257,26 +177,11 @@ export const MenuTop = () => {
                     data-tour="menu-titulo"
                     role="button"
                     tabIndex={0}
-                    /*
-                     * Eventos de puntero y no touch + mouse: en celular el navegador
-                     * emula mousedown/mouseup después del touchend y el toque
-                     * navegaba dos veces (ida y vuelta), así que parecía no hacer nada.
-                     */
-                    onPointerDown={iniciarLongPress}
-                    onPointerUp={terminarLongPress}
-                    onPointerLeave={cancelarLongPress}
-                    onPointerCancel={cancelarLongPress}
-                    onContextMenu={(e) => e.preventDefault()}
-                    onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            handleClickTitulo();
-                        }
-                    }}
+                    {...eventos}
                 >
-                    {saludoSegunHora()} {usuario?.nombres?.split(" ")[0]}
+                    {saludoSegunHora()} {primerNombre(usuario)}
                 </ContenedorTitulo>
-                <IndicadorLongPress $progreso={progresoLongPress} />
+                <IndicadorLongPress $progreso={progreso} />
                 {hayTutorial && (
                     <BtnAyuda
                         type="button"
@@ -316,4 +221,6 @@ export const MenuTop = () => {
         </ContenedorMenuTop>
 
     )
-} 
+}
+
+export const MenuTop = () => (useEsEscritorio() ? <RielEscritorio /> : <BarraSuperior />);

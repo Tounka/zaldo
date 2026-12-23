@@ -260,10 +260,6 @@ export const ModalAporteFondo = ({
           : "Registrar liquidación entre pareja"
     );
 
-  const descripcion = esEdicion
-    ? "Ajusta la fecha, el monto, quién realizó el movimiento o la nota."
-    : "El ingreso puede salir directo de tu cuenta de débito o efectivo en Zaldo.";
-
   const tono = tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
     ? "green"
     : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
@@ -277,7 +273,6 @@ export const ModalAporteFondo = ({
           <ModalEncabezado
             icon={tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION ? <FaHandHoldingUsd /> : <FaPiggyBank />}
             title={titulo}
-            description={descripcion}
             tone={tono}
           />
 

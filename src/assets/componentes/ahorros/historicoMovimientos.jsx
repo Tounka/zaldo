@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import styled from "styled-components";
+import { SelectVisual } from "../genericos/SelectVisual";
 import {
   FaArrowDown,
   FaArrowUp,
@@ -126,9 +127,6 @@ export const HistoricoMovimientos = ({
             <FaHistory /> Histórico de movimientos
             <BadgeConteo>{filtrados.length}</BadgeConteo>
           </h3>
-          <p>
-            Registro cronológico de rendimientos, aportes, retiros y traspasos entre cuentas del año {year}.
-          </p>
         </TituloBloque>
 
         <BtnExportar
@@ -465,21 +463,13 @@ const BuscadorWrapper = styled.div`
   }
 `;
 
-const SelectFiltro = styled.select`
-  height: 38px;
-  padding: 0 10px;
-  border: 1px solid rgba(83, 59, 143, 0.2);
-  border-radius: 9px;
-  background: white;
-  color: #1a1a2e;
-  font: inherit;
+const SelectFiltro = styled(SelectVisual)`
+  width: auto;
+  min-width: 150px;
   font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
 
-  &:focus {
-    outline: none;
-    border-color: var(--colorMorado);
+  > button {
+    min-height: 38px;
   }
 `;
 

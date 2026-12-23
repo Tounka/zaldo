@@ -26,65 +26,18 @@ import { resolverImagenProducto, usarImagenGenerica } from "../iconosDespensa";
 import { coincideBusqueda } from "../busqueda";
 import { derivarResumenProducto } from "../../../funciones/firebase/despensa";
 import { IlustracionMadriguera } from "../../../componentes/topo/Madriguera";
-import { DesplegableMovil } from "../../../componentes/genericos/responsivo";
+import { FranjaCifras } from "../../../componentes/genericos/franjaCifras";
 
 const STORAGE_KEY_ACORDEONES = "zaldo_despensa_acordeones_v1";
+const GRUPO_FALTA = "Te falta";
+
+const haceFalta = (prod) => Boolean(prod.necesario) || prod.estadoStock !== "ok";
 
 const Contenedor = styled.div`
   display: flex;
   flex-direction: column;
   gap: 16px;
   width: 100%;
-`;
-
-const ResumenKpis = styled.div`
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-
-  @media (min-width: 600px) {
-    grid-template-columns: repeat(4, 1fr);
-  }
-`;
-
-const TarjetaKpi = styled.div`
-  background: #ffffff;
-  border: 1px solid rgba(83, 59, 143, 0.12);
-  border-radius: 12px;
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-  min-width: 0;
-
-  span.label {
-    font-size: 11px;
-    font-weight: 700;
-    color: #6b6484;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  span.valor {
-    font-size: 20px;
-    font-weight: 800;
-    font-family: 'SF Mono', 'Fira Code', monospace;
-    color: ${({ $color }) => $color || "#1a1a2e"};
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  @media (max-width: 380px) {
-    padding: 10px 8px;
-    span.valor {
-      font-size: 17px;
-    }
-  }
 `;
 
 const formatMoney = (n) =>
@@ -97,7 +50,8 @@ const formatMoney = (n) =>
 
 const BarraBusqueda = styled.div`
   position: relative;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
 
   svg.lupa {
     position: absolute;
@@ -119,7 +73,7 @@ const BarraBusqueda = styled.div`
 
 const InputBuscador = styled.input`
   width: 100%;
-  height: 46px;
+  height: 42px;
   padding: 0 40px;
   background: #ffffff;
   border: 1px solid rgba(83, 59, 143, 0.2);
@@ -172,58 +126,22 @@ const ChipArea = styled.button`
   }
 `;
 
-const FilaFiltrosYAcciones = styled.div`
+const FilaBusqueda = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-
-  @media (max-width: 520px) {
-    gap: 8px;
-  }
-`;
-
-const GrupoStatusFiltros = styled.div`
-  display: flex;
   gap: 6px;
-  align-items: center;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-`;
-
-const ChipStatus = styled.button`
-  padding: 6px 14px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  border: 1px solid ${({ $color, $activo }) => ($activo ? $color : "rgba(83, 59, 143, 0.15)")};
-  background: ${({ $color, $activo }) => ($activo ? $color : "#ffffff")};
-  color: ${({ $activo }) => ($activo ? "#ffffff" : "#6b6484")};
-  transition: all 0.15s ease;
-
-  &:hover {
-    background: ${({ $color, $activo }) => ($activo ? $color : "rgba(83, 59, 143, 0.06)")};
-  }
 `;
 
 const BtnToggleAcordeones = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
   background: ${({ $activo }) => ($activo ? "var(--colorMorado, #6c5ce7)" : "#ffffff")};
-  border: 1px dashed ${({ $activo }) => ($activo ? "var(--colorMorado, #6c5ce7)" : "rgba(83, 59, 143, 0.25)")};
-  border-radius: 8px;
+  border: 1px solid ${({ $activo }) => ($activo ? "var(--colorMorado, #6c5ce7)" : "rgba(83, 59, 143, 0.25)")};
+  border-radius: 11px;
   font-size: 13px;
   color: ${({ $activo }) => ($activo ? "#ffffff" : "var(--colorMorado, #6c5ce7)")};
   cursor: pointer;
@@ -562,11 +480,12 @@ const TarjetaInventario = ({
 
 /*
  * Una sola tabla: encabezado de columnas fijo, una sección por categoría que
- * se colapsa y un renglón por producto. En móvil se ocultan Valor y Estado
- * (el color de la existencia ya lo dice) para que quepa sin scroll lateral.
+ * se colapsa y un renglón por producto. Lo que falta va primero, fuera de su
+ * categoría. En móvil se ocultan Valor y Estado (el color de la existencia ya
+ * lo dice) para que el nombre quepa completo.
  */
-const COLUMNAS_TABLA = "minmax(0, 2.4fr) minmax(110px, 1fr) 96px 92px 44px 176px";
-const COLUMNAS_TABLA_MOVIL = "minmax(0, 1fr) minmax(76px, auto) 40px 116px";
+const COLUMNAS_TABLA = "minmax(0, 1fr) 104px 84px 40px 212px";
+const COLUMNAS_TABLA_MOVIL = "minmax(0, 1fr) 34px 138px";
 
 const TablaDespensa = styled.div`
   background: #ffffff;
@@ -603,13 +522,15 @@ const EncabezadoTabla = styled(FilaBase)`
   background: #faf9ff;
   border-bottom: 1px solid rgba(83, 59, 143, 0.1);
   color: #6b6484;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 
   .derecha {
     text-align: right;
+  }
+
+  .centro {
+    text-align: center;
   }
 
   @media (max-width: 400px) {
@@ -668,10 +589,8 @@ const CabeceraSeccion = styled.button`
   }
 
   .area {
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
     color: #6b6484;
     background: rgba(107, 100, 132, 0.1);
     padding: 2px 7px;
@@ -682,17 +601,6 @@ const CabeceraSeccion = styled.button`
     color: #8a84a3;
     font-size: 12px;
     font-weight: 600;
-  }
-
-  .alerta {
-    margin-left: auto;
-    font-size: 11px;
-    font-weight: 700;
-    color: #c0392b;
-    background: rgba(192, 57, 43, 0.1);
-    padding: 2px 8px;
-    border-radius: 999px;
-    white-space: nowrap;
   }
 
   @media (max-width: 640px) {
@@ -769,19 +677,14 @@ const CeldaProducto = styled.div`
     font-size: 13.5px;
     font-weight: 750;
     line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   small {
     display: block;
-    color: #8a84a3;
-    font-size: 11px;
+    color: #6b6484;
+    font-size: 11.5px;
     font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   button {
@@ -799,16 +702,6 @@ const CeldaProducto = styled.div`
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-`;
-
-const CeldaExistencia = styled.span`
-  font-family: 'SF Mono', 'Fira Code', monospace;
-  font-size: 12px;
-  font-weight: 700;
-  color: ${({ $estado }) => ($estado === "ok" ? "#2f7d54" : $estado === "bajo" ? "#b4791a" : "#c0392b")};
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 `;
 
 const PildoraEstado = styled.span`
@@ -858,27 +751,52 @@ const BotonCampanaFila = styled.button`
   }
 `;
 
-const AccionesFila = styled.div`
-  position: relative;
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+const COLOR_ESTADO = { ok: "#2f7d54", bajo: "#92610a" };
 
-  ${BotonMini} {
-    flex: 0 0 auto;
-    padding: 0 10px;
+/* − existencia +: usar una o registrar una compra sin salir del renglón. */
+const Contador = styled.div`
+  position: relative;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 38px;
+  align-items: stretch;
+  min-height: 38px;
+  border: 1px solid rgba(83, 59, 143, 0.2);
+  border-radius: 11px;
+  background: #ffffff;
+
+  > button {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--colorMorado);
+    font-size: 12px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: #f2effd; }
+    &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: -2px; }
+    &:disabled { color: #c4bfd6; cursor: not-allowed; }
+  }
+
+  > span {
+    align-self: center;
+    min-width: 0;
+    padding: 3px 0;
+    color: ${({ $estado }) => COLOR_ESTADO[$estado] || "#c0392b"};
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
   }
 
   @media (max-width: 640px) {
-    gap: 4px;
-
-    ${BotonMini} {
-      padding: 0 8px;
-    }
-
-    .texto {
-      display: none;
-    }
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+    min-height: 40px;
   }
 `;
 
@@ -898,6 +816,7 @@ const MenuPresentacionesFila = styled.div`
 const FilaInventario = ({
     prod,
     color,
+    mostrarCategoria,
     onAbrirEntrada,
     onAbrirEditar,
     onAlternarNecesario,
@@ -906,8 +825,12 @@ const FilaInventario = ({
     const { eligiendo, descontando, presentaciones, conExistencia, consumir, handleUsar } = useConsumoRapido(prod, onConsumoRapido);
     const detalle = presentaciones.length > 1
         ? presentaciones.map((pr) => `${pr.stockActual} ${pr.nombre.toLowerCase()}`).join(" • ")
-        : prod.categoria;
-    const etiquetaEstado = prod.estadoStock === "ok" ? "Suficiente" : prod.estadoStock === "bajo" ? "Por agotar" : "Agotado";
+        : mostrarCategoria ? prod.categoria : null;
+    const aviso = prod.estadoStock === "bajo"
+        ? { texto: "Por agotar", estado: "bajo" }
+        : prod.estadoStock !== "ok"
+            ? { texto: "Agotado", estado: "agotado" }
+            : prod.necesario && { texto: "Por comprar", estado: "bajo" };
 
     return (
         <RenglonProducto role="row" $color={color}>
@@ -915,14 +838,11 @@ const FilaInventario = ({
                 <img src={prod.imagenSticker} alt="" onError={usarImagenGenerica} />
                 <button type="button" onClick={() => onAbrirEditar?.(prod)} title="Editar producto y presentaciones">
                     <strong>{prod.nombre}</strong>
-                    <small>{detalle}</small>
+                    {detalle && <small>{detalle}</small>}
                 </button>
             </CeldaProducto>
-            <CeldaExistencia role="cell" $estado={prod.estadoStock} title={prod.resumenStock}>
-                {prod.resumenStock}
-            </CeldaExistencia>
             <span role="cell" className="soloEscritorio">
-                <PildoraEstado $estado={prod.estadoStock}>{etiquetaEstado}</PildoraEstado>
+                {aviso && <PildoraEstado $estado={aviso.estado}>{aviso.texto}</PildoraEstado>}
             </span>
             <CeldaValor role="cell" className="soloEscritorio">
                 {prod.valorInventario ? formatMoney(prod.valorInventario) : "—"}
@@ -939,26 +859,26 @@ const FilaInventario = ({
                     <FaBell />
                 </BotonCampanaFila>
             </span>
-            <AccionesFila role="cell">
-                <BotonMini
+            <Contador role="cell" $estado={prod.estadoStock}>
+                <button
                     type="button"
                     onClick={handleUsar}
                     disabled={!conExistencia.length || descontando}
-                    title={conExistencia.length ? "Descontar 1 de lo que tienes" : "Sin existencia"}
+                    title={conExistencia.length ? "Usé 1" : "Sin existencia"}
                     aria-label={`Usé 1 de ${prod.nombre}`}
                     aria-expanded={conExistencia.length > 1 ? eligiendo : undefined}
                 >
-                    <FaMinus /> <span className="texto">{descontando ? "..." : "Usé 1"}</span>
-                </BotonMini>
-                <BotonMini
+                    <FaMinus />
+                </button>
+                <span>{prod.resumenStock}</span>
+                <button
                     type="button"
-                    $primario
                     onClick={() => onAbrirEntrada(prod)}
-                    title="Registrar que compraste este producto"
+                    title="Registrar compra"
                     aria-label={`Compré ${prod.nombre}`}
                 >
-                    <FaPlus /> <span className="texto">Compré</span>
-                </BotonMini>
+                    <FaPlus />
+                </button>
                 {eligiendo && (
                     <MenuPresentacionesFila>
                         <MenuPresentaciones>
@@ -971,7 +891,7 @@ const FilaInventario = ({
                         </MenuPresentaciones>
                     </MenuPresentacionesFila>
                 )}
-            </AccionesFila>
+            </Contador>
         </RenglonProducto>
     );
 };
@@ -1088,11 +1008,12 @@ export const TabInventario = ({
         });
     }, [productos, areaActiva, filtroStatus, busqueda]);
 
-    // Agrupar productos filtrados por Categoría interna
+    // Lo que falta va en su propio grupo, primero; el resto por categoría interna
     const gruposPorCategoria = useMemo(() => {
         const mapa = new Map();
+        const faltantes = productosFiltrados.filter(haceFalta);
 
-        productosFiltrados.forEach((prod) => {
+        productosFiltrados.filter((prod) => !haceFalta(prod)).forEach((prod) => {
             const catClave = prod.categoria || "Abarrotes y Despensa seca";
             if (!mapa.has(catClave)) {
                 mapa.set(catClave, {
@@ -1100,19 +1021,20 @@ export const TabInventario = ({
                     area: prod.area,
                     color: colorCategoriaInterna(catClave, prod.area),
                     productos: [],
-                    porAgotar: 0,
                 });
             }
-            const grupo = mapa.get(catClave);
-            grupo.productos.push(prod);
-            if (prod.estadoStock !== "ok") grupo.porAgotar += 1;
+            mapa.get(catClave).productos.push(prod);
         });
 
         // Ordenar según el orden predefinido en ESTRUCTURA_AREAS si es posible
-        return Array.from(mapa.values()).sort((a, b) => {
+        const porCategoria = Array.from(mapa.values()).sort((a, b) => {
             if (a.area !== b.area) return a.area.localeCompare(b.area);
             return a.categoria.localeCompare(b.categoria);
         });
+
+        return faltantes.length === 0
+            ? porCategoria
+            : [{ categoria: GRUPO_FALTA, color: "#c0392b", productos: faltantes }, ...porCategoria];
     }, [productosFiltrados]);
 
     const setExpandirColapsarTodo = (abrir) => {
@@ -1127,6 +1049,10 @@ export const TabInventario = ({
             console.warn("Error guardando acordeones:", e);
         }
     };
+
+    const hayAbiertos = gruposPorCategoria.some((grupo) => acordeonesAbiertos[grupo.categoria] !== false);
+
+    const alternarFiltro = (filtro) => setFiltroStatus((actual) => (actual === filtro ? "Todos" : filtro));
 
     const metricas = useMemo(() => {
         if (!productos || productos.length === 0) {
@@ -1164,42 +1090,49 @@ export const TabInventario = ({
 
     return (
         <Contenedor>
-            {/* 4 Cards de resumen; en celular se pliegan para llegar antes a los productos */}
-            <DesplegableMovil
-                titulo="Resumen de despensa"
-                resumen={metricas.porAgotar > 0 ? `${metricas.porAgotar} por agotar` : formatMoney(metricas.valorTotal)}
-            >
-            <ResumenKpis>
-                <TarjetaKpi>
-                    <span className="label">Total Productos</span>
-                    <span className="valor">{metricas.totalProductos}</span>
-                </TarjetaKpi>
-                <TarjetaKpi $color="#2f7d54">
-                    <span className="label">Valor Estimado</span>
-                    <span className="valor">{formatMoney(metricas.valorTotal)}</span>
-                </TarjetaKpi>
-                <TarjetaKpi $color={metricas.porAgotar > 0 ? "#c0392b" : "#2f7d54"}>
-                    <span className="label">Por Agotar</span>
-                    <span className="valor">{metricas.porAgotar}</span>
-                </TarjetaKpi>
-                <TarjetaKpi $color={metricas.necesarios > 0 ? "#d35400" : "#1a1a2e"}>
-                    <span className="label">Marcados Necesarios</span>
-                    <span className="valor">{metricas.necesarios}</span>
-                </TarjetaKpi>
-            </ResumenKpis>
-            </DesplegableMovil>
+            <FranjaCifras
+                compacta
+                cifras={[
+                    { etiqueta: "Productos", valor: metricas.totalProductos, onClick: () => setFiltroStatus("Todos"), activa: filtroStatus === "Todos" },
+                    { etiqueta: "Por agotar", valor: metricas.porAgotar, tono: metricas.porAgotar > 0 ? "mal" : "bien", onClick: () => alternarFiltro("Por agotar"), activa: filtroStatus === "Por agotar" },
+                    { etiqueta: "Por comprar", valor: metricas.necesarios, tono: metricas.necesarios > 0 ? "aviso" : undefined, onClick: () => alternarFiltro("Necesarios"), activa: filtroStatus === "Necesarios" },
+                    { etiqueta: "Valor", valor: formatMoney(metricas.valorTotal) },
+                ]}
+            />
 
-            {/* Buscador */}
-            <BarraBusqueda>
-                <FaSearch className="lupa" />
-                <InputBuscador
-                    type="text"
-                    placeholder="Buscar en tu despensa (nombre, área, categoría)..."
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                />
-                {busqueda && <FaTimes className="borrar" onClick={() => setBusqueda("")} />}
-            </BarraBusqueda>
+            <FilaBusqueda>
+                <BarraBusqueda>
+                    <FaSearch className="lupa" />
+                    <InputBuscador
+                        type="text"
+                        placeholder="Buscar en tu despensa"
+                        aria-label="Buscar en tu despensa por nombre, área o categoría"
+                        value={busqueda}
+                        onChange={(e) => setBusqueda(e.target.value)}
+                    />
+                    {busqueda && <FaTimes className="borrar" onClick={() => setBusqueda("")} />}
+                </BarraBusqueda>
+
+                {modoVista === "acordeon" && gruposPorCategoria.length > 0 && (
+                    <BtnToggleAcordeones
+                        type="button"
+                        onClick={() => setExpandirColapsarTodo(!hayAbiertos)}
+                        title={hayAbiertos ? "Colapsar todas las categorías" : "Expandir todas las categorías"}
+                        aria-label={hayAbiertos ? "Colapsar todas las categorías" : "Expandir todas las categorías"}
+                    >
+                        {hayAbiertos ? <FaCompressAlt /> : <FaExpandAlt />}
+                    </BtnToggleAcordeones>
+                )}
+                <BtnToggleAcordeones
+                    type="button"
+                    $activo={modoVista === "grid"}
+                    onClick={() => setModoVista(modoVista === "acordeon" ? "grid" : "acordeon")}
+                    title={modoVista === "grid" ? "Ver como lista" : "Ver como cuadrícula"}
+                    aria-label={modoVista === "grid" ? "Ver como lista" : "Ver como cuadrícula"}
+                >
+                    {modoVista === "grid" ? <FaList /> : <FaThLarge />}
+                </BtnToggleAcordeones>
+            </FilaBusqueda>
 
             {/* Selector de ÁREAS (solo si no viene controlado desde la barra superior) */}
             {!areaProp && (
@@ -1226,65 +1159,6 @@ export const TabInventario = ({
                 </CarruselAreas>
             )}
 
-            {/* Filtros de estado secundarios + Control de Acordeones */}
-            <FilaFiltrosYAcciones>
-                <GrupoStatusFiltros>
-                    <ChipStatus
-                        type="button"
-                        $color="var(--colorMorado, #6c5ce7)"
-                        $activo={filtroStatus === "Todos"}
-                        onClick={() => setFiltroStatus("Todos")}
-                    >
-                        Todos
-                    </ChipStatus>
-                    <ChipStatus
-                        type="button"
-                        $color="#c0392b"
-                        $activo={filtroStatus === "Por agotar"}
-                        onClick={() => setFiltroStatus("Por agotar")}
-                    >
-                        Por agotar
-                    </ChipStatus>
-                    <ChipStatus
-                        type="button"
-                        $color="#f39c12"
-                        $activo={filtroStatus === "Necesarios"}
-                        onClick={() => setFiltroStatus("Necesarios")}
-                    >
-                        Necesarios
-                    </ChipStatus>
-                </GrupoStatusFiltros>
-
-                <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                    {modoVista === "acordeon" && gruposPorCategoria.length > 0 && (
-                        <>
-                            <BtnToggleAcordeones
-                                type="button"
-                                onClick={() => setExpandirColapsarTodo(true)}
-                                title="Expandir todas las categorías"
-                            >
-                                <FaExpandAlt />
-                            </BtnToggleAcordeones>
-                            <BtnToggleAcordeones
-                                type="button"
-                                onClick={() => setExpandirColapsarTodo(false)}
-                                title="Colapsar todas las categorías"
-                            >
-                                <FaCompressAlt />
-                            </BtnToggleAcordeones>
-                        </>
-                    )}
-                    <BtnToggleAcordeones
-                        type="button"
-                        $activo={modoVista === "grid"}
-                        onClick={() => setModoVista(modoVista === "acordeon" ? "grid" : "acordeon")}
-                        title={modoVista === "grid" ? "Cambiar a tabla agrupada por categorías" : "Cambiar a vista de cuadrícula con imágenes"}
-                    >
-                        {modoVista === "grid" ? <FaList /> : <FaThLarge />}
-                    </BtnToggleAcordeones>
-                </div>
-            </FilaFiltrosYAcciones>
-
             {/* Listado según el modo de visualización seleccionado */}
             {productosFiltrados.length === 0 ? (
                 <EstadoVacio>
@@ -1297,7 +1171,7 @@ export const TabInventario = ({
                 </EstadoVacio>
             ) : modoVista === "grid" ? (
                 <GridProductos>
-                    {productosFiltrados.map((prod) => (
+                    {gruposPorCategoria.flatMap((grupo) => grupo.productos).map((prod) => (
                         <TarjetaInventario
                             key={prod.id}
                             prod={prod}
@@ -1313,11 +1187,10 @@ export const TabInventario = ({
                 <TablaDespensa role="table" aria-label="Inventario por categoría">
                     <EncabezadoTabla role="row">
                         <span role="columnheader">Producto</span>
-                        <span role="columnheader">Existencia</span>
                         <span role="columnheader" className="soloEscritorio">Estado</span>
                         <span role="columnheader" className="soloEscritorio derecha">Valor</span>
                         <span role="columnheader" aria-label="Necesario" title="Necesario para comprar"><FaBell /></span>
-                        <span role="columnheader" className="derecha">Acciones</span>
+                        <span role="columnheader" className="centro">Tienes</span>
                     </EncabezadoTabla>
 
                     {gruposPorCategoria.map((grupo) => {
@@ -1336,11 +1209,8 @@ export const TabInventario = ({
                                     <span className="flecha" aria-hidden="true"><FaChevronDown /></span>
                                     <span className="dot" aria-hidden="true" />
                                     <h3>{grupo.categoria}</h3>
-                                    {areaActiva === "Todas" && <span className="area">{grupo.area}</span>}
+                                    {areaActiva === "Todas" && grupo.area && <span className="area">{grupo.area}</span>}
                                     <span className="conteo">{grupo.productos.length}</span>
-                                    {grupo.porAgotar > 0 && (
-                                        <span className="alerta">{grupo.porAgotar} por agotar</span>
-                                    )}
                                 </CabeceraSeccion>
 
                                 <CuerpoSeccion $abierto={estaAbierto}>
@@ -1349,7 +1219,8 @@ export const TabInventario = ({
                                             <FilaInventario
                                                 key={prod.id}
                                                 prod={prod}
-                                                color={grupo.color}
+                                                color={colorCategoriaInterna(prod.categoria, prod.area)}
+                                                mostrarCategoria={grupo.categoria === GRUPO_FALTA}
                                                 onAbrirEntrada={onAbrirEntrada}
                                                 onAbrirEditar={onAbrirEditar}
                                                 onAlternarNecesario={onAlternarNecesario}

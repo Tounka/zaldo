@@ -45,6 +45,8 @@ export const LayoutApp = styled(Contenedor100vdh)`
 export const ContenedorApp = styled.div`
   display: flex;
   padding-top: var(--alturaTopMenu);
+  padding-left: var(--anchoRiel);
+  box-sizing: border-box;
   width: 100%;
   height: 100%;   
   max-height: auto;
@@ -56,11 +58,12 @@ export const ContenedorApp = styled.div`
 const ContenedorRutas = styled.div`
   width: 100%;
   min-width: 0;
-  padding: 20px;
+  /* Abajo, espacio para que la burbuja del asistente no tape lo último. */
+  padding: 20px 20px 92px;
   height: auto;
 
   @media (max-width: 600px) {
-    padding: 14px 12px;
+    padding: 14px 12px 84px;
   }
 `;
 
@@ -84,6 +87,7 @@ export const LayoutConMenu = () => {
                 <AnimatePresence mode="wait" initial={false}>
                     <Motion.div
                         key={location.pathname}
+                        style={{ maxWidth: 1560, margin: "0 auto" }}
                         initial={{ opacity: 0, y: 8 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -6 }}

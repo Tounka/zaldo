@@ -44,3 +44,16 @@ export const fechaCortaLegible = (fechaISO) => {
   });
 };
 
+
+/* "30 dic", para cuando el año sobra. */
+export const fechaDiaMes = (fechaISO) => (fechaISO
+  ? new Date(`${fechaISO}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short" })
+  : "");
+
+/* Hoy, mañana, en N días o vencido. `dias` negativo = ya pasó. */
+export const describirDias = (dias) => {
+    if (dias < 0) return { texto: `Vencido · ${-dias} ${dias === -1 ? "día" : "días"}`, tono: "vencido" };
+    if (dias === 0) return { texto: "Hoy", tono: "hoy" };
+    if (dias === 1) return { texto: "Mañana", tono: "hoy" };
+    return { texto: `En ${dias} días`, tono: "proximo" };
+};

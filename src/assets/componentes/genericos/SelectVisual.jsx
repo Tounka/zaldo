@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styled from "styled-components";
 import { FaCheck, FaChevronDown } from "react-icons/fa";
@@ -35,6 +35,10 @@ const Trigger = styled.button`
   &:hover:not(:disabled) {
     border-color: var(--colorMorado);
     background: #fcfbff;
+  }
+
+  @media (max-width: 600px) {
+    min-height: 44px;
   }
 
   &:focus-visible {
@@ -86,7 +90,7 @@ const OptionButton = styled.button`
   padding: 6px 8px;
   border: none;
   border-radius: 8px;
-  background: ${({ $selected }) => ($selected ? "#f2effd" : "transparent")};
+  background: ${({ $selected, $enfocada }) => ($enfocada ? "#e8e2fa" : $selected ? "#f2effd" : "transparent")};
   color: #211b38;
   font: inherit;
   text-align: left;
@@ -121,6 +125,14 @@ const Thumb = styled.span`
   background: #f2f1fa ${({ $image }) => ($image ? `url(${$image}) center / cover no-repeat` : "")};
 `;
 
+const GrupoOpciones = styled.span`
+  display: block;
+  padding: 9px 8px 3px;
+  color: #77718f;
+  font-size: 11.5px;
+  font-weight: 700;
+`;
+
 const Empty = styled.span`
   display: block;
   padding: 10px 8px;
@@ -133,18 +145,23 @@ const textFromChildren = (children) => React.Children.toArray(children)
   .join("")
   .trim();
 
-const normalizarOpciones = (options, children) => {
-  if (Array.isArray(options) && options.length > 0) return options;
-
-  return React.Children.toArray(children)
-    .filter((child) => React.isValidElement(child) && child.type === "option")
-    .map((child) => ({
+const leerOpciones = (children, grupo) => React.Children.toArray(children)
+  .filter((child) => React.isValidElement(child))
+  .flatMap((child) => {
+    if (child.type === "optgroup") return leerOpciones(child.props.children, child.props.label);
+    if (child.type === React.Fragment) return leerOpciones(child.props.children, grupo);
+    if (child.type !== "option") return [];
+    return [{
       value: child.props.value ?? "",
       label: textFromChildren(child.props.children),
       disabled: Boolean(child.props.disabled),
       imagen: child.props.imagen,
-    }));
-};
+      grupo,
+    }];
+  });
+
+const normalizarOpciones = (options, children) =>
+  (Array.isArray(options) && options.length > 0 ? options : leerOpciones(children));
 
 export const SelectVisual = ({
   id,
@@ -157,6 +174,7 @@ export const SelectVisual = ({
   placeholder = "Selecciona una opción",
   disabled = false,
   className,
+  style,
   "aria-label": ariaLabel,
   required,
 }) => {
@@ -164,10 +182,13 @@ export const SelectVisual = ({
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const [enfocada, setEnfocada] = useState(-1);
+  const idLista = useId();
   const [menuPosition, setMenuPosition] = useState(null);
   const opciones = useMemo(() => normalizarOpciones(options, children), [options, children]);
   const seleccion = opciones.find((option) => String(option.value) === String(value));
   const tieneValor = Boolean(seleccion && String(seleccion.value) !== "");
+  const textoVacio = seleccion?.label || placeholder;
 
   const actualizarPosicionMenu = () => {
     const trigger = triggerRef.current;
@@ -268,16 +289,45 @@ export const SelectVisual = ({
     setOpen(false);
   };
 
-  const manejarTecla = (event) => {
-    if (["Enter", " ", "ArrowDown"].includes(event.key)) {
-      event.preventDefault();
-      setOpen((actual) => !actual);
+  const moverFoco = (paso) => {
+    const total = opciones.length;
+    if (total === 0) return;
+    let indice = enfocada;
+    for (let intento = 0; intento < total; intento += 1) {
+      indice = (indice + paso + total) % total;
+      if (!opciones[indice].disabled) break;
     }
-    if (event.key === "Tab") setOpen(false);
+    setEnfocada(indice);
+    menuRef.current?.querySelectorAll('[role="option"]')[indice]?.scrollIntoView({ block: "nearest" });
+  };
+
+  const alternar = () => {
+    if (!open) setEnfocada(opciones.findIndex((option) => String(option.value) === String(value)));
+    setOpen(!open);
+  };
+
+  const manejarTecla = (event) => {
+    if (event.key === "Tab") {
+      setOpen(false);
+      return;
+    }
+    if (event.key === "Escape" && open) {
+      event.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+
+    event.preventDefault();
+    if (!open) alternar();
+    else if (event.key === "ArrowDown") moverFoco(1);
+    else if (event.key === "ArrowUp") moverFoco(enfocada < 0 ? 0 : -1);
+    else if (opciones[enfocada]) emitirCambio(opciones[enfocada]);
+    else setOpen(false);
   };
 
   return (
-    <Root ref={rootRef} className={className}>
+    <Root ref={rootRef} className={className} style={style}>
       <Trigger
         ref={triggerRef}
         id={id}
@@ -290,34 +340,41 @@ export const SelectVisual = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-required={required}
-        onClick={() => setOpen((actual) => !actual)}
+        aria-controls={open ? idLista : undefined}
+        aria-activedescendant={open && enfocada >= 0 ? `${idLista}-${enfocada}` : undefined}
+        onClick={alternar}
         onKeyDown={manejarTecla}
         onBlur={onBlur}
       >
         {seleccion?.imagen ? <Thumb $image={seleccion.imagen} $small aria-hidden="true" /> : null}
-        <TriggerLabel>{tieneValor ? seleccion.label : placeholder}</TriggerLabel>
+        <TriggerLabel>{tieneValor ? seleccion.label : textoVacio}</TriggerLabel>
         <Arrow $open={open} aria-hidden="true" />
       </Trigger>
 
       {open && typeof document !== "undefined" && document.body && createPortal(
         <Menu
           ref={menuRef}
+          id={idLista}
           role="listbox"
           aria-label={ariaLabel || placeholder}
           style={menuPosition || { visibility: "hidden" }}
         >
           {opciones.length === 0 ? (
             <Empty>No hay opciones disponibles.</Empty>
-          ) : opciones.map((option) => {
+          ) : opciones.map((option, indice) => {
             const selected = String(option.value) === String(value);
+            const abreGrupo = option.grupo && option.grupo !== opciones[indice - 1]?.grupo;
             return (
+              <React.Fragment key={String(option.value)}>
+              {abreGrupo && <GrupoOpciones>{option.grupo}</GrupoOpciones>}
               <OptionButton
-                key={String(option.value)}
+                id={`${idLista}-${indice}`}
                 type="button"
                 role="option"
                 aria-selected={selected}
                 disabled={option.disabled}
                 $selected={selected}
+                $enfocada={indice === enfocada}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => emitirCambio(option)}
               >
@@ -325,6 +382,7 @@ export const SelectVisual = ({
                 <OptionText>{option.label}</OptionText>
                 {selected && <FaCheck aria-hidden="true" style={{ color: "var(--colorMorado)", fontSize: 12 }} />}
               </OptionButton>
+              </React.Fragment>
             );
           })}
         </Menu>,

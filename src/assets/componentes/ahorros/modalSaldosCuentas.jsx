@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
+import { SelectVisual } from "../genericos/SelectVisual";
 import { FaArrowRight, FaCheck, FaSyncAlt } from "react-icons/fa";
 import { construirPropuestaSaldos, montoDesdeCuentaZaldo } from "../../funciones/firebase/ahorros";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "../Modales/ModalGenerico";
@@ -86,7 +87,6 @@ export const ModalSaldosCuentas = ({ isOpen, onClose, data, cuentasZaldo = [], o
                 <ModalEncabezado
                     icon={<FaSyncAlt />}
                     title="Traer saldos de mis cuentas"
-                    description="Elige de qué cuenta sale cada saldo. Solo se actualizan las filas marcadas."
                 />
             )}
         >
@@ -107,7 +107,7 @@ export const ModalSaldosCuentas = ({ isOpen, onClose, data, cuentasZaldo = [], o
                                 />
                                 <Nombre>
                                     <strong>{fila.nombre}</strong>
-                                    <select
+                                    <SelectVisual
                                         value={fila.cuentaZaldoId}
                                         onChange={(evento) => elegirOrigen(fila, evento.target.value)}
                                         aria-label={`Cuenta de origen para ${fila.nombre}`}
@@ -116,7 +116,7 @@ export const ModalSaldosCuentas = ({ isOpen, onClose, data, cuentasZaldo = [], o
                                         {cuentasZaldo.map((cuenta) => (
                                             <option key={cuenta.id} value={cuenta.id}>{cuenta.nombre}</option>
                                         ))}
-                                    </select>
+                                    </SelectVisual>
                                 </Nombre>
                                 <Montos>
                                     <span>{formato.format(fila.montoActual)}</span>
@@ -215,8 +215,6 @@ const Nombre = styled.div`
 
     @media (max-width: 560px) {
         flex-basis: calc(100% - 32px);
-
-        select { font-size: 16px; }
     }
     display: flex;
     flex-direction: column;
@@ -231,14 +229,14 @@ const Nombre = styled.div`
         white-space: nowrap;
     }
 
-    select {
+    > div {
         max-width: min(240px, 100%);
-        padding: 4px 8px;
-        border: 1px solid #ebeaf0;
-        border-radius: 8px;
-        background: white;
         font-size: 12.5px;
-        color: #6b6a75;
+    }
+
+    > div > button {
+        min-height: 34px;
+        padding: 0 9px;
     }
 `;
 

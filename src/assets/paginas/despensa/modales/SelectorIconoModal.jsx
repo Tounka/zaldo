@@ -247,7 +247,6 @@ export const SelectorIconoModal = ({ abierto, onClose, onSelect, iconoSelecciona
         <ModalEncabezado
           icon={<FaImages />}
           title="Stickers de Despensa"
-          description="Selecciona un sticker ilustrado para identificar tu producto en la despensa."
           onCerrar={onClose}
         />
       )}

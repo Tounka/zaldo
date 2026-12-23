@@ -416,7 +416,7 @@ const CheckBadge = styled.div`
 const BarraFlotanteInferior = styled.div`
   position: fixed;
   bottom: 0;
-  left: 0;
+  left: var(--anchoRiel, 0px);
   right: 0;
   background: #ffffff;
   border-top: 1px solid rgba(83, 59, 143, 0.12);
@@ -705,6 +705,8 @@ const EstadoVacio = styled.div`
   }
 `;
 
+const formatearPesos = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+
 export const TabSuper = ({
     catalogo,
     onConfirmarCompras,
@@ -979,14 +981,9 @@ export const TabSuper = ({
                 <TextoPaso>
                     <strong>
                         {paso === 1
-                            ? "Paso 1: Selecciona lo que vas a comprar"
-                            : "Paso 2: Confirma cantidades y precios del estante"}
+                            ? "Toca lo que vas a comprar"
+                            : "Confirma cantidades y precios"}
                     </strong>
-                    <span>
-                        {paso === 1
-                            ? "Toca los productos que llevas en tu carrito del súper"
-                            : "Verifica precios con el semáforo para ahorrar"}
-                    </span>
                 </TextoPaso>
                 <BadgePaso $activo={paso === 2}>
                     Paso {paso} de 2
@@ -1164,7 +1161,7 @@ export const TabSuper = ({
 
                     {/* Barra flotante inferior para avanzar */}
                     {totalSeleccionados > 0 && (
-                        <BarraFlotanteInferior>
+                        <BarraFlotanteInferior data-barra-fija>
                             <div>
                                 <strong style={{ color: "var(--colorMorado)", fontSize: "14px" }}>
                                     {totalSeleccionados} {totalSeleccionados === 1 ? "producto" : "productos"} en carrito
@@ -1280,7 +1277,7 @@ export const TabSuper = ({
 
                                         {/* Subtotal */}
                                         <SubtotalTexto>
-                                            Subtotal: ${subtotal.toFixed(2)}
+                                            Subtotal: {formatearPesos(subtotal)}
                                         </SubtotalTexto>
                                     </ControlesCompra>
                                 </FilaSuper>
@@ -1289,13 +1286,13 @@ export const TabSuper = ({
                     </ListaCompras>
 
                     {/* Barra flotante inferior para confirmar compra */}
-                    <BarraFlotanteInferior>
+                    <BarraFlotanteInferior data-barra-fija>
                         <div>
                             <span style={{ fontSize: "12px", color: "#6b6484", display: "block" }}>
                                 {totalSeleccionados} {totalSeleccionados === 1 ? "artículo" : "artículos"}
                             </span>
                             <strong style={{ fontSize: "16px", color: "#2f7d54" }}>
-                                Total: ${totalCompraEstimada.toFixed(2)} MXN
+                                Total: {formatearPesos(totalCompraEstimada)}
                             </strong>
                         </div>
                         <BotonContinuar

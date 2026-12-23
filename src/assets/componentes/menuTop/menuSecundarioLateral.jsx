@@ -1,24 +1,10 @@
 import styled from "styled-components";
-import {
-  FaWallet,
-  FaSignOutAlt,
-  FaMoneyBillWave,
-  FaHandHoldingUsd,
-  FaPiggyBank,
-  FaWarehouse,
-  FaBriefcase,
-  FaUserCircle,
-  FaCreditCard,
-  FaHome,
-  FaUserShield,
-  FaShoppingBag,
-  FaHeart,
-} from "react-icons/fa";
+import { FaSignOutAlt, FaWallet } from "react-icons/fa";
 import { motion as Motion } from "framer-motion";
 import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
-import { signOut } from "firebase/auth";
-import { auth } from "../../funciones/firebase/dbFirebase";
+import { cerrarSesion } from "../../funciones/firebase/cerrarSesion";
+import { obtenerOpcionesMenu } from "./opcionesMenu";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useEffect, useCallback } from "react";
@@ -297,7 +283,7 @@ const BtnMenu = ({ handleClick = () => { }, txt = "NuevoBtn", icono: Icono, acti
 );
 
 export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
-  const { setUsuario, usuario } = useAppStore();
+  const { usuario } = useAppStore();
   const { setIsOpenAgregarCuenta } = useModalStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -324,12 +310,6 @@ export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
     };
   }, [isOpen, handleCerrarModal]);
 
-  const handleCerrarSesion = async () => {
-    await signOut(auth);
-    setUsuario(null);
-    window.location.reload();
-  };
-
   const ir = (ruta) => {
     handleCerrarModal();
     navigate(ruta);
@@ -343,20 +323,7 @@ export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
   const estado = isOpen ? "abierto" : "cerrado";
   const variantesItem = variantesRenglon;
 
-  const opciones = [
-    { txt: "Inicio", icono: FaHome, ruta: "/home" },
-    { txt: "Ingresos", icono: FaBriefcase, ruta: "/ingresos" },
-    { txt: "Movimientos", icono: FaMoneyBillWave, ruta: "/movimientos" },
-    { txt: "Planear compras", icono: FaShoppingBag, ruta: "/compras" },
-    { txt: "Mis tarjetas", icono: FaCreditCard, ruta: "/cuentas" },
-    { txt: "Préstamos", icono: FaHandHoldingUsd, ruta: "/prestamos", activa: ["/prestamos", "/cobranza"].includes(location.pathname) },
-    { txt: "Ahorros", icono: FaPiggyBank, ruta: "/ahorros", activa: location.pathname.startsWith("/ahorros") },
-    { txt: "Despensa", icono: FaWarehouse, ruta: "/despensa" },
-    { txt: "Gastos en pareja", icono: FaHeart, ruta: "/pareja" },
-    { txt: "Mi perfil", icono: FaUserCircle, ruta: "/perfil" },
-    // Solo con el claim de super admin (usuario.js); la página también lo valida.
-    ...(usuario?.superadmin === true ? [{ txt: "Super admin", icono: FaUserShield, ruta: "/superadmin" }] : []),
-  ];
+  const opciones = obtenerOpcionesMenu({ pathname: location.pathname, usuario });
 
   return (
     <OverlayContenedorMenuSecundario
@@ -402,7 +369,7 @@ export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
                 txt={opcion.txt}
                 icono={opcion.icono}
                 handleClick={() => ir(opcion.ruta)}
-                active={opcion.activa ?? location.pathname === opcion.ruta}
+                active={opcion.activa}
                 variantes={variantesItem}
               />
             ))}
@@ -416,7 +383,7 @@ export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
 
           <PieMenu variants={variantesPie}>
             <TituloPie>Sesión</TituloPie>
-            <BtnSalir type="button" onClick={handleCerrarSesion}>
+            <BtnSalir type="button" onClick={cerrarSesion}>
               <FaSignOutAlt aria-hidden="true" /> Salir
             </BtnSalir>
           </PieMenu>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import styled from "styled-components";
+import { SelectVisual } from "../../../componentes/genericos/SelectVisual";
 import { FaPen, FaPlus, FaTrash, FaCheck, FaImages, FaBox, FaLayerGroup, FaUtensils, FaMinus, FaBell } from "react-icons/fa";
 import { ModalGenerico, ModalEncabezado, ContenedorFormularioGenerico } from "../../../componentes/Modales/ModalGenerico";
 import {
@@ -111,24 +112,9 @@ const Input = styled.input`
   }
 `;
 
-const Select = styled.select`
-  width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid #e2e0f0;
-  border-radius: 10px;
-  font-size: 14px;
-  color: #211b38;
-  background: #ffffff;
-  box-sizing: border-box;
-
-  &:focus {
-    outline: none;
-    border-color: var(--colorMorado, #6c5ce7);
-  }
-
-  @media (max-width: 600px) {
-    font-size: 16px;
+const Select = styled(SelectVisual)`
+  > button {
+    min-height: 44px;
   }
 `;
 
@@ -543,7 +529,6 @@ export const ModalEditarProducto = ({
           <ModalEncabezado
             icon={<FaPen />}
             title="Editar Producto"
-            description="Actualiza el nombre, sticker, área, categoría y ajusta las presentaciones."
             bleed={0}
             onCerrar={onClose}
           />

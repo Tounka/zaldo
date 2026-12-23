@@ -51,14 +51,14 @@ const MontoHeroInputWrapper = styled.div`
   transition: all 0.2s ease;
 
   &:focus-within {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+    border-color: #533b8f;
+    box-shadow: 0 0 0 4px rgba(83, 59, 143, 0.15);
   }
 
   span.moneda {
     font-size: 22px;
     font-weight: 800;
-    color: #6366f1;
+    color: #533b8f;
   }
 
   input {
@@ -98,13 +98,13 @@ const InputConIcono = styled.div`
   transition: all 0.2s ease;
 
   &:focus-within {
-    border-color: #6366f1;
+    border-color: #533b8f;
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
   }
 
   svg {
-    color: #6366f1;
+    color: #533b8f;
     font-size: 14px;
     flex-shrink: 0;
   }
@@ -162,7 +162,7 @@ const BotonTipo = styled.button`
   }
 
   &:focus-visible {
-    outline: 2px solid #6366f1;
+    outline: 2px solid #533b8f;
     outline-offset: 2px;
   }
 
@@ -324,16 +324,16 @@ const AvisoMovimientoInterno = styled.div`
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #c7d2fe;
+  border: 1px solid #d8cff0;
   border-radius: 12px;
-  background: #eef2ff;
+  background: #f2effd;
   color: #3730a3;
   font-size: 12px;
   line-height: 1.4;
 
   svg {
     font-size: 16px;
-    color: #4f46e5;
+    color: #432d79;
     flex-shrink: 0;
     margin-top: 2px;
   }
@@ -347,18 +347,18 @@ const BtnSubmitModerno = styled.button`
   gap: 8px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #533b8f 0%, #432d79 100%);
   color: #ffffff;
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 14px rgba(83, 59, 143, 0.35);
   transition: all 0.15s ease;
   margin-top: 4px;
 
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 6px 18px rgba(83, 59, 143, 0.45);
   }
 
   &:disabled {
@@ -491,7 +491,6 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) =>
       <ModalEncabezado
         icon={<FaEdit />}
         title="Editar Movimiento"
-        description="Modifica la categoría, nota o clasificación"
       />
 
       <Formik initialValues={initialValues} onSubmit={onSubmit}>

@@ -55,11 +55,9 @@ const CampoEdicion = styled.label`
   display: flex;
   flex-direction: column;
   gap: 4px;
-  color: #6f6878;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 const InputEdicion = styled.input`
@@ -334,7 +332,7 @@ export const ModalComprobantePago = ({ isOpen, onClose, datosComprobante }) => {
                 <ModalEncabezado
                     icon={<FaReceipt />}
                     title="Revisar comprobante"
-                    description="Ajusta los datos de la imagen PNG 1000 × 800. No modifica el abono guardado."
+                    ayuda="Ajusta los datos de la imagen PNG 1000 × 800. No modifica el abono guardado."
                 />
 
                 <EditorWorkspace>
@@ -413,7 +411,7 @@ export const ModalComprobantePago = ({ isOpen, onClose, datosComprobante }) => {
                         <FaDownload /> Descargar PNG
                     </BtnDescargar>
                     <BtnWhatsApp onClick={handleWhatsApp}>
-                        <FaWhatsApp /> Enviar por WhatsApp
+                        <FaWhatsapp /> Enviar por WhatsApp
                     </BtnWhatsApp>
                 </BotonesAccion>
             </ContenedorModal>

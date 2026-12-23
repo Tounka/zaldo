@@ -1,7 +1,8 @@
+import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
+import { AyudaCorta } from "../../componentes/genericos/ayudaCorta";
 import { useEffect, useState } from "react";
-import { FaCheck, FaHeart, FaKey, FaLink, FaTimes, FaUserPlus } from "react-icons/fa";
+import { FaCheck, FaKey, FaLink, FaTimes, FaUserPlus } from "react-icons/fa";
 import Swal from "sweetalert2";
-import { H2 } from "../../componentes/genericos/titulos";
 import { SearchableCollaboratorSelect } from "../prestamos/selectorColaboradores";
 import { obtenerUsuarios } from "../../funciones/firebase/usuario";
 import {
@@ -20,13 +21,10 @@ import {
   CajaResumenModal,
   CampoGrupo,
   GridDosColumnas,
-  HeaderPrincipal,
   InputCampo,
   PanelHeader,
   SelectCampo,
-  Subtitulo,
   TarjetaPanel,
-  TituloGrupo,
 } from "./estilos";
 
 export const VistaEnlacePareja = ({
@@ -183,16 +181,10 @@ export const VistaEnlacePareja = ({
 
   return (
     <>
-      <HeaderPrincipal>
-        <TituloGrupo>
-          <H2 color="var(--colorMorado)" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <FaHeart /> Gastos en pareja
-          </H2>
-          <Subtitulo>
-            Enlaza 2 cuentas de Zaldo para llevar una cuenta compartida (aportando el 50% de cada salario), registrar gastos juntos, conciliar cuánto le corresponde a cada uno y devengar al corte mensual en sus tarjetas.
-          </Subtitulo>
-        </TituloGrupo>
-      </HeaderPrincipal>
+      <EncabezadoPagina
+        titulo="Gastos en pareja"
+        junto={<AyudaCorta>Enlaza dos cuentas de Zaldo para juntar dinero en un fondo, registrar gastos entre los dos, ver cuánto le toca a cada quien y pasar su parte a sus tarjetas al cerrar el mes.</AyudaCorta>}
+      />
 
       {invitaciones.length > 0 && invitaciones.map((inv) => {
         const creadorPerfil = inv.perfiles?.[inv.creadoPor];
@@ -221,7 +213,6 @@ export const VistaEnlacePareja = ({
           <PanelHeader>
             <div>
               <h3><FaUserPlus color="var(--colorMorado)" /> Crear espacio compartido</h3>
-              <p>Crea la cuenta en pareja e invita a la otra cuenta o compártele el código.</p>
             </div>
           </PanelHeader>
 
@@ -297,7 +288,6 @@ export const VistaEnlacePareja = ({
           <PanelHeader>
             <div>
               <h3><FaKey color="var(--colorMorado)" /> Unirme con código de invitación</h3>
-              <p>Si tu pareja ya creó el espacio, ingresa aquí su código de 6 letras.</p>
             </div>
           </PanelHeader>
 

@@ -24,6 +24,14 @@ body,
   box-sizing: border-box;
 }
 
+/* Los controles no heredan la tipografía por sí solos. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 html {
   scroll-behavior: smooth;
   height: auto;

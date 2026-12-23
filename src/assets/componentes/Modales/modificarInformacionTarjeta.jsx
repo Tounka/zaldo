@@ -711,6 +711,7 @@ const SelectorLiquidez = () => (
     <SelectForm
       id="esLiquida"
       name="esLiquida"
+      label="Liquidez de la cuenta"
       placeholder="¿Es una cuenta líquida?"
       options={[
         { label: "Sí, es líquida", value: "true" },
@@ -904,7 +905,6 @@ export const FormularioModificarTarjeta = ({ tipoDeCuenta, conEncabezado = true,
         <ModalEncabezado
           icon={<FaRegCreditCard />}
           title="Modificar Tarjeta"
-          description="Actualiza los datos, preferencias y apariencia de la cuenta."
         />
       )}
       <ContenedorInputs>

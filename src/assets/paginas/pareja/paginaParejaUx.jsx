@@ -25,7 +25,6 @@ import {
   FaTrash,
   FaUndo,
   FaUserPlus,
-  FaUsers,
   FaWallet,
 } from "react-icons/fa";
 import Swal from "sweetalert2";
@@ -66,6 +65,8 @@ import {
 import { obtenerUsuarios } from "../../funciones/firebase/usuario";
 import { revertirDevengoCorte } from "../../funciones/devengarPareja";
 import { SearchableCollaboratorSelect } from "../prestamos/selectorColaboradores";
+import { AyudaCorta } from "../../componentes/genericos/ayudaCorta";
+import { FranjaCifras } from "../../componentes/genericos/franjaCifras";
 import { VistaEnlacePareja } from "./VistaEnlacePareja";
 import { SeccionCuentasPareja } from "./SeccionCuentasPareja";
 import { ModalGastoPareja } from "./modales/ModalGastoPareja";
@@ -83,17 +84,16 @@ import {
   BarraProgresoFill,
   BarraProgresoTrack,
   BarraTabs,
-  BtnKpiAccion,
   BtnMini,
   BtnPrimario,
   BtnSecundario,
   CajaResumenModal,
   CampoGrupo,
-  CardPulso,
   CodigoChip,
   ControlPeriodoBanner,
   EstadoVacio,
   FilaMetrica,
+  FilaDeuda,
   GridDosColumnas,
   GrupoAccionesMini,
   HeroAccionBtn,
@@ -111,11 +111,6 @@ import {
   IconoMovimiento,
   InfoMovimiento,
   InputCampo,
-  KpiDetalle,
-  KpiEtiqueta,
-  KpiIcono,
-  KpiTop,
-  KpiValor,
   LadoMonto,
   ListaItems,
   MetaMovimiento,
@@ -126,7 +121,6 @@ import {
   PuntoColor,
   RenglonMovimiento,
   SelectCampo,
-  StripPulsoMes,
   TabBtn,
   TablaSimple,
   TarjetaMiembro,
@@ -382,6 +376,14 @@ export const PaginaParejaUx = () => {
     await eliminarMovimientoPareja(parejaId, mov.id);
   };
 
+  const abrirLiquidacion = () => {
+    setMovimientoFondoEditar(null);
+    setModoAporte(TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION);
+    setMiembroAporteInicial("");
+    setLiquidacionSugeridaModal(conciliacion.transferenciaDirecta);
+    setModalAporteAbierto(true);
+  };
+
   const handleHacerCorte = async () => {
     if (!previewCorte) {
       Swal.fire({
@@ -577,7 +579,7 @@ export const PaginaParejaUx = () => {
     if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.TRASPASO) {
       return (
         <RenglonMovimiento key={mov.id}>
-          <IconoMovimiento $bg="#e0e7ff" $color="#4338ca">
+          <IconoMovimiento $bg="#e0e7ff" $color="#432d79">
             <FaExchangeAlt />
           </IconoMovimiento>
           <InfoMovimiento>
@@ -590,7 +592,7 @@ export const PaginaParejaUx = () => {
             </MetaMovimiento>
           </InfoMovimiento>
           <LadoMonto>
-            <MontoTexto $color="#4338ca">{formatoMoneda(mov.monto)}</MontoTexto>
+            <MontoTexto $color="#432d79">{formatoMoneda(mov.monto)}</MontoTexto>
             <GrupoAccionesMini>
               <BtnMini
                 type="button"
@@ -870,11 +872,6 @@ export const PaginaParejaUx = () => {
             <h2>
               <FaHeart color="#f9a8d4" /> {pareja.nombre || "Gastos en pareja"}
             </h2>
-            <p>
-              {esperandoSegundo
-                ? "Esperando a que tu pareja enlace su cuenta · Ya puedes crear cuentas y registrar movimientos."
-                : `${miembros.map((m) => m.nombre).join(" y ")} · Reparto base ${ETIQUETAS_REPARTO[pareja.reglaRepartoPorDefecto] || "50/50"}`}
-            </p>
           </HeroTituloGrupo>
 
           <ControlPeriodoBanner data-tour="pareja-periodo">
@@ -946,6 +943,36 @@ export const PaginaParejaUx = () => {
                 </HeroPill>
               )}
             </HeroPillsFila>
+
+            <HeroAccionesBar>
+              <HeroAccionBtn
+                type="button"
+                $variante="primario"
+                data-tour="pareja-btn-gasto"
+                onClick={() => {
+                  setGastoEditar(null);
+                  setCuentaParejaGastoInicial("");
+                  setModalGastoAbierto(true);
+                }}
+              >
+                <FaPlus /> Gasto compartido
+              </HeroAccionBtn>
+
+              <HeroAccionBtn
+                type="button"
+                $variante="verde"
+                data-tour="pareja-btn-aporte"
+                onClick={() => {
+                  setMovimientoFondoEditar(null);
+                  setModoAporte(TIPOS_MOVIMIENTO_PAREJA.APORTE);
+                  setMiembroAporteInicial("");
+                  setLiquidacionSugeridaModal(null);
+                  setModalAporteAbierto(true);
+                }}
+              >
+                <FaPiggyBank /> Subir dinero
+              </HeroAccionBtn>
+            </HeroAccionesBar>
           </HeroBalanceBloque>
 
           {/* Participación de cada integrante en el fondo */}
@@ -1001,67 +1028,34 @@ export const PaginaParejaUx = () => {
           </HeroMiembrosBox>
         </HeroMainGrid>
 
-        {/* Acciones rápidas en el Hero */}
-        <HeroAccionesBar>
-          <HeroAccionBtn
-            type="button"
-            $variante="primario"
-            data-tour="pareja-btn-gasto"
-            onClick={() => {
-              setGastoEditar(null);
-              setCuentaParejaGastoInicial("");
-              setModalGastoAbierto(true);
-            }}
-          >
-            <FaPlus /> Gasto compartido
-          </HeroAccionBtn>
-
-          <HeroAccionBtn
-            type="button"
-            $variante="verde"
-            data-tour="pareja-btn-aporte"
-            onClick={() => {
-              setMovimientoFondoEditar(null);
-              setModoAporte(TIPOS_MOVIMIENTO_PAREJA.APORTE);
-              setMiembroAporteInicial("");
-              setLiquidacionSugeridaModal(null);
-              setModalAporteAbierto(true);
-            }}
-          >
-            <FaPiggyBank /> Subir dinero
-          </HeroAccionBtn>
-
-          <HeroAccionBtn
-            type="button"
-            onClick={() => {
-              setCuentaEditar(null);
-              setModalCuentaAbierto(true);
-            }}
-          >
-            <FaWallet /> Nueva cuenta
-          </HeroAccionBtn>
-
-          {cuentasPareja.length >= 2 && (
-            <HeroAccionBtn
-              type="button"
-              onClick={() => {
-                setCuentaTraspasoInicialId("");
-                setModalTraspasoAbierto(true);
-              }}
-            >
-              <FaExchangeAlt /> Traspaso
-            </HeroAccionBtn>
-          )}
-
-          <HeroAccionBtn
-            type="button"
-            data-tour="pareja-btn-aportes-mes"
-            onClick={() => setModalAportesMesAbierto(true)}
-          >
-            <FaUsers /> Aportes del mes
-          </HeroAccionBtn>
-        </HeroAccionesBar>
       </HeroParejaCard>
+
+      {/* Navegación por pestañas */}
+      <BarraTabs data-tour="pareja-tabs">
+        <TabBtn type="button" $activo={tab === TABS.RESUMEN} onClick={() => setTab(TABS.RESUMEN)}>
+          <FaHome /> Resumen
+          {cuentasPareja.length > 0 && (
+            <PillEstado $bg={tab === TABS.RESUMEN ? "rgba(255,255,255,0.22)" : "#ede9fe"} $color={tab === TABS.RESUMEN ? "#ffffff" : "#533b8f"}>
+              {cuentasPareja.length}
+            </PillEstado>
+          )}
+        </TabBtn>
+        <TabBtn type="button" $activo={tab === TABS.MOVIMIENTOS} onClick={() => setTab(TABS.MOVIMIENTOS)}>
+          <FaListUl /> Movimientos
+        </TabBtn>
+        <TabBtn type="button" $activo={tab === TABS.CONCILIACION} onClick={() => setTab(TABS.CONCILIACION)}>
+          <FaBalanceScale /> Conciliación
+        </TabBtn>
+        <TabBtn type="button" $activo={tab === TABS.CORTES} onClick={() => setTab(TABS.CORTES)}>
+          <FaCalendarCheck /> Cortes
+          {cortesPendientesMios.length > 0 && (
+            <PillEstado $bg="#fef3c7" $color="#92400e">{cortesPendientesMios.length}</PillEstado>
+          )}
+        </TabBtn>
+        <TabBtn type="button" $activo={tab === TABS.CONFIG} onClick={() => setTab(TABS.CONFIG)}>
+          <FaCog /> Ajustes
+        </TabBtn>
+      </BarraTabs>
 
       {esperandoSegundo && (
         <BannerAlerta $tipo="info">
@@ -1103,128 +1097,66 @@ export const PaginaParejaUx = () => {
         </BannerAlerta>
       )}
 
-      {/* Pulso mensual compacto */}
-      <StripPulsoMes>
-        <CardPulso>
-          <KpiTop>
-            <KpiEtiqueta>Aportes · {formatearPeriodoLegible(periodo)}</KpiEtiqueta>
-            <KpiIcono $bg="#ede9fe" $color="#533b8f"><FaPiggyBank /></KpiIcono>
-          </KpiTop>
-          <KpiValor style={{ fontSize: "21px" }}>
-            {formatoMoneda(conciliacion.periodoResumen.totalAportes)}
-          </KpiValor>
-          <KpiDetalle>
-            <span>
-              Meta mensual: <strong>{formatoMoneda(conciliacion.periodoResumen.metaAportesMensual)}</strong>
-            </span>
-          </KpiDetalle>
-          <BtnKpiAccion type="button" onClick={() => setModalAportesMesAbierto(true)}>
-            <FaUsers size={11} /> Ver cuánto aporta cada quien
-          </BtnKpiAccion>
-        </CardPulso>
-
-        <CardPulso>
-          <KpiTop>
-            <KpiEtiqueta>Gastos del mes</KpiEtiqueta>
-            <KpiIcono $bg="#fee2e2" $color="#db2b39"><FaReceipt /></KpiIcono>
-          </KpiTop>
-          <KpiValor $color="#db2b39" style={{ fontSize: "21px" }}>
-            {formatoMoneda(conciliacion.periodoResumen.totalGastos)}
-          </KpiValor>
-          <KpiDetalle>
-            <span>
-              {conciliacion.periodoResumen.cantidadGastos} gastos ·{" "}
-              <strong>{conciliacion.periodoResumen.cantidadGastosPendientesCorte}</strong> sin corte
-            </span>
-          </KpiDetalle>
-          {previewCorte && (
-            <BtnKpiAccion type="button" onClick={handleHacerCorte} disabled={procesandoCorte}>
-              <FaCalendarCheck size={11} /> Hacer corte ({previewCorte.cantidadGastos})
-            </BtnKpiAccion>
-          )}
-        </CardPulso>
-
-        <CardPulso>
-          <KpiTop>
-            <KpiEtiqueta>Conciliación directa</KpiEtiqueta>
-            <KpiIcono $bg="#fef3c7" $color="#b45309"><FaBalanceScale /></KpiIcono>
-          </KpiTop>
-          {conciliacion.transferenciaDirecta ? (
-            <>
-              <KpiValor $color="#b45309" style={{ fontSize: "21px" }}>
-                {formatoMoneda(conciliacion.transferenciaDirecta.monto)}
-              </KpiValor>
-              <KpiDetalle>
-                <span>
-                  <strong>{conciliacion.transferenciaDirecta.deNombre}</strong> le debe a{" "}
-                  <strong>{conciliacion.transferenciaDirecta.paraNombre}</strong>.
-                </span>
-              </KpiDetalle>
-              <BtnKpiAccion
-                type="button"
-                onClick={() => {
-                  setMovimientoFondoEditar(null);
-                  setModoAporte(TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION);
-                  setMiembroAporteInicial("");
-                  setLiquidacionSugeridaModal(conciliacion.transferenciaDirecta);
-                  setModalAporteAbierto(true);
-                }}
-              >
-                <FaHandHoldingUsd size={11} /> Saldar ahora
-              </BtnKpiAccion>
-            </>
-          ) : conciliacion.reposicionesFondo.length > 0 ? (
-            <>
-              <KpiValor $color="#db2b39" style={{ fontSize: "21px" }}>
-                {formatoMoneda(conciliacion.reposicionesFondo[0].monto)}
-              </KpiValor>
-              <KpiDetalle>
-                <span>
-                  <strong>{conciliacion.reposicionesFondo[0].nombre}</strong> tiene déficit en el fondo común.
-                </span>
-              </KpiDetalle>
-            </>
-          ) : (
-            <>
-              <KpiValor $color="#006c67" style={{ fontSize: "21px" }}>Al corriente</KpiValor>
-              <KpiDetalle>
-                <span>Sin deudas por tarjeta personal ni déficits en el fondo.</span>
-              </KpiDetalle>
-            </>
-          )}
-        </CardPulso>
-      </StripPulsoMes>
-
-      {/* Navegación por pestañas */}
-      <BarraTabs data-tour="pareja-tabs">
-        <TabBtn type="button" $activo={tab === TABS.RESUMEN} onClick={() => setTab(TABS.RESUMEN)}>
-          <FaHome /> Cuentas y Resumen
-          {cuentasPareja.length > 0 && (
-            <PillEstado $bg={tab === TABS.RESUMEN ? "rgba(255,255,255,0.22)" : "#ede9fe"} $color={tab === TABS.RESUMEN ? "#ffffff" : "#533b8f"}>
-              {cuentasPareja.length}
-            </PillEstado>
-          )}
-        </TabBtn>
-        <TabBtn type="button" $activo={tab === TABS.MOVIMIENTOS} onClick={() => setTab(TABS.MOVIMIENTOS)}>
-          <FaListUl /> Movimientos
-        </TabBtn>
-        <TabBtn type="button" $activo={tab === TABS.CONCILIACION} onClick={() => setTab(TABS.CONCILIACION)}>
-          <FaBalanceScale /> Conciliación
-        </TabBtn>
-        <TabBtn type="button" $activo={tab === TABS.CORTES} onClick={() => setTab(TABS.CORTES)}>
-          <FaCalendarCheck /> Cortes y Devengos
-          {cortesPendientesMios.length > 0 && (
-            <PillEstado $bg="#fef3c7" $color="#92400e">{cortesPendientesMios.length}</PillEstado>
-          )}
-        </TabBtn>
-        <TabBtn type="button" $activo={tab === TABS.CONFIG} onClick={() => setTab(TABS.CONFIG)}>
-          <FaCog /> Configuración
-        </TabBtn>
-      </BarraTabs>
-
       {/* TAB 1: CUENTAS Y RESUMEN */}
       {tab === TABS.RESUMEN && (
         <>
+          {conciliacion.transferenciaDirecta && (
+            <BannerAlerta $tipo="aviso">
+              <FilaDeuda>
+                <span>
+                  <strong>{conciliacion.transferenciaDirecta.deNombre}</strong> le debe a{" "}
+                  <strong>{conciliacion.transferenciaDirecta.paraNombre}</strong>
+                </span>
+                <b>{formatoMoneda(conciliacion.transferenciaDirecta.monto)}</b>
+              </FilaDeuda>
+              <BtnPrimario type="button" onClick={abrirLiquidacion}>
+                <FaHandHoldingUsd /> Saldar
+              </BtnPrimario>
+            </BannerAlerta>
+          )}
+
+          <FranjaCifras
+            data-tour="pareja-btn-aportes-mes"
+            cifras={[
+              {
+                etiqueta: "Aportes del mes",
+                valor: formatoMoneda(conciliacion.periodoResumen.totalAportes),
+                detalle: `Meta ${formatoMoneda(conciliacion.periodoResumen.metaAportesMensual)}`,
+                tono: "bien",
+                onClick: () => setModalAportesMesAbierto(true),
+              },
+              {
+                etiqueta: "Gastos del mes",
+                valor: formatoMoneda(conciliacion.periodoResumen.totalGastos),
+                detalle: `${conciliacion.periodoResumen.cantidadGastos} ${conciliacion.periodoResumen.cantidadGastos === 1 ? "gasto" : "gastos"}`,
+                tono: "mal",
+                onClick: () => setTab(TABS.MOVIMIENTOS),
+              },
+              {
+                etiqueta: "Falta cortar",
+                valor: formatoMoneda(previewCorte?.totalGastos || 0),
+                detalle: previewCorte
+                  ? `${previewCorte.cantidadGastos} ${previewCorte.cantidadGastos === 1 ? "gasto" : "gastos"} sin corte`
+                  : "Todo cortado",
+                onClick: () => setTab(TABS.CORTES),
+              },
+              conciliacion.reposicionesFondo.length > 0
+                ? {
+                  etiqueta: `Repone ${conciliacion.reposicionesFondo[0].nombre}`,
+                  valor: formatoMoneda(conciliacion.reposicionesFondo[0].monto),
+                  detalle: "Déficit en el fondo",
+                  tono: "aviso",
+                  onClick: () => setTab(TABS.CONCILIACION),
+                }
+                : !conciliacion.transferenciaDirecta && {
+                  etiqueta: "Entre ustedes",
+                  valor: "Al corriente",
+                  tono: "bien",
+                  onClick: () => setTab(TABS.CONCILIACION),
+                },
+            ]}
+          />
+
           <SeccionCuentasPareja
             cuentas={cuentasPareja}
             resumenCuentas={resumenCuentas}
@@ -1254,7 +1186,6 @@ export const PaginaParejaUx = () => {
             <PanelHeader>
               <div>
                 <h3>Últimos movimientos de {formatearPeriodoLegible(periodo)}</h3>
-                <p>Vista rápida de la actividad reciente en tus cuentas y fondo compartido.</p>
               </div>
               {movimientosDelPeriodoTodos.length > 0 && (
                 <BtnSecundario type="button" onClick={() => setTab(TABS.MOVIMIENTOS)}>
@@ -1283,13 +1214,12 @@ export const PaginaParejaUx = () => {
           <PanelHeader>
             <div>
               <h3>Movimientos de {formatearPeriodoLegible(periodo)}</h3>
-              <p>Aportes, gastos compartidos, ajustes de saldo, traspasos y liquidaciones del mes.</p>
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
               <SelectCampo
                 value={filtroTipo}
                 onChange={(e) => setFiltroTipo(e.target.value)}
-                style={{ width: "auto", minHeight: "36px", fontSize: "12.5px" }}
+                style={{ width: "auto", minWidth: "180px", fontSize: "13px" }}
                 aria-label="Filtrar movimientos"
               >
                 <option value="todos">Todos los tipos</option>
@@ -1353,22 +1283,15 @@ export const PaginaParejaUx = () => {
           <TarjetaPanel>
             <PanelHeader>
               <div>
-                <h3><FaBalanceScale color="var(--colorMorado)" /> Conciliación individual y del fondo común</h3>
-                <p>
-                  Aunque ganen diferente, cada quien aporta su porcentaje de salario y aquí ven al centavo cuánto del dinero en la cuenta compartida le pertenece a cada persona.
-                </p>
+                <h3><FaBalanceScale color="var(--colorMorado)" /> Conciliación
+                  <AyudaCorta>Aunque ganen diferente, cada quien aporta su porcentaje de salario y aquí ven al centavo cuánto del dinero en la cuenta compartida le pertenece a cada persona.</AyudaCorta>
+                </h3>
               </div>
               {conciliacion.transferenciaDirecta && (
                 <BtnPrimario
                   type="button"
                   $tono="verde"
-                  onClick={() => {
-                    setMovimientoFondoEditar(null);
-                    setModoAporte(TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION);
-                    setMiembroAporteInicial("");
-                    setLiquidacionSugeridaModal(conciliacion.transferenciaDirecta);
-                    setModalAporteAbierto(true);
-                  }}
+                  onClick={abrirLiquidacion}
                 >
                   <FaHandHoldingUsd /> Saldar {formatoMoneda(conciliacion.transferenciaDirecta.monto)}
                 </BtnPrimario>
@@ -1480,7 +1403,6 @@ export const PaginaParejaUx = () => {
             <PanelHeader>
               <div>
                 <h3>Desglose por categoría ({formatearPeriodoLegible(periodo)})</h3>
-                <p>Cuánto se gastó en cada categoría y cuánto le corresponde a cada persona.</p>
               </div>
             </PanelHeader>
 
@@ -1524,10 +1446,9 @@ export const PaginaParejaUx = () => {
           <TarjetaPanel>
             <PanelHeader>
               <div>
-                <h3><FaCalendarCheck color="var(--colorMorado)" /> Corte pendiente de {formatearPeriodoLegible(periodo)}</h3>
-                <p>
-                  Al cerrar el corte, los gastos compartidos se agrupan por categoría para que cada quien los devengue en su tarjeta/cuenta personal.
-                </p>
+                <h3><FaCalendarCheck color="var(--colorMorado)" /> Corte pendiente de {formatearPeriodoLegible(periodo)}
+                  <AyudaCorta>Al cerrar el corte, los gastos compartidos se agrupan por categoría para que cada quien los devengue en su tarjeta/cuenta personal.</AyudaCorta>
+                </h3>
               </div>
               <BtnPrimario
                 type="button"
@@ -1591,7 +1512,6 @@ export const PaginaParejaUx = () => {
             <PanelHeader>
               <div>
                 <h3>Historial de cortes y devengos</h3>
-                <p>Cada persona devenga su parte en su propia cuenta/tarjeta de Zaldo.</p>
               </div>
             </PanelHeader>
 
@@ -1697,8 +1617,7 @@ export const PaginaParejaUx = () => {
         <TarjetaPanel as="form" onSubmit={handleGuardarConfig}>
           <PanelHeader>
             <div>
-              <h3><FaCog color="var(--colorMorado)" /> Configuración de la pareja</h3>
-              <p>Ajusta los salarios mensuales, el % de aporte (50% por defecto) y la regla de reparto.</p>
+              <h3><FaCog color="var(--colorMorado)" /> Ajustes de la pareja</h3>
             </div>
           </PanelHeader>
 

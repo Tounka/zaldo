@@ -164,8 +164,8 @@ export const ModalPagoAgrupado = ({ isOpen, onClose, registros = [], empresa, on
             <Contenido onSubmit={handleSubmit}>
                 <ModalEncabezado
                     icon={<FaHandHoldingUsd />}
-                    title={registros.length === 1 ? "Registrar pago del periodo" : `Registrar pago de ${registros.length} periodos`}
-                    description={`${empresa?.nombre || "Empresa"} · los periodos quedarán como liquidados y se crea un solo ingreso por lo que recibiste.`}
+                    title={registros.length === 1 ? `Pago de ${empresa?.nombre || "la empresa"}` : `${registros.length} pagos de ${empresa?.nombre || "la empresa"}`}
+                    ayuda={`${registros.length === 1 ? "El periodo quedará liquidado" : "Los periodos quedarán liquidados"} y se crea un solo ingreso por lo que recibiste.`}
                     tone="green"
                 />
 

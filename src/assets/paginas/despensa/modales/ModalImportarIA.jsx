@@ -507,7 +507,7 @@ export const ModalImportarIA = ({ abierto, onClose, onImportar, catalogo }) => {
                 <ModalEncabezado
                     icon={<FaRobot />}
                     title="Importar Ticket con IA"
-                    description="Envía la foto de tu ticket a ChatGPT o Gemini y pega el resultado aquí"
+                    ayuda="Envía la foto de tu ticket a ChatGPT o Gemini y pega el resultado aquí"
                 />
             )}
         >

@@ -49,8 +49,7 @@ export const ModalDetalleCuenta = ({ cuenta, resumen, onClose, onGuardar, onCerr
       encabezado={
         <ModalEncabezado
           icon={<FaPen />}
-          title="Detalle de la cuenta"
-          description={`${cuenta?.nombre || "Sin nombre"} · ${cuenta?.nombreCategoria || ""}`}
+          title={cuenta?.nombre || "Detalle de la cuenta"}
         />
       }
     >

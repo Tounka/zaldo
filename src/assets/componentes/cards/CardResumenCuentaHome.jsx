@@ -194,7 +194,6 @@ export const CardResumenCuenta = ({
                         <ModalEncabezado
                             icon={<FaQuestion />}
                             title="Cómo leer tu balance"
-                            description="Una guía rápida de los números de esta tarjeta."
                         />
                     }
                 >

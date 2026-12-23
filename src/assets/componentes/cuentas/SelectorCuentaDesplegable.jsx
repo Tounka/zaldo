@@ -105,11 +105,9 @@ const Estado = styled.span`
 const Etiqueta = styled.span`
   display: block;
   margin-bottom: 5px;
-  color: #62596d;
-  font-size: 10px;
-  font-weight: 850;
-  letter-spacing: .055em;
-  text-transform: uppercase;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 const Menu = styled.div`

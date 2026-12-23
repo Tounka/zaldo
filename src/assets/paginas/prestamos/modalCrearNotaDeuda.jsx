@@ -40,15 +40,13 @@ const Campo = styled.div`
 `;
 
 const Label = styled.label`
-  font-size: 12px;
-  font-weight: 700;
-  color: #555;
+  font-size: 13px;
+  font-weight: 600;
+  color: #211b38;
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 `;
 
 const Input = styled.input`
@@ -342,7 +340,6 @@ export const ModalCrearNotaDeuda = ({
             <ContenidoModal>
                 <ModalEncabezado
                     title="Nueva Nota de Deuda / Cobranza"
-                    description="Registra el acuerdo, su periodicidad y los detalles del préstamo."
                 />
 
                 <Body>

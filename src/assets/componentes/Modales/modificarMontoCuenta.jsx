@@ -203,10 +203,11 @@ export const ModalModificarMontoCuenta = () => {
 /* ================== FORM UI ================== */
 const Label = styled.label`
     cursor: pointer;
-    color:var(--colorMorado);
-    font-size: 18px;
-    padding-left: 10px;
-    font-weight: bold;
+    display: inline-block;
+    margin-bottom: 5px;
+    color: #211b38;
+    font-size: 13px;
+    font-weight: 600;
 `
 
 const BtnNuevoMovimiento = styled.button`
@@ -262,7 +263,6 @@ export const FormularioModificarCuenta = ({ esCredito, onNuevoMovimiento }) => {
             <ModalEncabezado
                 icon={<FaDollarSign />}
                 title="Modifica el monto actual"
-                description="Actualiza el saldo registrado de esta cuenta."
             />
 
             <ContenedorInputs>

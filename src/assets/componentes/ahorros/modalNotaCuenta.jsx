@@ -73,8 +73,7 @@ export const ModalNotaCuenta = ({ cuenta, onClose, onGuardar }) => {
       encabezado={
         <ModalEncabezado
           icon={<FaRegStickyNote />}
-          title="Notas de la cuenta"
-          description={`${cuenta?.nombre || "Sin nombre"} · ${cuenta?.nombreCategoria || ""}`}
+          title={cuenta?.nombre ? `Notas de ${cuenta.nombre}` : "Notas de la cuenta"}
         />
       }
     >

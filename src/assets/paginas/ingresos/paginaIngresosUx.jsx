@@ -1,3 +1,4 @@
+import { TituloPagina } from "../../componentes/genericos/encabezadoPagina";
 import styled, { keyframes } from "styled-components";
 import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -48,7 +49,6 @@ import { ModalNuevoIngreso } from "./modales/modalNuevoIngreso";
 import { ModalImportarIngresos } from "./modales/modalImportarIngresos";
 import { BotonDatos, ModalDatos } from "../../componentes/Modales/ModalDatos";
 import { TarjetaResumen } from "../../componentes/cards/CardResumenCuentaHome";
-import { H2, TxtGenerico } from "../../componentes/genericos/titulos";
 import Swal from "sweetalert2";
 import { TopoCargando } from "../../componentes/topo/TopoCargando";
 import { DesplegableMovil, SelectorVistaMovil } from "../../componentes/genericos/responsivo";
@@ -88,20 +88,6 @@ const TituloFilaHeader = styled.div`
   justify-content: space-between;
   gap: 12px;
   flex: 1 1 auto;
-`;
-
-const TituloGrupo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-
-  /* En celular basta un título corto: el largo y el subtítulo ocupaban tres renglones. */
-  .titulo-corto { display: none; }
-
-  @media (max-width: 680px) {
-    .titulo-largo, > p { display: none; }
-    .titulo-corto { display: inline; }
-  }
 `;
 
 const BtnNuevoMobile = styled.button`
@@ -1002,15 +988,7 @@ export const PaginaIngresosUx = () => {
             {/* ── HEADER PRINCIPAL ── */}
             <HeaderPrincipal>
                 <TituloFilaHeader>
-                    <TituloGrupo>
-                        <H2 size="26px" sizeSmall="21px" color="var(--colorMorado)">
-                            <span className="titulo-largo">Módulo de Ingresos y Percepciones</span>
-                            <span className="titulo-corto">Ingresos</span>
-                        </H2>
-                        <TxtGenerico size="13px" color="#666">
-                            Gestión salarial, reportes semanales, quincenas y proyecciones anuales.
-                        </TxtGenerico>
-                    </TituloGrupo>
+                    <TituloPagina>Ingresos</TituloPagina>
 
                     {/* Botón + exclusivo de responsive a la derecha del título */}
                     <BtnNuevoMobile
@@ -1317,7 +1295,6 @@ export const PaginaIngresosUx = () => {
                 isOpen={isModalAccionesDatosOpen}
                 onClose={() => setIsModalAccionesDatosOpen(false)}
                 titulo="Datos de ingresos"
-                descripcion={`Carga o descarga tus registros de ingresos de ${year}.`}
                 cargar={[
                     {
                         id: "importar-excel",

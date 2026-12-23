@@ -233,7 +233,6 @@ export const ModalImportarIngresos = ({
                 <ModalEncabezado
                     icon={<FaFileImport />}
                     title="Importación y Carga de Ingresos"
-                    description="Sube tu histórico completo o pega datos tabulares desde Excel."
                 />
 
                 <PestanasWrapper>

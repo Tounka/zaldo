@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { AyudaCorta } from "../genericos/ayudaCorta";
 import { IoArrowBack, IoClose } from "react-icons/io5";
 import { createPortal } from "react-dom";
 import { useEffect, useRef } from "react";
@@ -22,7 +23,7 @@ import { COLORES_FONDO_ZALDO, FondoZaldo } from "../fondos/FondoZaldo";
  *
  *   <ModalGenerico isOpen={abierto} onClose={cerrar} wide>
  *     <MiContenido>
- *       <ModalEncabezado icon={<FaTag />} title="Título" description="Texto" />
+ *       <ModalEncabezado icon={<FaTag />} title="Título" />
  *       ...contenido...
  *     </MiContenido>
  *   </ModalGenerico>
@@ -139,7 +140,7 @@ export const ModalBanner = styled.header`
   margin-top: 0;
   margin-left: ${({ $bleed = 0 }) => ($bleed ? `-${$bleed}px` : "0")};
   margin-right: ${({ $bleed = 0 }) => ($bleed ? `-${$bleed}px` : "0")};
-  padding: 18px 56px 16px 18px;
+  padding: 18px 66px 16px 18px;
   box-sizing: border-box;
   overflow: hidden;
   isolation: isolate;
@@ -168,7 +169,7 @@ export const ModalBanner = styled.header`
 
   @media (max-width: 640px) {
     gap: 9px;
-    padding: 16px 52px 14px 14px;
+    padding: 16px 60px 14px 14px;
     border-radius: 20px 20px 0 0;
   }
 `;
@@ -209,12 +210,11 @@ export const ModalBannerTitle = styled.h2`
   line-height: 1.15;
 `;
 
-export const ModalBannerText = styled.p`
-  margin: 0;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 12px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+const FilaTitulo = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
 `;
 
 export const ModalBannerBadge = styled.span`
@@ -228,7 +228,7 @@ export const ModalBannerBadge = styled.span`
   padding: 0 8px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(22, 13, 52, 0.62);
   color: #ffffff;
   font-size: 11px;
   font-weight: 800;
@@ -246,7 +246,7 @@ export const ModalBannerBackButton = styled.button`
   padding: 0 9px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(22, 13, 52, 0.62);
   color: #ffffff;
   font: inherit;
   font-size: 11px;
@@ -256,7 +256,7 @@ export const ModalBannerBackButton = styled.button`
   transition: background 0.15s ease, transform 0.15s ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.25);
+    background: rgba(22, 13, 52, 0.85);
     transform: translateY(-1px);
   }
 
@@ -269,28 +269,11 @@ export const ModalBannerBackButton = styled.button`
     font-size: 13px;
   }
 
-  .texto-desktop {
-    display: inline;
-  }
-
-  .texto-movil {
-    display: none;
-  }
-
   @media (max-width: 520px) {
     ${({ $hasBadge }) =>
       $hasBadge
         ? `
-      width: auto;
       padding: 0 8px;
-
-      .texto-desktop {
-        display: none;
-      }
-
-      .texto-movil {
-        display: inline;
-      }
     `
         : `
       width: 30px;
@@ -322,8 +305,7 @@ export const ModalEncabezado = ({
   icono,
   title,
   titulo,
-  description,
-  subtitulo,
+  ayuda,
   badge,
   onBack,
   onRegresar,
@@ -334,7 +316,6 @@ export const ModalEncabezado = ({
   children,
 }) => {
   const finalTitle = title || titulo;
-  const finalDescription = description || subtitulo;
   const finalIcon = icon || icono;
   const finalOnBack = onBack || onRegresar;
   const finalTone = tone || tono || "primary";
@@ -355,8 +336,9 @@ export const ModalEncabezado = ({
       </FondoBanner>
       {finalIcon && <ModalBannerIcon aria-hidden="true">{finalIcon}</ModalBannerIcon>}
       <ModalBannerContent>
-        {finalTitle && <ModalBannerTitle>{finalTitle}</ModalBannerTitle>}
-        {finalDescription && <ModalBannerText>{finalDescription}</ModalBannerText>}
+        {finalTitle && (ayuda
+          ? <FilaTitulo><ModalBannerTitle>{finalTitle}</ModalBannerTitle><AyudaCorta clara>{ayuda}</AyudaCorta></FilaTitulo>
+          : <ModalBannerTitle>{finalTitle}</ModalBannerTitle>)}
       </ModalBannerContent>
       {tieneBadge && finalOnBack ? (
         <ModalBannerBackButton
@@ -367,8 +349,7 @@ export const ModalEncabezado = ({
           $hasBadge
         >
           <IoArrowBack aria-hidden="true" />
-          <span className="texto-desktop">{badge} · {backLabel}</span>
-          <span className="texto-movil">{badge}</span>
+          <span>{badge}</span>
         </ModalBannerBackButton>
       ) : (
         <>
@@ -524,7 +505,7 @@ const CloseButton = styled.button`
   }
 
   &:focus-visible {
-    outline: 2px solid var(--colorMorado, #6366f1);
+    outline: 2px solid var(--colorMorado, #533b8f);
     outline-offset: 2px;
   }
 

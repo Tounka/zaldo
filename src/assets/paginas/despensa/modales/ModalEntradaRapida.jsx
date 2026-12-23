@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import styled from "styled-components";
+import { SelectVisual } from "../../../componentes/genericos/SelectVisual";
 import { FaTag, FaBox, FaDollarSign, FaPlus, FaCheck, FaStore, FaLayerGroup, FaCartPlus } from "react-icons/fa";
 import { ModalGenerico, ModalEncabezado, ContenedorFormularioGenerico } from "../../../componentes/Modales/ModalGenerico";
 import { UNIDADES_DESPENSA } from "../../../funciones/firebase/despensa";
@@ -119,25 +120,9 @@ const Grid2 = styled.div`
   }
 `;
 
-const Select = styled.select`
-  width: 100%;
-  height: 46px;
-  padding: 0 12px;
-  border: 1px solid #e2e0f0;
-  border-radius: 10px;
-  font-size: 15px;
-  color: #211b38;
-  background: #ffffff;
-  box-sizing: border-box;
-
-  &:focus {
-    outline: none;
-    border-color: var(--colorMorado, #6c5ce7);
-  }
-
-  /* Evita el zoom automático de iOS al enfocar. */
-  @media (max-width: 600px) {
-    font-size: 16px;
+const Select = styled(SelectVisual)`
+  > button {
+    min-height: 44px;
   }
 `;
 
@@ -542,7 +527,6 @@ export const ModalEntradaRapida = ({
                     <ModalEncabezado
                         icon={<FaCartPlus />}
                         title="Entrada Rápida a Despensa"
-                        description="Registra lo que compraste con solo 3 datos indispensables"
                     />
                 )}
             >

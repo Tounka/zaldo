@@ -3,8 +3,6 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import {
     FaPlus,
     FaSearch,
-    FaBell,
-    FaBolt,
     FaHandHoldingUsd,
     FaUsers,
     FaCheckSquare,
@@ -18,10 +16,11 @@ import {
 } from "../../funciones/firebase/prestamos";
 import { obtenerUsuarios } from "../../funciones/firebase/usuario";
 import { SearchableCollaboratorSelect } from "./selectorColaboradores";
-import { fnFormatMoney, formatFechaLegible } from "../../funciones/prestamosCalculos";
-import { fechaLocalISO } from "../../funciones/utils/fechas";
-import { obtenerFechaProximoPago, obtenerProximoPago, obtenerTipoPrestamo } from "../../funciones/prestamosPresentacion";
-import { CardNotaDeuda } from "./cardNotaDeuda";
+import { fnFormatMoney } from "../../funciones/prestamosCalculos";
+import { calcularSaldoPrestamo, construirRecordatoriosCobro, obtenerTipoPrestamo } from "../../funciones/prestamosPresentacion";
+import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
+import { TarjetaResumen } from "../../componentes/cards/CardResumenCuentaHome";
+import { CabeceraLista, CardNotaDeuda } from "./cardNotaDeuda";
 import { ModalCrearNotaDeuda } from "./modalCrearNotaDeuda";
 import { ModalRegistrarAbono } from "./modalRegistrarAbono";
 import { ModalEditarPrestamo } from "./modalEditarPrestamo";
@@ -34,7 +33,7 @@ const fadeUp = keyframes`
 
 const PaginaContenedor = styled.div`
   width: 100%;
-  max-width: 1180px;
+  max-width: 1560px;
   margin: 0 auto;
   min-height: 80dvh;
   display: flex;
@@ -44,47 +43,23 @@ const PaginaContenedor = styled.div`
   padding-bottom: 32px;
 `;
 
-/* ================= ENCABEZADO ================= */
-
-const Encabezado = styled.header`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-
-  h1 {
-    margin: 0;
-    color: #2d2450;
-    font-size: 26px;
-    font-weight: 850;
-    letter-spacing: -0.03em;
-  }
-
-  p {
-    margin: 2px 0 0;
-    color: #7a7090;
-    font-size: 13px;
-  }
-`;
-
 const BtnNuevo = styled.button`
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
-  padding: 0 18px;
+  min-height: 38px;
+  padding: 0 16px;
   border: none;
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--colorMorado);
   color: #ffffff;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(83, 59, 143, 0.25);
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition: background 0.15s ease;
   flex-shrink: 0;
 
-  &:hover { background: #45307a; transform: translateY(-1px); }
+  &:hover { background: #45307a; }
   &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: 2px; }
 
   @media (max-width: 560px) {
@@ -100,224 +75,13 @@ const BtnNuevo = styled.button`
 
 const Resumen = styled.section`
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: 22px;
-  padding: 22px 24px;
-  border-radius: 22px;
-  color: #ffffff;
-  background:
-    radial-gradient(circle at 90% 0%, rgba(180, 148, 241, 0.45), transparent 50%),
-    linear-gradient(135deg, #3d2a6e 0%, #533b8f 55%, #6a4fb0 100%);
-  box-shadow: 0 18px 40px -18px rgba(53, 34, 99, 0.6);
-
-  @media (max-width: 760px) {
-    grid-template-columns: 1fr;
-    padding: 20px;
-    gap: 18px;
-  }
-`;
-
-const ResumenPrincipal = styled.div`
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  min-width: 0;
 
-  small {
-    color: rgba(255, 255, 255, 0.75);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+  @media (max-width: 680px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
-
-  strong {
-    font-size: clamp(30px, 5vw, 42px);
-    font-weight: 850;
-    letter-spacing: -0.03em;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-`;
-
-const PistaResumen = styled.div`
-  height: 9px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
-  overflow: hidden;
-
-  span {
-    display: block;
-    height: 100%;
-    width: ${({ $porcentaje }) => `${Math.min(100, Math.max(0, $porcentaje))}%`};
-    border-radius: inherit;
-    background: linear-gradient(90deg, #8ff0b8, #34c27a);
-    transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-`;
-
-const TextoAvance = styled.span`
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 12.5px;
-  font-weight: 600;
-`;
-
-const ResumenCifras = styled.dl`
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  align-self: center;
-
-  div {
-    padding: 12px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    min-width: 0;
-  }
-
-  dt {
-    color: rgba(255, 255, 255, 0.72);
-    font-size: 11px;
-    font-weight: 700;
-    margin-bottom: 4px;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 16px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`;
-
-/* ================= PRÓXIMOS COBROS ================= */
-
-const SeccionCobros = styled.section`
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-`;
-
-const CabeceraSeccion = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-
-  h2 {
-    margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: #2d2450;
-    font-size: 15px;
-    font-weight: 850;
-  }
-
-  h2 span {
-    padding: 1px 8px;
-    border-radius: 999px;
-    background: #ede7fb;
-    color: var(--colorMorado);
-    font-size: 11px;
-  }
-`;
-
-const BtnTexto = styled.button`
-  border: none;
-  background: none;
-  color: var(--colorMorado);
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  padding: 6px 4px;
-
-  &:hover { text-decoration: underline; text-underline-offset: 3px; }
-`;
-
-const TiraCobros = styled.div`
-  display: ${({ $todos }) => ($todos ? "grid" : "flex")};
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
-  overflow-x: ${({ $todos }) => ($todos ? "visible" : "auto")};
-  scroll-snap-type: x mandatory;
-  padding: 2px 2px 6px;
-  scrollbar-width: thin;
-`;
-
-const CardCobro = styled.article`
-  flex: 0 0 230px;
-  scroll-snap-align: start;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border-radius: 16px;
-  background: #ffffff;
-  border: 1px solid ${({ $vencido }) => ($vencido ? "rgba(220, 53, 69, 0.3)" : "rgba(83, 59, 143, 0.12)")};
-  box-shadow: 0 4px 14px rgba(52, 37, 81, 0.05);
-  min-width: 0;
-
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
-  h3 {
-    margin: 0;
-    color: #24202d;
-    font-size: 13px;
-    font-weight: 850;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  strong {
-    color: #2d2450;
-    font-size: 22px;
-    font-weight: 850;
-    letter-spacing: -0.03em;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-`;
-
-const ChipFecha = styled.span`
-  flex-shrink: 0;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 800;
-  white-space: nowrap;
-  background: ${({ $tono }) => ({ vencido: "rgba(220, 53, 69, 0.1)", hoy: "rgba(243, 156, 18, 0.14)" }[$tono] || "#f1edfa")};
-  color: ${({ $tono }) => ({ vencido: "#b02a37", hoy: "#a0620b" }[$tono] || "#6a5a8e")};
-`;
-
-const BtnCobrar = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  border: none;
-  border-radius: 10px;
-  background: #28a745;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 850;
-  cursor: pointer;
-  transition: background 0.15s ease, transform 0.15s ease;
-
-  &:hover { background: #218838; transform: translateY(-1px); }
-  &:focus-visible { outline: 2px solid #28a745; outline-offset: 2px; }
 `;
 
 /* ================= CONTROLES ================= */
@@ -482,17 +246,6 @@ const BtnAdmin = styled.button`
   &:disabled { opacity: .45; cursor: not-allowed; }
 `;
 
-/* Hoy, mañana, en N días o vencido: lo que importa al decidir a quién cobrar. */
-const describirFecha = (dias) => {
-    if (dias < 0) return { texto: `Vencido · ${-dias} ${dias === -1 ? "día" : "días"}`, tono: "vencido" };
-    if (dias === 0) return { texto: "Hoy", tono: "hoy" };
-    if (dias === 1) return { texto: "Mañana", tono: "proximo" };
-    return { texto: `En ${dias} días`, tono: "proximo" };
-};
-
-/* Cuántos cobros se ven antes de "Ver todos". */
-const COBROS_VISIBLES = 6;
-
 export const PaginaPrestamosUx = () => {
     const { usuario, setPrestamosCache, invalidarOtraCachePrestamos } = useAppStore();
     const [prestamos, setPrestamos] = useState([]);
@@ -501,7 +254,6 @@ export const PaginaPrestamosUx = () => {
     // Filtros
     const [filtroEstado, setFiltroEstado] = useState("todos");
     const [busqueda, setBusqueda] = useState("");
-    const [mostrarTodosCobros, setMostrarTodosCobros] = useState(false);
 
     // Modales
     const [isModalCrearOpen, setIsModalCrearOpen] = useState(false);
@@ -512,6 +264,7 @@ export const PaginaPrestamosUx = () => {
     const [fechaAbonoSugerida, setFechaAbonoSugerida] = useState(null);
     const [isModalEditarOpen, setIsModalEditarOpen] = useState(false);
     const [prestamoAEditar, setPrestamoAEditar] = useState(null);
+    const [seleccionando, setSeleccionando] = useState(false);
     const [seleccionados, setSeleccionados] = useState([]);
     const [colaboradores, setColaboradores] = useState([]);
     const [colaboradoresEnBloque, setColaboradoresEnBloque] = useState([]);
@@ -578,104 +331,43 @@ export const PaginaPrestamosUx = () => {
         if (esAdmin) obtenerUsuarios().then(setColaboradores);
     }, [esAdmin]);
 
-    /* ── Cálculo de Totales KPIs ── */
-    const kpis = useMemo(() => {
-        let totalPrestado = 0;
-        let totalCobrado = 0;
-        let totalPendiente = 0;
-        let conteoPendientes = 0;
-        let conteoLiquidados = 0;
+    const kpis = useMemo(() => prestamos.reduce((acc, p) => {
+        const { cobrado, pendiente, liquidado } = calcularSaldoPrestamo(p);
+        acc.totalPrestado += Number(p.montoPrestado || 0);
+        acc.totalCobrado += cobrado;
+        acc.totalPendiente += pendiente;
+        if (liquidado) acc.conteoLiquidados += 1;
+        else acc.conteoPendientes += 1;
+        return acc;
+    }, { totalPrestado: 0, totalCobrado: 0, totalPendiente: 0, conteoPendientes: 0, conteoLiquidados: 0 }), [prestamos]);
 
-        prestamos.forEach((p) => {
-            const prestado = Number(p.montoPrestado || 0);
-            const interes = Number(p.interesEstimado || 0);
-            const totalDeuda = prestado + interes;
-            const cobrado = (p.pagos || []).reduce((acc, pg) => acc + Number(pg.monto || 0), 0);
-            const pendiente = Math.max(0, totalDeuda - cobrado);
+    const recordatorios = useMemo(
+        () => new Map(construirRecordatoriosCobro(prestamos).map((rec) => [rec.prestamo.id, rec])),
+        [prestamos]
+    );
 
-            totalPrestado += prestado;
-            totalCobrado += cobrado;
-            totalPendiente += pendiente;
-
-            if (pendiente <= 0 && cobrado > 0) {
-                conteoLiquidados += 1;
-            } else {
-                conteoPendientes += 1;
-            }
-        });
-
+    // Lo que toca en los próximos siete días, contando lo vencido.
+    const estaSemana = useMemo(() => {
+        const proximos = Array.from(recordatorios.values()).filter((rec) => rec.dias <= 7);
         return {
-            totalPrestado,
-            totalCobrado,
-            totalPendiente,
-            conteoPendientes,
-            conteoLiquidados,
-            totalNotas: prestamos.length,
+            monto: proximos.reduce((total, rec) => total + rec.montoSugerido, 0),
+            vencidos: proximos.filter((rec) => rec.dias < 0).length,
+            cuantos: proximos.length,
         };
-    }, [prestamos]);
+    }, [recordatorios]);
 
-    /* ── Recordatorios Próximos ── */
-    const recordatorios = useMemo(() => {
-        const list = [];
-        const hoy = new Date();
-
-        prestamos.forEach((p) => {
-            const totalDeuda = Number(p.montoPrestado || 0) + Number(p.interesEstimado || 0);
-            const cobrado = (p.pagos || []).reduce((acc, pg) => acc + Number(pg.monto || 0), 0);
-            const saldo = Math.max(0, totalDeuda - cobrado);
-            if (saldo <= 0) return;
-
-            // Misma fecha que muestra la tabla (quincenal, cada N días o fecha única)
-            const fechaProx = obtenerFechaProximoPago(p);
-            if (!fechaProx) return;
-
-            const cuota = Number(p.abonoTeorico || 0);
-            const esFechaUnica = p.tipoPeriodicidad === "fechas_especificas";
-            const montoSugerido = esFechaUnica ? (cuota || saldo) : Math.min(cuota || saldo, saldo);
-            const detalle = esFechaUnica
-                ? `Pago único pactado (${fechaLocalISO(fechaProx)})`
-                : `${obtenerTipoPrestamo(p)} · ${cuota > 0 ? fnFormatMoney(cuota) : "sin cuota fija"}`;
-
-            list.push({
-                prestamo: p,
-                titulo: p.nombre,
-                fecha: fechaLocalISO(fechaProx),
-                montoSugerido,
-                detalle,
-            });
-        });
-
-        const hoyIso = fechaLocalISO(hoy);
-        return list
-            .map((rec) => {
-                // Negativo = vencido hace N días.
-                const dias = Math.round((new Date(`${rec.fecha}T12:00:00`) - new Date(`${hoyIso}T12:00:00`)) / 86400000);
-                return { ...rec, dias, diasAtraso: Math.max(0, -dias) };
-            })
-            .sort((a, b) => a.fecha.localeCompare(b.fecha));
-    }, [prestamos]);
-
-    /* ── Filtrar Notas ── */
+    /* Primero lo más próximo a cobrar, luego lo que no tiene fecha y al final lo liquidado. */
     const notasFiltradas = useMemo(() => {
+        const termino = busqueda.trim().toLowerCase();
+        const orden = (p) => recordatorios.get(p.id)?.fecha || (calcularSaldoPrestamo(p).liquidado ? "9999-99-99" : "9999-01-01");
+
         return prestamos.filter((p) => {
-            const totalDeuda = Number(p.montoPrestado || 0) + Number(p.interesEstimado || 0);
-            const cobrado = (p.pagos || []).reduce((acc, pg) => acc + Number(pg.monto || 0), 0);
-            const saldo = Math.max(0, totalDeuda - cobrado);
-            const esLiquidado = saldo <= 0 && cobrado > 0;
-
-            if (filtroEstado === "pendientes" && esLiquidado) return false;
-            if (filtroEstado === "liquidados" && !esLiquidado) return false;
-
-            if (busqueda.trim()) {
-                const term = busqueda.toLowerCase();
-                const nom = (p.nombre || "").toLowerCase();
-                const not = (p.notas || "").toLowerCase();
-                if (!nom.includes(term) && !not.includes(term)) return false;
-            }
-
-            return true;
-        });
-    }, [prestamos, filtroEstado, busqueda]);
+            const { liquidado } = calcularSaldoPrestamo(p);
+            if (filtroEstado === "pendientes" && liquidado) return false;
+            if (filtroEstado === "liquidados" && !liquidado) return false;
+            return !termino || `${p.nombre || ""} ${p.notas || ""}`.toLowerCase().includes(termino);
+        }).sort((a, b) => orden(a).localeCompare(orden(b)));
+    }, [prestamos, filtroEstado, busqueda, recordatorios]);
 
     const handleAbrirAbono = (prestamo, montoSug = null, fechaSug = null) => {
         setPrestamoParaAbono(prestamo);
@@ -721,6 +413,7 @@ export const PaginaPrestamosUx = () => {
     const limpiarSeleccion = () => {
         setSeleccionados([]);
         setColaboradoresEnBloque([]);
+        setSeleccionando(false);
     };
 
     const guardarAsignacionEnBloque = async () => {
@@ -748,83 +441,44 @@ export const PaginaPrestamosUx = () => {
     // Cobrado contra lo que se debe en total (capital + interés).
     const totalADeber = kpis.totalCobrado + kpis.totalPendiente;
     const porcentajeCobrado = totalADeber > 0 ? (kpis.totalCobrado / totalADeber) * 100 : 0;
-    const cobrosVisibles = mostrarTodosCobros ? recordatorios : recordatorios.slice(0, COBROS_VISIBLES);
 
     return (
         <PaginaContenedor>
-            <Encabezado>
-                <div>
-                    <h1>Préstamos</h1>
-                    <p>Lo que te deben, quién paga pronto y cada abono.</p>
-                </div>
+            <EncabezadoPagina titulo="Préstamos">
                 <BtnNuevo data-tour="pres-nueva" type="button" onClick={() => setIsModalCrearOpen(true)} title="Nuevo préstamo">
                     <FaPlus aria-hidden="true" /> <span>Nuevo préstamo</span>
                 </BtnNuevo>
-            </Encabezado>
+            </EncabezadoPagina>
 
             <Resumen data-tour="pres-kpis" aria-label="Resumen de préstamos">
-                <ResumenPrincipal>
-                    <small>Por cobrar</small>
-                    <strong>{fnFormatMoney(kpis.totalPendiente)}</strong>
-                    <PistaResumen $porcentaje={porcentajeCobrado}><span /></PistaResumen>
-                    <TextoAvance>
-                        Cobrado {fnFormatMoney(kpis.totalCobrado)} · {Math.round(porcentajeCobrado)}% del total
-                    </TextoAvance>
-                </ResumenPrincipal>
-                <ResumenCifras>
-                    <div>
-                        <dt>Prestado</dt>
-                        <dd>{fnFormatMoney(kpis.totalPrestado)}</dd>
-                    </div>
-                    <div>
-                        <dt>Cobrado</dt>
-                        <dd>{fnFormatMoney(kpis.totalCobrado)}</dd>
-                    </div>
-                    <div>
-                        <dt>Activos</dt>
-                        <dd>{kpis.conteoPendientes}</dd>
-                    </div>
-                </ResumenCifras>
+                <TarjetaResumen
+                    titulo="Por cobrar"
+                    valor={fnFormatMoney(kpis.totalPendiente)}
+                    detalle={<strong>{kpis.conteoPendientes === 1 ? "1 activo" : `${kpis.conteoPendientes} activos`}</strong>}
+                />
+                <TarjetaResumen
+                    titulo="Esta semana"
+                    valor={fnFormatMoney(estaSemana.monto)}
+                    detalle={estaSemana.vencidos > 0
+                        ? <strong style={{ color: "var(--colorRojo)" }}>{estaSemana.vencidos === 1 ? "1 vencido" : `${estaSemana.vencidos} vencidos`}</strong>
+                        : <strong>{estaSemana.cuantos === 1 ? "1 cobro" : `${estaSemana.cuantos} cobros`}</strong>}
+                />
+                <TarjetaResumen
+                    titulo="Cobrado"
+                    valor={fnFormatMoney(kpis.totalCobrado)}
+                    detalle={<strong style={{ color: "var(--colorVerde)" }}>{Math.round(porcentajeCobrado)}% del total</strong>}
+                />
+                <TarjetaResumen
+                    titulo="Prestado"
+                    valor={fnFormatMoney(kpis.totalPrestado)}
+                    detalle={<strong>{prestamos.length === 1 ? "1 préstamo" : `${prestamos.length} préstamos`}</strong>}
+                />
             </Resumen>
-
-            {recordatorios.length > 0 && (
-                <SeccionCobros data-tour="pres-recordatorios" aria-labelledby="titulo-cobros">
-                    <CabeceraSeccion>
-                        <h2 id="titulo-cobros"><FaBell aria-hidden="true" /> Próximos cobros <span>{recordatorios.length}</span></h2>
-                        {recordatorios.length > COBROS_VISIBLES && (
-                            <BtnTexto type="button" onClick={() => setMostrarTodosCobros((valor) => !valor)}>
-                                {mostrarTodosCobros ? "Ver menos" : `Ver todos (${recordatorios.length})`}
-                            </BtnTexto>
-                        )}
-                    </CabeceraSeccion>
-                    <TiraCobros $todos={mostrarTodosCobros}>
-                        {cobrosVisibles.map((rec) => {
-                            const fecha = describirFecha(rec.dias);
-                            return (
-                                <CardCobro key={`${rec.prestamo.id}-${rec.fecha}`} $vencido={rec.dias < 0}>
-                                    <header>
-                                        <h3 title={rec.titulo}>{rec.titulo}</h3>
-                                        <ChipFecha $tono={fecha.tono} title={formatFechaLegible(rec.fecha)}>{fecha.texto}</ChipFecha>
-                                    </header>
-                                    <strong>{fnFormatMoney(rec.montoSugerido)}</strong>
-                                    <BtnCobrar
-                                        type="button"
-                                        onClick={() => handleAbrirAbono(rec.prestamo, rec.montoSugerido, rec.fecha)}
-                                        title="Registrar abono para esta fecha"
-                                    >
-                                        <FaBolt aria-hidden="true" /> Cobrar
-                                    </BtnCobrar>
-                                </CardCobro>
-                            );
-                        })}
-                    </TiraCobros>
-                </SeccionCobros>
-            )}
 
             <BarraControles data-tour="pres-filtros">
                 <Segmentos role="tablist" aria-label="Filtrar préstamos">
                     {[
-                        { id: "todos", texto: "Todos", cuenta: kpis.totalNotas },
+                        { id: "todos", texto: "Todos", cuenta: prestamos.length },
                         { id: "pendientes", texto: "Pendientes", cuenta: kpis.conteoPendientes },
                         { id: "liquidados", texto: "Liquidados", cuenta: kpis.conteoLiquidados },
                     ].map((filtro) => (
@@ -852,20 +506,19 @@ export const PaginaPrestamosUx = () => {
                             onChange={(e) => setBusqueda(e.target.value)}
                         />
                     </InputBuscadorWrapper>
-                    {esAdmin && (
-                        <BtnAdmin type="button" onClick={seleccionarVisibles} disabled={notasFiltradas.length === 0} title="Seleccionar los préstamos visibles para asignarlos">
-                            <FaCheckSquare aria-hidden="true" /> Seleccionar
+                    {esAdmin && prestamos.length > 0 && (
+                        <BtnAdmin type="button" onClick={() => (seleccionando ? limpiarSeleccion() : setSeleccionando(true))} aria-pressed={seleccionando} title="Elegir varios préstamos para asignarlos">
+                            {seleccionando ? <FaTimes aria-hidden="true" /> : <FaCheckSquare aria-hidden="true" />} {seleccionando ? "Cancelar" : "Seleccionar"}
                         </BtnAdmin>
                     )}
                 </GrupoDerecha>
             </BarraControles>
 
-            {/* La asignación masiva solo aparece cuando hay algo seleccionado. */}
-            {esAdmin && seleccionados.length > 0 && (
+            {esAdmin && seleccionando && (
                 <BarraAdmin>
                     <AdminSelection>
                         <FaUsers aria-hidden="true" />
-                        {seleccionados.length} seleccionados
+                        {seleccionados.length === 1 ? "1 seleccionado" : `${seleccionados.length} seleccionados`}
                     </AdminSelection>
                     <SearchableCollaboratorSelect
                         usuarios={colaboradores}
@@ -875,10 +528,10 @@ export const PaginaPrestamosUx = () => {
                         onChange={setColaboradoresEnBloque}
                     />
                     <AdminActions>
-                        <BtnAdmin type="button" onClick={limpiarSeleccion}>
-                            <FaTimes aria-hidden="true" /> Limpiar
+                        <BtnAdmin type="button" onClick={seleccionarVisibles} disabled={notasFiltradas.length === 0}>
+                            Todos los visibles
                         </BtnAdmin>
-                        <BtnAdmin type="button" $primary onClick={guardarAsignacionEnBloque} disabled={guardandoBloque || colaboradoresEnBloque.length === 0}>
+                        <BtnAdmin type="button" $primary onClick={guardarAsignacionEnBloque} disabled={guardandoBloque || !seleccionados.length || !colaboradoresEnBloque.length}>
                             {guardandoBloque ? "Guardando..." : "Aplicar"}
                         </BtnAdmin>
                     </AdminActions>
@@ -909,6 +562,9 @@ export const PaginaPrestamosUx = () => {
                 </EstadoVacio>
             ) : (
                 <Lista data-tour="pres-tabla" aria-label="Préstamos">
+                    <CabeceraLista aria-hidden="true">
+                        <span>Quién</span><span>Toca cobrar</span><span>Avance</span><span>Falta</span><span />
+                    </CabeceraLista>
                     {notasFiltradas.map((prestamo) => (
                         <CardNotaDeuda
                             key={prestamo.id}
@@ -916,8 +572,8 @@ export const PaginaPrestamosUx = () => {
                             uid={prestamo.ownerUid || usuario?.uid}
                             modoLista
                             tipoLabel={obtenerTipoPrestamo(prestamo)}
-                            proximoPago={obtenerProximoPago(prestamo)}
-                            onAbrirAbono={(p) => handleAbrirAbono(p)}
+                            recordatorio={recordatorios.get(prestamo.id)}
+                            onAbrirAbono={(p, rec) => handleAbrirAbono(p, rec?.montoSugerido, rec?.fecha)}
                             onEditarNota={(p) => {
                                 setPrestamoAEditar(p);
                                 setIsModalEditarOpen(true);
@@ -931,7 +587,7 @@ export const PaginaPrestamosUx = () => {
                             }}
                             esAdmin={esAdmin}
                             seleccionado={seleccionados.includes(prestamo.id)}
-                            onToggleSeleccion={() => toggleSeleccion(prestamo.id)}
+                            onToggleSeleccion={seleccionando ? () => toggleSeleccion(prestamo.id) : undefined}
                         />
                     ))}
                 </Lista>

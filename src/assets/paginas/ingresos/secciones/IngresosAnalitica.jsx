@@ -291,7 +291,6 @@ export const IngresosAnalitica = ({
           <FaChartLine aria-hidden="true" />
           <div>
             <h3>{esEmpresa ? `Rendimiento mensual · ${empresaSeleccionada.nombre}` : "Lectura del flujo de ingresos"}</h3>
-            <p>{esEmpresa ? "Compara lo cobrado con el valor efectivo de cada hora o pago." : "Identifica meses fuertes, pendientes y concentración por empresa."}</p>
           </div>
         </Titulo>
         <EtiquetaVista>{esEmpresa ? "Vista mensual" : "Vista consolidada"} · {year}</EtiquetaVista>

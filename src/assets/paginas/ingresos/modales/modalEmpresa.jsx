@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { SelectVisual } from "../../../componentes/genericos/SelectVisual";
 import { Formik, Form } from "formik";
 import { useState } from "react";
 import {
@@ -188,21 +189,12 @@ const CampoMini = styled.input`
   }
 `;
 
-const SelectMini = styled.select`
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  border: 1px solid rgba(83, 59, 143, 0.2);
-  border-radius: 8px;
-  padding: 8px 6px;
+const SelectMini = styled(SelectVisual)`
   font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  color: #1a1a2e;
-  background: white;
 
-  @media (max-width: 600px) {
-    font-size: 16px;
+  > button {
+    min-height: 36px;
+    padding: 0 8px;
   }
 `;
 
@@ -358,7 +350,6 @@ export const ModalEmpresa = ({
                 <ModalEncabezado
                     icon={<FaBuilding />}
                     title={empresa ? `Editar Empresa: ${empresa.nombre}` : "Nueva Empresa / Empleo"}
-                    description="Configura la empresa que te paga y la fórmula de cálculo de tus percepciones."
                 />
 
                 <Formik

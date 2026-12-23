@@ -85,10 +85,8 @@ const PasoTitulo = styled.div`
   gap: 7px;
   margin-bottom: 9px;
   color: ${({ $activo }) => ($activo ? "#553785" : "#948b9c")};
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .045em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 700;
 
   span {
     display: grid;
@@ -132,11 +130,9 @@ const Campo = styled.label`
   display: flex;
   flex-direction: column;
   gap: 5px;
-  color: #756b80;
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: .06em;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 
   input, select {
     width: 100%;
@@ -300,7 +296,6 @@ export const ModalAgregarMovimientoEntreCuentas = () => {
         <ModalEncabezado
           icon={<FaExchangeAlt />}
           title="Movimiento entre cuentas"
-          description="Selecciona una cuenta de salida y una cuenta de llegada."
         >
           <ModalBannerAside>
             <SwitchCard $active={modoPagoTarjeta}>

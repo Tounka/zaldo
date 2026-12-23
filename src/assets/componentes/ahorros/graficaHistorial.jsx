@@ -563,13 +563,6 @@ const Titulo = styled.h3`
   color: #1a1a2e;
 `;
 
-const TextoIntroduccion = styled.p`
-  margin: 5px 0 0;
-  color: #726a92;
-  font-size: 12.5px;
-  line-height: 1.45;
-`;
-
 /* Vistas que viven en el selector "Más análisis" y no como botón. */
 const VISTAS_SELECTOR = ["rendimientoCuenta", "diasSemana", "composicion"];
 
@@ -1972,7 +1965,6 @@ export const GraficaHistorial = ({ historial = [], kpis = {}, cuentas = {}, onAc
             <Header>
                 <div>
                     <Titulo>Lectura del capital</Titulo>
-                    <TextoIntroduccion>Elige la gráfica que necesitas consultar. La evolución queda seleccionada por defecto.</TextoIntroduccion>
                 </div>
                 <SelectorVistas aria-label="Gráficas de ahorro">
                     <BotonVista
@@ -2113,7 +2105,7 @@ export const GraficaHistorial = ({ historial = [], kpis = {}, cuentas = {}, onAc
                     <ModalEncabezado
                         icon={<FaLayerGroup />}
                         title="Desglose y conciliación"
-                        description="Cada parte dice de qué cuenta vino y qué fue (por defecto, si subió es rendimiento y si bajó es retiro; si fue dinero nuevo, Aumento a capital). Si la lectura del día quedó mal, corrígela aquí."
+                        ayuda="Cada parte dice de qué cuenta vino y qué fue (por defecto, si subió es rendimiento y si bajó es retiro; si fue dinero nuevo, Aumento a capital). Si la lectura del día quedó mal, corrígela aquí."
                     />
                 }
             >

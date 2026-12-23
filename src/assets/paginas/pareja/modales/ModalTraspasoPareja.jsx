@@ -99,7 +99,7 @@ export const ModalTraspasoPareja = ({
           <ModalEncabezado
             icon={<FaExchangeAlt />}
             title="Mover dinero entre cuentas"
-            description="Transfiere saldo entre tus cuentas compartidas (ej. de débito a cajita o efectivo) sin afectar los aportes."
+            ayuda="Transfiere saldo entre tus cuentas compartidas (ej. de débito a cajita o efectivo) sin afectar los aportes."
             tone="blue"
           />
 

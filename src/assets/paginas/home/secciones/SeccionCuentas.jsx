@@ -17,6 +17,10 @@ const ContenedorSeccionCuentas = styled.div`
     flex-direction: column;
     gap: 48px;
     padding-top: 34px;
+
+    @media (min-width: 1025px) {
+        max-width: none;
+    }
 `;
 
 const SeccionCuentaCard = styled(MarcoMadriguera)`
@@ -421,7 +425,7 @@ const SeccionCuenta = ({ titulo, cuentas }) => {
                             </TreemapLeyenda>
                         </>
                     ) : (
-                        <span style={{ color: "var(--colorPrincipal)", fontSize: "12px" }}>
+                        <span style={{ color: "var(--colorPrincipal)", fontSize: "12px", textAlign: "center" }}>
                             <IlustracionMadriguera variante={titulo === "Sin Saldo" ? "camara-vacia" : esPasivo ? "camara-tarjetas" : "camara-monedas"} ancho={108} />
                             No hay datos para mostrar
                         </span>

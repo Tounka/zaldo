@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import styled, { keyframes } from "styled-components";
 import {
     FaWarehouse,
@@ -10,8 +10,6 @@ import {
     FaSyncAlt,
     FaRobot,
     FaFileCsv,
-    FaChevronDown,
-    FaCheck,
     FaBoxes,
 } from "react-icons/fa";
 import { AREAS_DESPENSA, colorArea } from "./areasYCategorias";
@@ -36,7 +34,8 @@ import {
 } from "../../funciones/firebase/despensa";
 import { precargarSonidos, sonar } from "../../funciones/sonidos";
 import { avisarBreve, avisarError, avisarExito } from "../../funciones/utils/avisos";
-import { H2 } from "../../componentes/genericos/titulos";
+import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
+import { MEDIA_MOVIL, MEDIA_RIEL } from "../../componentes/genericos/responsivoEstilos";
 
 // Sub-componentes modulares
 import { TabInventario } from "./tabs/TabInventario";
@@ -64,103 +63,15 @@ const Pagina = styled.div`
   min-height: 80dvh;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 12px 16px calc(80px + env(safe-area-inset-bottom, 0px));
+  gap: 16px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   animation: ${fadeUp} 0.4s ease;
   box-sizing: border-box;
 
+  ${MEDIA_RIEL} { max-width: none; }
+
   @media (max-width: 480px) {
-    padding: 10px 12px calc(85px + env(safe-area-inset-bottom, 0px));
-    gap: 14px;
-  }
-`;
-
-const Header = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-`;
-
-const HeaderTituloWrapper = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 12px;
-
-  > svg {
-    font-size: 26px;
-    color: var(--colorMorado);
-    flex-shrink: 0;
-  }
-`;
-
-const TextosTitulo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-`;
-
-const SubtituloHeader = styled.span`
-  font-size: 13px;
-  color: #6b6484;
-  font-weight: 500;
-
-  /* En celular el título basta: el subtítulo empujaba todo hacia abajo. */
-  @media (max-width: 680px) {
-    display: none;
-  }
-`;
-
-const ControlesHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  flex-wrap: wrap;
-`;
-
-const GrupoAccionesDesktop = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  @media (max-width: 640px) {
-    display: none;
-  }
-`;
-
-const GrupoAccionesMovil = styled.div`
-  display: none;
-  align-items: center;
-  gap: 6px;
-
-  @media (max-width: 640px) {
-    display: flex;
-  }
-`;
-
-const BtnAccion = styled.button`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid rgba(83, 59, 143, 0.2);
-  border-radius: 8px;
-  background: white;
-  color: var(--colorMorado);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-
-  &:hover {
-    background: rgba(83, 59, 143, 0.06);
-    transform: translateY(-1px);
-  }
-
-  svg {
-    font-size: 12px;
+    gap: 12px;
   }
 `;
 
@@ -168,13 +79,14 @@ const BtnPrimario = styled.button`
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  min-height: 40px;
+  padding: 0 14px;
   border: 1px solid var(--colorMorado);
-  border-radius: 8px;
+  border-radius: 11px;
   background: var(--colorMorado);
   color: white;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(83, 59, 143, 0.2);
   transition: all 0.15s ease;
@@ -190,129 +102,46 @@ const BtnPrimario = styled.button`
   }
 `;
 
-const girar = keyframes`
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-`;
-
-const DropdownWrapper = styled.div`
-  position: relative;
-`;
-
-const BtnDesplegableVistas = styled.button`
+const Vistas = styled.nav`
   display: flex;
-  align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border: 1.5px solid rgba(83, 59, 143, 0.25);
-  border-radius: 9px;
-  background: white;
-  color: var(--colorMorado, #6c5ce7);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 1px 3px rgba(83, 59, 143, 0.05);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 
-  &:hover {
-    background: rgba(83, 59, 143, 0.06);
-    border-color: var(--colorMorado);
-    transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(83, 59, 143, 0.12);
-  }
+  &::-webkit-scrollbar { display: none; }
 
-  svg.icono-vista {
-    font-size: 13px;
-  }
-
-  svg.chevron {
-    font-size: 10px;
-    color: #8a88a0;
-    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    transform: ${({ $abierto }) => ($abierto ? "rotate(180deg)" : "rotate(0deg)")};
+  /* En celular llega al borde para que se note que sigue. */
+  ${MEDIA_MOVIL} {
+    margin: 0 -12px;
+    padding: 0 12px;
   }
 `;
 
-const MenuDesplegableVistas = styled.div`
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  min-width: 215px;
-  max-width: calc(100vw - 32px);
-  background: #ffffff;
-  border: 1px solid rgba(83, 59, 143, 0.14);
-  border-radius: 12px;
-  padding: 6px;
-  box-shadow: 0 12px 28px rgba(33, 27, 56, 0.14), 0 2px 8px rgba(83, 59, 143, 0.06);
-  z-index: 1000;
-  transform-origin: top right;
-  
-  opacity: ${({ $abierto }) => ($abierto ? 1 : 0)};
-  transform: ${({ $abierto }) => ($abierto ? "translateY(0) scale(1)" : "translateY(-8px) scale(0.96)")};
-  pointer-events: ${({ $abierto }) => ($abierto ? "auto" : "none")};
-  visibility: ${({ $abierto }) => ($abierto ? "visible" : "hidden")};
-  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-              visibility 0.2s ease;
-
-  /* En móvil el botón queda a la izquierda: anclado a la derecha se salía por el borde. */
-  @media (max-width: 600px) {
-    left: 0;
-    right: auto;
-    transform-origin: top left;
-  }
-`;
-
-const MenuHeader = styled.div`
-  padding: 6px 10px 4px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: #8a88a0;
-`;
-
-const MenuOpcion = styled.button`
-  width: 100%;
-  display: flex;
+const ChipVista = styled.button`
+  flex: 0 0 auto;
+  min-height: 38px;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 8px;
-  background: ${({ $activo }) => ($activo ? "rgba(83, 59, 143, 0.09)" : "transparent")};
-  color: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#211b38")};
-  font-size: 12.5px;
-  font-weight: ${({ $activo }) => ($activo ? 700 : 600)};
+  gap: 7px;
+  padding: 0 14px;
+  border: 1px solid ${({ $activa }) => ($activa ? "var(--colorMorado)" : "rgba(83, 59, 143, .2)")};
+  border-radius: 999px;
+  background: ${({ $activa }) => ($activa ? "var(--colorMorado)" : "#fff")};
+  color: ${({ $activa }) => ($activa ? "#fff" : "#433463")};
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
-  text-align: left;
-  transition: all 0.15s ease;
+  transition: background-color .15s ease, color .15s ease;
 
-  &:hover {
-    background: rgba(83, 59, 143, 0.07);
-    color: var(--colorMorado);
-  }
+  svg { font-size: 12px; }
 
-  .opcion-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  &:hover { background: ${({ $activa }) => ($activa ? "var(--colorMorado)" : "#f2effd")}; }
+  &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: -3px; }
 
-    svg {
-      font-size: 13px;
-      color: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#6b6484")};
-    }
-  }
-
-  svg.check {
-    font-size: 11px;
-    color: var(--colorMorado);
-  }
-
-  svg.girando {
-    animation: ${girar} 1s linear infinite;
-  }
+  ${MEDIA_MOVIL} { min-height: 40px; }
 `;
 
 const BarraTabs = styled.nav`
@@ -381,12 +210,12 @@ const STORAGE_KEY_AREA = "zaldo_despensa_area_activa";
 const STORAGE_KEY_TAB = "zaldo_despensa_tab_activo";
 
 const VISTAS_DESPENSA = [
-    { id: "inventario", nombre: "Inventario", icono: FaWarehouse },
-    { id: "comidas", nombre: "Diario de Comidas", icono: FaUtensils },
-    { id: "super", nombre: "En el Súper", icono: FaShoppingCart },
-    { id: "gastar", nombre: "Gastar / Descontar", icono: FaBoxes },
-    { id: "conciliacion", nombre: "Conciliar", icono: FaClipboardCheck },
-    { id: "metricas", nombre: "Métricas", icono: FaChartLine },
+    { id: "inventario", nombre: "Inventario", icono: <FaWarehouse aria-hidden="true" /> },
+    { id: "comidas", nombre: "Comidas", icono: <FaUtensils aria-hidden="true" /> },
+    { id: "super", nombre: "En el súper", icono: <FaShoppingCart aria-hidden="true" /> },
+    { id: "gastar", nombre: "Gastar", icono: <FaBoxes aria-hidden="true" /> },
+    { id: "conciliacion", nombre: "Conciliar", icono: <FaClipboardCheck aria-hidden="true" /> },
+    { id: "metricas", nombre: "Métricas", icono: <FaChartLine aria-hidden="true" /> },
 ];
 
 export const PaginaDespensaUx = () => {
@@ -431,29 +260,6 @@ export const PaginaDespensaUx = () => {
             console.warn("Error guardando área en localStorage:", e);
         }
     };
-
-    // Control del desplegable de vistas en el header
-    const [menuVistasAbierto, setMenuVistasAbierto] = useState(false);
-    const dropdownRef = useRef(null);
-
-    useEffect(() => {
-        const handleClickAfuera = (e) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-                setMenuVistasAbierto(false);
-            }
-        };
-        const handleKeyDown = (e) => {
-            if (e.key === "Escape") setMenuVistasAbierto(false);
-        };
-        if (menuVistasAbierto) {
-            document.addEventListener("mousedown", handleClickAfuera);
-            document.addEventListener("keydown", handleKeyDown);
-        }
-        return () => {
-            document.removeEventListener("mousedown", handleClickAfuera);
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [menuVistasAbierto]);
 
     // Modal Entrada Rápida
     const [modalEntradaAbierto, setModalEntradaAbierto] = useState(false);
@@ -837,117 +643,35 @@ export const PaginaDespensaUx = () => {
 
     return (
         <Pagina>
-            {/* Encabezado */}
-            <Header>
-                <HeaderTituloWrapper>
-                    <FaWarehouse />
-                    <TextosTitulo>
-                        <H2 size="22px" color="var(--colorMorado)">
-                            Mi Despensa
-                        </H2>
-                        <SubtituloHeader>Organiza, ahorra y controla lo que tienes en casa</SubtituloHeader>
-                    </TextosTitulo>
-                </HeaderTituloWrapper>
+            <EncabezadoPagina titulo="Despensa">
+                <BotonDatos onClick={() => setModalDatosAbierto(true)} />
+                <BtnPrimario
+                    data-tour="despensa-entrada"
+                    type="button"
+                    onClick={() => handleAbrirEntrada()}
+                    title="Registrar entrada de producto"
+                >
+                    <FaPlus /> Entrada
+                </BtnPrimario>
+            </EncabezadoPagina>
 
-                <ControlesHeader>
-                    {/* Selector desplegable de vistas (sustituye al botón Actualizar) */}
-                    <DropdownWrapper ref={dropdownRef} data-tour="despensa-vistas">
-                        <BtnDesplegableVistas
-                            type="button"
-                            $abierto={menuVistasAbierto}
-                            onClick={() => setMenuVistasAbierto((prev) => !prev)}
-                            title="Cambiar vista de despensa"
-                        >
-                            {(() => {
-                                const vistaActual = VISTAS_DESPENSA.find((v) => v.id === tabActivo) || VISTAS_DESPENSA[0];
-                                const Icono = vistaActual.icono;
-                                return (
-                                    <>
-                                        <Icono className="icono-vista" />
-                                        <span>{vistaActual.nombre}</span>
-                                        <FaChevronDown className="chevron" />
-                                    </>
-                                );
-                            })()}
-                        </BtnDesplegableVistas>
-
-                        <MenuDesplegableVistas $abierto={menuVistasAbierto}>
-                            <MenuHeader>Vistas de Despensa</MenuHeader>
-                            {VISTAS_DESPENSA.map((vista) => {
-                                const Icono = vista.icono;
-                                const esActivo = tabActivo === vista.id;
-                                return (
-                                    <MenuOpcion
-                                        key={vista.id}
-                                        type="button"
-                                        $activo={esActivo}
-                                        onClick={() => {
-                                            setTabActivo(vista.id);
-                                            setMenuVistasAbierto(false);
-                                        }}
-                                    >
-                                        <span className="opcion-info">
-                                            <Icono />
-                                            <span>{vista.nombre}</span>
-                                        </span>
-                                        {esActivo && <FaCheck className="check" />}
-                                    </MenuOpcion>
-                                );
-                            })}
-                        </MenuDesplegableVistas>
-                    </DropdownWrapper>
-
-                    {/* Acciones para escritorio */}
-                    <GrupoAccionesDesktop>
-                        <BtnAccion
-                            data-tour="despensa-comidas"
-                            type="button"
-                            onClick={() => setTabActivo("comidas")}
-                            title="Diario de comidas"
-                            style={{
-                                background: tabActivo === "comidas" ? "rgba(83, 59, 143, 0.1)" : undefined,
-                                borderColor: tabActivo === "comidas" ? "var(--colorMorado)" : undefined,
-                            }}
-                        >
-                            <FaUtensils /> Comidas
-                        </BtnAccion>
-                        <BotonDatos onClick={() => setModalDatosAbierto(true)} />
-                        <BtnPrimario
-                            data-tour="despensa-entrada"
-                            type="button"
-                            onClick={() => handleAbrirEntrada()}
-                            title="Registrar entrada de producto"
-                        >
-                            <FaPlus /> Entrada
-                        </BtnPrimario>
-                    </GrupoAccionesDesktop>
-
-                    {/* Acciones para móvil */}
-                    <GrupoAccionesMovil>
-                        <BtnAccion
-                            data-tour="despensa-comidas"
-                            type="button"
-                            onClick={() => setTabActivo("comidas")}
-                            title="Diario de comidas"
-                            style={{
-                                background: tabActivo === "comidas" ? "rgba(83, 59, 143, 0.1)" : undefined,
-                                borderColor: tabActivo === "comidas" ? "var(--colorMorado)" : undefined,
-                            }}
-                        >
-                            <FaUtensils />
-                        </BtnAccion>
-                        <BotonDatos onClick={() => setModalDatosAbierto(true)} />
-                        <BtnPrimario
-                            data-tour="despensa-entrada"
-                            type="button"
-                            onClick={() => handleAbrirEntrada()}
-                            title="Entrada rápida"
-                        >
-                            <FaPlus /> Entrada
-                        </BtnPrimario>
-                    </GrupoAccionesMovil>
-                </ControlesHeader>
-            </Header>
+            <Vistas data-tour="despensa-vistas" aria-label="Vistas de la despensa">
+                {VISTAS_DESPENSA.map(({ id, nombre, icono }) => (
+                    <ChipVista
+                        key={id}
+                        type="button"
+                        data-tour={id === "comidas" ? "despensa-comidas" : undefined}
+                        $activa={tabActivo === id}
+                        aria-current={tabActivo === id ? "page" : undefined}
+                        onClick={(evento) => {
+                            setTabActivo(id);
+                            evento.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+                        }}
+                    >
+                        {icono} {nombre}
+                    </ChipVista>
+                ))}
+            </Vistas>
 
             {/* Barra de navegación por ÁREAS (solo en inventario y compras) */}
             {(tabActivo === "inventario" || tabActivo === "super") && (
@@ -1091,7 +815,6 @@ export const PaginaDespensaUx = () => {
                 isOpen={modalDatosAbierto}
                 onClose={() => setModalDatosAbierto(false)}
                 titulo="Datos de despensa"
-                descripcion="Carga compras de forma masiva, descarga tu inventario o trae la versión más reciente desde la nube."
                 cargar={[
                     {
                         id: "ticket-ia",

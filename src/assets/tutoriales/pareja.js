@@ -43,8 +43,8 @@ export const pasosPareja = () => [
     element: '[data-tour="pareja-tabs"]',
     icono: FiLayers,
     popover: {
-      title: "Conciliación, Cortes y Devengos",
-      description: "En <b>Conciliación</b> ves el desglose por persona y categoría. En <b>Cortes y Devengos</b> cierras el mes para que cada quien cargue su parte en su tarjeta personal.",
+      title: "Conciliación y cortes",
+      description: "En <b>Conciliación</b> ves el desglose por persona y categoría. En <b>Cortes</b> cierras el mes para que cada quien cargue su parte en su tarjeta personal.",
     },
   },
   {

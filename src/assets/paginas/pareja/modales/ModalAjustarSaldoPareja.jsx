@@ -96,7 +96,6 @@ export const ModalAjustarSaldoPareja = ({
           <ModalEncabezado
             icon={<FaSlidersH />}
             title={`Ajustar saldo · ${cuenta.nombre}`}
-            description="Actualiza el saldo real de esta cuenta compartida, igual que en la pantalla principal."
             tone="amber"
           />
 

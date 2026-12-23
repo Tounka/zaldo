@@ -139,7 +139,6 @@ export const FormularioAgregarCuenta = ({ instituciones }) => {
             <ModalEncabezado
                 icon={<HiLibrary />}
                 title="Agregar Cuenta"
-                description="Vincula una nueva cuenta para organizar tus movimientos."
             />
             <ContenedorInputs>
                 <SelectForm label="Institución" id="institucionAsociada" name="institucionAsociada" placeholder="Selecciona la institución" options={instituciones} icon={<HiLibrary />} />

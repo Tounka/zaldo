@@ -182,7 +182,7 @@ const CheckBadge = styled.div`
 const BarraFlotanteInferior = styled.div`
   position: fixed;
   bottom: 0;
-  left: 0;
+  left: var(--anchoRiel, 0px);
   right: 0;
   background: #ffffff;
   border-top: 1px solid rgba(83, 59, 143, 0.12);
@@ -447,13 +447,8 @@ export const TabGastar = ({ catalogo, onConfirmarGasto }) => {
             <IndicadorPaso>
                 <TextoPaso>
                     <strong>
-                        {paso === 1 ? "Paso 1: Toca los productos a gastar" : "Paso 2: ¿Cuánto vas a gastar?"}
+                        {paso === 1 ? "Toca lo que vas a gastar" : "¿Cuánto vas a gastar?"}
                     </strong>
-                    <span>
-                        {paso === 1
-                            ? "Selecciona 1 o más productos con un toque"
-                            : "Ajusta la cantidad a descontar de tu inventario"}
-                    </span>
                 </TextoPaso>
                 <BadgePaso $activo={paso === 2}>
                     Paso {paso} de 2
@@ -506,7 +501,7 @@ export const TabGastar = ({ catalogo, onConfirmarGasto }) => {
                     </GridSeleccion>
 
                     {/* Barra fija inferior para avanzar al paso 2 */}
-                    <BarraFlotanteInferior>
+                    <BarraFlotanteInferior data-barra-fija>
                         <div style={{ display: "flex", flexDirection: "column" }}>
                             <strong style={{ fontSize: "14px", color: "#211b38" }}>
                                 {totalSeleccionados} {totalSeleccionados === 1 ? "producto" : "productos"}
@@ -591,7 +586,7 @@ export const TabGastar = ({ catalogo, onConfirmarGasto }) => {
                     </ListaCantidades>
 
                     {/* Barra fija inferior para confirmar el gasto */}
-                    <BarraFlotanteInferior>
+                    <BarraFlotanteInferior data-barra-fija>
                         <div style={{ display: "flex", flexDirection: "column" }}>
                             <strong style={{ fontSize: "14px", color: "#211b38" }}>
                                 Total a gastar: {totalSeleccionados} ítems

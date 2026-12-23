@@ -159,7 +159,6 @@ export const ModalCuentaPareja = ({
           <ModalEncabezado
             icon={<FaWallet />}
             title={esEdicion ? "Editar cuenta compartida" : "Nueva cuenta compartida"}
-            description="Crea cuentas (débito, efectivo, cajita o tarjeta) para saber exactamente dónde está el dinero de la pareja."
           />
 
           <CampoGrupo as="div">

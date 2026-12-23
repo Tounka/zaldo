@@ -215,7 +215,6 @@ export const ModalDatos = ({
   isOpen,
   onClose,
   titulo = "Datos",
-  descripcion = "Carga o descarga tu información de forma masiva.",
   cargar = [],
   descargar = [],
 }) => (
@@ -223,7 +222,7 @@ export const ModalDatos = ({
     isOpen={isOpen}
     onClose={onClose}
     maxAncho="500px"
-    encabezado={<ModalEncabezado icon={<FaDatabase />} title={titulo} description={descripcion} />}
+    encabezado={<ModalEncabezado icon={<FaDatabase />} title={titulo} />}
   >
     <Contenido>
       <ListaOpciones titulo="Cargar" opciones={cargar} tipo="cargar" onClose={onClose} />

@@ -520,7 +520,9 @@ const BotonFlotante = styled(Motion.button)`
   user-select: none;
   touch-action: manipulation;
   right: 24px;
-  bottom: 24px;
+  /* Sube cuando la página muestra una barra fija abajo (index.css). */
+  bottom: calc(24px + var(--alzaAsistente, 0px));
+  transition: bottom .2s ease;
   z-index: ${Z_ASISTENTE};
   width: 56px;
   height: 56px;
@@ -541,7 +543,7 @@ const BotonFlotante = styled(Motion.button)`
 
   @media (max-width: 600px) {
     right: 16px;
-    bottom: 16px;
+    bottom: calc(16px + var(--alzaAsistente, 0px));
     width: 52px;
     height: 52px;
     ${({ $oculto }) => $oculto && css`display: none;`}

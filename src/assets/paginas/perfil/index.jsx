@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
 import { avisarBreve, confirmarAccion, confirmarEliminacion } from "../../funciones/utils/avisos";
 import { PanelPreferencias } from "./panelPreferencias";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -41,9 +42,9 @@ const ESCRITORIO = "(min-width: 960px)";
 
 const Pagina = styled.main`
     width: 100%;
-    max-width: 1200px;
+    max-width: 1560px;
     margin: 0 auto;
-    padding: 8px 0 36px;
+    padding: 0 0 20px;
     color: #25212d;
 
     /* Los controles nativos no heredan la tipografía del sistema por sí solos. */
@@ -53,46 +54,6 @@ const Pagina = styled.main`
     textarea {
         font-family: inherit;
     }
-`;
-
-const Encabezado = styled.header`
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    gap: 16px;
-    margin-bottom: 18px;
-
-    @media (max-width: 600px) {
-        align-items: start;
-        flex-direction: column;
-    }
-`;
-
-const Eyebrow = styled.span`
-    color: var(--colorMorado);
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-`;
-
-const Titulo = styled.h1`
-    margin: 2px 0 0;
-    color: var(--colorMorado);
-    font-size: 26px;
-    font-weight: 800;
-    line-height: 1.2;
-
-    @media (max-width: 500px) {
-        font-size: 21px;
-    }
-`;
-
-const Subtitulo = styled.p`
-    margin: 4px 0 0;
-    color: #666;
-    font-size: 13px;
-    line-height: 1.5;
 `;
 
 const Aviso = styled.div`
@@ -950,13 +911,7 @@ export const PaginaPerfilUx = () => {
 
     return (
         <Pagina>
-            <Encabezado>
-                <div>
-                    <Eyebrow>Cuenta y seguridad</Eyebrow>
-                    <Titulo>Mi perfil</Titulo>
-                    <Subtitulo>Administra tus datos y las formas disponibles para entrar a Zaldo.</Subtitulo>
-                </div>
-            </Encabezado>
+            <EncabezadoPagina titulo="Mi perfil" style={{ marginBottom: 16 }} />
 
             {aviso && (
                 <Aviso $error={aviso.error} role="status">
@@ -1070,9 +1025,6 @@ export const PaginaPerfilUx = () => {
                             <IconoPanel><FaCloudDownloadAlt /></IconoPanel>
                             <div>
                                 <TituloPanel>Respaldo</TituloPanel>
-                                <TextoPanel>
-                                    Descarga una copia de todo lo que hay en la nube de esta cuenta o restaura un respaldo JSON.
-                                </TextoPanel>
                             </div>
                         </CabeceraPanel>
 
@@ -1099,7 +1051,6 @@ export const PaginaPerfilUx = () => {
                                 isOpen={modalDatosAbierto}
                                 onClose={() => setModalDatosAbierto(false)}
                                 titulo="Respaldo de mi información"
-                                descripcion="Descarga una copia completa o restaura un respaldo previo en formato JSON."
                                 cargar={[
                                     {
                                         id: "cargar-respaldo",
@@ -1147,9 +1098,6 @@ export const PaginaPerfilUx = () => {
                             <IconoPanel><FaLink /></IconoPanel>
                             <div>
                                 <TituloPanel>Métodos de acceso</TituloPanel>
-                                <TextoPanel>
-                                    Puedes iniciar sesión con más de un método y conservar la misma cuenta, datos y permisos.
-                                </TextoPanel>
                             </div>
                         </CabeceraPanel>
 
@@ -1305,9 +1253,6 @@ export const PaginaPerfilUx = () => {
                             <IconoPanel><FaSlidersH /></IconoPanel>
                             <div>
                                 <TituloPanel>Preferencias</TituloPanel>
-                                <TextoPanel>
-                                    Ajusta Zaldo a tu forma de trabajar. Los cambios se guardan solos y te siguen a cualquier dispositivo.
-                                </TextoPanel>
                             </div>
                         </CabeceraPanel>
 

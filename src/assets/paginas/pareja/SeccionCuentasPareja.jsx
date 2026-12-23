@@ -65,11 +65,8 @@ export const SeccionCuentasPareja = ({
       <PanelHeader>
         <div>
           <h3>
-            <FaWallet color="var(--colorMorado)" /> ¿Dónde está el dinero? (Cuentas compartidas)
+            <FaWallet color="var(--colorMorado)" /> Cuentas compartidas
           </h3>
-          <p>
-            Crea cuentas para ubicar el dinero de la pareja, hacer ajustes de saldo y mover dinero entre ellas.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

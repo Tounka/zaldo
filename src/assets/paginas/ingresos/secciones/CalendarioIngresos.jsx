@@ -1,3 +1,4 @@
+import { FranjaCifras } from "../../../componentes/genericos/franjaCifras";
 import styled from "styled-components";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -141,7 +142,7 @@ const NombreMes = styled.span`
   color: #1a1a2e;
   font-size: 15px;
   font-weight: 800;
-  text-transform: capitalize;
+  &::first-letter { text-transform: uppercase; }
 `;
 
 const BtnHoy = styled.button`
@@ -360,7 +361,7 @@ const TituloAgenda = styled.h4`
   color: #3b3155;
   font-size: 13px;
   font-weight: 800;
-  text-transform: capitalize;
+  &::first-letter { text-transform: uppercase; }
 `;
 
 const FilaEvento = styled.div`
@@ -418,16 +419,6 @@ const Vacio = styled.p`
   color: #8b849e;
   font-size: 12px;
   font-weight: 600;
-`;
-
-const GridKpis = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-
-  @media (max-width: 760px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 `;
 
 const Kpi = styled.article`
@@ -678,7 +669,6 @@ export const CalendarioIngresos = ({ empresas = [], dataIngresos, year, uid }) =
                         <FaCalendarAlt aria-hidden="true" />
                         <div>
                             <h3>Calendario de ingresos</h3>
-                            <p>Lo cobrado, lo pendiente y lo que se espera cobrar de todos tus empleos.</p>
                         </div>
                     </TituloPanel>
                     <NavMes>
@@ -795,7 +785,6 @@ export const CalendarioIngresos = ({ empresas = [], dataIngresos, year, uid }) =
                         <FaChartLine aria-hidden="true" />
                         <div>
                             <h3>Proyección de salario {year}</h3>
-                            <p>Cobrado hasta hoy más lo que sigue según la configuración de cada empleo.</p>
                         </div>
                     </TituloPanel>
                     <Interruptor
@@ -811,32 +800,23 @@ export const CalendarioIngresos = ({ empresas = [], dataIngresos, year, uid }) =
                     </Interruptor>
                 </Encabezado>
 
-                <GridKpis>
-                    <Kpi>
-                        <span>Ingreso proyectado {year}</span>
-                        <strong>{fnFormatMoney(totalAnio)}</strong>
-                        <small>Cobrado, pendiente y por cobrar</small>
-                    </Kpi>
-                    <Kpi>
-                        <span>Ingreso mensual promedio</span>
-                        <strong>{fnFormatMoney(promedioIngreso)}</strong>
-                        <small>Meses con ingresos</small>
-                    </Kpi>
-                    <Kpi>
-                        <span>Gasto personal promedio</span>
-                        <strong>{cargandoGasto && !gasto.mesesConDatos ? "Calculando…" : fnFormatMoney(gastoMensual)}</strong>
-                        <small>
-                            {gasto.mesesConDatos
-                                ? `${fnFormatMoney(gastoDiario)} al día · ${gasto.mesesConDatos} de ${MESES_PARA_PROMEDIO} meses con datos`
-                                : "Sin gastos personales en el último año"}
-                        </small>
-                    </Kpi>
-                    <Kpi $tono={gasto.mesesConDatos ? (margen >= 0 ? "positivo" : "negativo") : undefined}>
-                        <span>Margen mensual estimado</span>
-                        <strong>{gasto.mesesConDatos ? fnFormatMoney(margen) : "—"}</strong>
-                        <small>{gasto.mesesConDatos ? "Ingreso promedio menos gasto personal" : "Marca tus gastos como personales"}</small>
-                    </Kpi>
-                </GridKpis>
+                <FranjaCifras cifras={[
+                    { etiqueta: `Ingreso proyectado ${year}`, valor: fnFormatMoney(totalAnio), detalle: "Cobrado, pendiente y por cobrar" },
+                    { etiqueta: "Ingreso mensual promedio", valor: fnFormatMoney(promedioIngreso), detalle: "Meses con ingresos" },
+                    {
+                        etiqueta: "Gasto personal promedio",
+                        valor: cargandoGasto && !gasto.mesesConDatos ? "Calculando…" : fnFormatMoney(gastoMensual),
+                        detalle: gasto.mesesConDatos
+                            ? `${fnFormatMoney(gastoDiario)} al día · ${gasto.mesesConDatos} de ${MESES_PARA_PROMEDIO} meses con datos`
+                            : "Sin gastos personales en el último año",
+                    },
+                    {
+                        etiqueta: "Margen mensual estimado",
+                        valor: gasto.mesesConDatos ? fnFormatMoney(margen) : "—",
+                        detalle: gasto.mesesConDatos ? "Ingreso promedio menos gasto personal" : "Marca tus gastos como personales",
+                        tono: gasto.mesesConDatos ? (margen >= 0 ? "bien" : "mal") : undefined,
+                    },
+                ]} />
 
                 <GraficaWrap>
                     <ResponsiveContainer width="100%" height="100%">

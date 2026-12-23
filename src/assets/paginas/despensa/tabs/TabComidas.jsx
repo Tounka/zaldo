@@ -13,6 +13,7 @@ import {
     FaFire,
     FaCheck,
 } from "react-icons/fa";
+import { fechaDiaMes } from "../../../funciones/utils/fechas";
 import { toFechaKey, obtenerMesKey } from "../../../funciones/firebase/despensa";
 import { ModalRegistrarComida } from "../modales/ModalRegistrarComida";
 import { ModalGestionAlimentosConstantes } from "../modales/ModalGestionAlimentosConstantes";
@@ -155,7 +156,6 @@ const HeroTextos = styled.div`
   span.label-dia {
     font-size: 12px;
     font-weight: 700;
-    text-transform: uppercase;
     letter-spacing: 0.6px;
     color: rgba(255, 255, 255, 0.7);
   }
@@ -620,7 +620,7 @@ const FilaDiaHistorial = styled.div`
   }
 `;
 
-const formatMoney = (n) => `$${Number(n || 0).toFixed(2)}`;
+const formatMoney = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
 export const TabComidas = ({
     catalogo,
@@ -1002,7 +1002,7 @@ export const TabComidas = ({
                                 onClick={() => setFechaSeleccionada(dia.fechaKey)}
                             >
                                 <div className="dia-info">
-                                    <strong>{dia.fechaKey === hoyKey ? "Hoy" : dia.fechaKey}</strong>
+                                    <strong>{dia.fechaKey === hoyKey ? "Hoy" : fechaDiaMes(dia.fechaKey)}</strong>
                                     <span className="conteo">({dia.count} {dia.count === 1 ? "comida" : "comidas"})</span>
                                 </div>
                                 <span className="dia-total">{formatMoney(dia.total)}</span>

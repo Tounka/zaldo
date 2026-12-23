@@ -596,11 +596,6 @@ export const SelectorCuentaAhorro = ({
                     <ModalEncabezado
                         icon={<FaUsers />}
                         title={perfilEditando ? "Editar cuenta de ahorro" : "Nueva cuenta de ahorro"}
-                        description={
-                            perfilEditando
-                                ? "Actualiza el nombre o la nota de esta cuenta."
-                                : "Lleva un registro independiente de ahorros (por ejemplo, para tu abuela o un fondo aparte)."
-                        }
                     />
                 }
             >

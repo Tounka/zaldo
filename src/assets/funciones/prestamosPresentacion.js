@@ -1,4 +1,5 @@
 import { formatFechaLegible } from "./prestamosCalculos";
+import { fechaLocalISO } from "./utils/fechas";
 
 export const obtenerTipoPrestamo = (prestamo) => {
     if (prestamo.tipoPeriodicidad === "fechas_especificas") return "Fecha única";
@@ -61,4 +62,36 @@ export const obtenerFechaProximoPago = (prestamo) => {
 export const obtenerProximoPago = (prestamo) => {
     const fecha = obtenerFechaProximoPago(prestamo);
     return fecha ? formatFechaLegible(fecha) : "Por acordar";
+};
+
+/* Quién debe pagar y cuándo, del más atrasado al más lejano. */
+export const construirRecordatoriosCobro = (prestamos = []) => {
+    const hoy = new Date(`${fechaLocalISO()}T12:00:00`);
+
+    return prestamos.flatMap((p) => {
+        const saldo = calcularSaldoPrestamo(p).pendiente;
+        if (saldo <= 0) return [];
+
+        // Misma fecha que muestra la tabla (quincenal, cada N días o fecha única)
+        const fechaProx = obtenerFechaProximoPago(p);
+        if (!fechaProx) return [];
+
+        const cuota = Number(p.abonoTeorico || 0);
+        const fecha = fechaLocalISO(fechaProx);
+        return [{
+            prestamo: p,
+            titulo: p.nombre,
+            fecha,
+            montoSugerido: p.tipoPeriodicidad === "fechas_especificas" ? (cuota || saldo) : Math.min(cuota || saldo, saldo),
+            // Negativo = vencido hace N días.
+            dias: Math.round((new Date(`${fecha}T12:00:00`) - hoy) / 86400000),
+        }];
+    }).sort((a, b) => a.fecha.localeCompare(b.fecha));
+};
+
+export const calcularSaldoPrestamo = (prestamo = {}) => {
+    const total = Number(prestamo.montoPrestado || 0) + Number(prestamo.interesEstimado || 0);
+    const cobrado = (prestamo.pagos || []).reduce((acc, pago) => acc + Number(pago.monto || 0), 0);
+    const pendiente = Math.max(0, total - cobrado);
+    return { total, cobrado, pendiente, liquidado: pendiente <= 0 && cobrado > 0 };
 };

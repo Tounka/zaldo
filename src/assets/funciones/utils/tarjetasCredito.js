@@ -60,3 +60,21 @@ export const obtenerEstadoPagoTarjeta = (cuenta, fecha = new Date()) => {
 
   return { periodo, pagada, tono: "al-corriente", etiqueta: `Vence el día ${fechaLimite.getDate()}`, color: "#2563eb" };
 };
+
+/*
+ * Siguiente límite de pago de una tarjeta con deuda, con el mismo criterio que
+ * obtenerEstadoPagoTarjeta: si el mes no está marcado como pagado y la fecha ya
+ * pasó, queda vencido (días negativos). `null` si no debe o no tiene fecha.
+ */
+export const obtenerProximoPagoTarjeta = (cuenta, fecha = new Date()) => {
+  const saldoTotal = Number(cuenta?.saldoALaFecha || 0) + Number(cuenta?.saldoALaFechaMSI || 0);
+  const diaLimite = Number(cuenta?.fechaLimiteDePago);
+  if (cuenta?.tipoDeCuenta !== "credito" || saldoTotal >= 0 || !(diaLimite >= 1 && diaLimite <= 31)) return null;
+
+  const pagada = cuenta?.periodoPagoMarcado === obtenerPeriodoActual(fecha);
+  const mes = new Date(fecha.getFullYear(), fecha.getMonth() + (pagada ? 1 : 0), 1);
+  const limite = fechaConDiaDelMes(mes, diaLimite);
+  const inicio = (dia) => new Date(dia.getFullYear(), dia.getMonth(), dia.getDate()).getTime();
+
+  return { saldo: -saldoTotal, dias: Math.round((inicio(limite) - inicio(fecha)) / 86400000) };
+};

@@ -14,6 +14,7 @@ import {
     FaPrint,
 } from "react-icons/fa";
 import { fnFormatMoney, formatFechaLegible } from "../../funciones/prestamosCalculos";
+import { describirDias, fechaDiaMes } from "../../funciones/utils/fechas";
 import { eliminarPagoDePrestamo, eliminarPrestamoPermanente } from "../../funciones/firebase/prestamos";
 import { ModalComprobantePago } from "./modalComprobantePago";
 import Swal from "sweetalert2";
@@ -473,115 +474,104 @@ const HistorialTabla = styled.div`
 /* ================= RENGLÓN DE LISTA (vista principal) ================= */
 
 /*
- * Un renglón por préstamo: quién, cuánto lleva abonado, cuánto falta y la
- * acción de cobrar. Sustituye a la tabla de 8 columnas, que en casi cualquier
- * pantalla obligaba a desplazarse de lado. En móvil se apila como tarjeta.
+ * Un renglón por préstamo: quién, qué toca cobrar y cuándo, cuánto lleva
+ * abonado y cuánto falta. CabeceraLista comparte la rejilla en escritorio; en
+ * celular el renglón queda en dos líneas y lo demás se abre con la flecha.
  */
+const COLUMNAS_LISTA = "minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 1.2fr) minmax(104px, .7fr) 224px";
+const MEDIA_COMPACTA = "@media (max-width: 860px)";
+
+export const CabeceraLista = styled.div`
+  display: grid;
+  grid-template-columns: ${COLUMNAS_LISTA};
+  gap: 16px;
+  padding: 9px 18px;
+  border-bottom: 2px solid rgba(83, 59, 143, .12);
+  background: rgba(83, 59, 143, .06);
+  color: var(--colorMorado);
+  font-size: 12.5px;
+  font-weight: 700;
+
+  span:nth-child(4) { text-align: right; }
+
+  ${MEDIA_COMPACTA} { display: none; }
+`;
+
 const FilaLista = styled.article`
-  animation: ${fadeIn} 0.25s ease;
-  border-bottom: 1px solid rgba(83, 59, 143, 0.08);
-  background: ${({ $seleccionado }) => ($seleccionado ? "#f7f3ff" : "#ffffff")};
+  border-bottom: 1px solid rgba(83, 59, 143, .1);
+  background: ${({ $seleccionado }) => ($seleccionado ? "#f2effd" : "#ffffff")};
   transition: background .15s ease;
 
   &:last-child { border-bottom: none; }
-  &:hover { background: #fcfaff; }
 `;
 
 const RejillaLista = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(120px, 0.8fr) auto;
-  grid-template-areas: "quien avance saldo acciones";
+  grid-template-columns: ${COLUMNAS_LISTA};
+  grid-template-areas: "quien toca avance saldo acciones";
   align-items: center;
-  gap: 18px;
-  padding: 14px 18px;
+  gap: 16px;
+  padding: 11px 18px;
 
-  @media (max-width: 760px) {
+  ${MEDIA_COMPACTA} {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "quien saldo"
       "avance avance"
-      "acciones acciones";
-    gap: 12px;
-    padding: 14px;
+      "toca acciones";
+    gap: 8px 12px;
+    padding: 12px 14px;
   }
+`;
+
+const Dato = styled.div`
+  grid-area: ${({ $area }) => $area};
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  strong {
+    color: #211b38;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  small { color: #6c627e; font-size: 12.5px; }
 `;
 
 const ZonaQuien = styled.div`
   grid-area: quien;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
+  gap: 11px;
 `;
 
-const Avatar = styled.span`
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  background: ${({ $tono }) => `hsl(${$tono} 70% 94%)`};
-  color: ${({ $tono }) => `hsl(${$tono} 45% 36%)`};
-  font-size: 14px;
-  font-weight: 850;
-  letter-spacing: -0.02em;
+const ZonaSaldo = styled(Dato)`
+  align-items: flex-end;
+  text-align: right;
+
+  strong { color: ${({ $pagado }) => ($pagado ? "var(--colorVerde)" : "#211b38")}; font-size: 16px; white-space: nowrap; }
+  small { display: none; }
+
+  ${MEDIA_COMPACTA} { small { display: block; } }
 `;
 
-const TextoQuien = styled.div`
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-
-  strong {
-    color: #24202d;
-    font-size: 14px;
-    font-weight: 850;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  span {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: #8b8492;
-    font-size: 11.5px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`;
-
-const ZonaAvance = styled.div`
-  grid-area: avance;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-
-  > div:first-child {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    color: #6f6680;
-    font-size: 11.5px;
-    font-weight: 600;
-  }
-
-  b {
-    color: #248657;
-    font-weight: 800;
-  }
+const Cuando = styled.span`
+  color: ${({ $tono }) => ({ vencido: "var(--colorRojo)", hoy: "#92610a" }[$tono] || "#6c627e")};
+  font-size: 12.5px;
+  font-weight: ${({ $tono }) => ($tono === "vencido" || $tono === "hoy" ? 700 : 400)};
 `;
 
 const PistaAvance = styled.div`
-  height: 7px;
+  height: 6px;
+  margin-bottom: 4px;
   border-radius: 999px;
-  background: #eee9f8;
+  background: #e9e3f7;
   overflow: hidden;
 
   span {
@@ -589,36 +579,8 @@ const PistaAvance = styled.div`
     height: 100%;
     width: ${({ $porcentaje }) => `${Math.min(100, Math.max(0, $porcentaje))}%`};
     border-radius: inherit;
-    background: ${({ $pagado }) => ($pagado
-      ? "linear-gradient(90deg, #34c27a, #248657)"
-      : "linear-gradient(90deg, #8e6dd4, #533b8f)")};
-    transition: width .6s cubic-bezier(.16, 1, .3, 1);
-  }
-`;
-
-const ZonaSaldo = styled.div`
-  grid-area: saldo;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  text-align: right;
-
-  small {
-    color: #8b8492;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .04em;
-    text-transform: uppercase;
-  }
-
-  strong {
-    color: ${({ $pagado }) => ($pagado ? "#248657" : "#2d2450")};
-    font-size: 18px;
-    font-weight: 850;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    background: ${({ $pagado }) => ($pagado ? "var(--colorVerde)" : "var(--colorMorado)")};
+    transition: width .5s cubic-bezier(.16, 1, .3, 1);
   }
 `;
 
@@ -627,77 +589,76 @@ const ZonaAcciones = styled.div`
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
-
-  @media (max-width: 760px) {
-    justify-content: stretch;
-
-    > button:first-child { flex: 1; }
-  }
+  gap: 5px;
 `;
 
+const soloAmplio = `${MEDIA_COMPACTA} { display: none; }`;
+
 const BtnCobrarLista = styled.button`
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
   padding: 0 14px;
-  border: none;
+  border: 1px solid ${({ $pagado }) => ($pagado ? "rgba(83, 59, 143, .25)" : "var(--colorMorado)")};
   border-radius: 10px;
-  background: ${({ $pagado }) => ($pagado ? "#eef7f1" : "#28a745")};
-  color: ${({ $pagado }) => ($pagado ? "#248657" : "#ffffff")};
-  font-size: 12px;
-  font-weight: 850;
+  background: ${({ $pagado }) => ($pagado ? "#fff" : "var(--colorMorado)")};
+  color: ${({ $pagado }) => ($pagado ? "var(--colorMorado)" : "#fff")};
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: ${({ $pagado }) => ($pagado ? "none" : "0 4px 10px rgba(40, 167, 69, .2)")};
-  transition: transform .15s ease, background .15s ease;
+  transition: background .15s ease;
 
-  &:hover { transform: translateY(-1px); background: ${({ $pagado }) => ($pagado ? "#e2f2e8" : "#218838")}; }
-  &:focus-visible { outline: 2px solid #28a745; outline-offset: 2px; }
+  svg { font-size: 10px; }
+  &:hover { background: ${({ $pagado }) => ($pagado ? "#f2effd" : "#432d79")}; }
+  &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: 2px; }
+
+  ${MEDIA_COMPACTA} { min-height: 38px; }
 `;
 
 const BtnIconoLista = styled.button`
-  min-width: 36px;
-  height: 36px;
+  min-width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 0 9px;
-  border: 1px solid rgba(83, 59, 143, .16);
+  padding: 0 8px;
+  border: 1px solid ${({ $activo }) => ($activo ? "var(--colorMorado)" : "transparent")};
   border-radius: 10px;
-  background: ${({ $activo }) => ($activo ? "rgba(83, 59, 143, .08)" : "#ffffff")};
-  color: ${({ $danger }) => ($danger ? "#dc3545" : "#6c6378")};
-  font-size: 11px;
-  font-weight: 800;
+  background: ${({ $activo }) => ($activo ? "#f2effd" : "transparent")};
+  color: ${({ $danger }) => ($danger ? "var(--colorRojo)" : "#5f5573")};
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
   cursor: pointer;
 
-  &:hover {
-    border-color: ${({ $danger }) => ($danger ? "#dc3545" : "var(--colorMorado)")};
-    color: ${({ $danger }) => ($danger ? "#dc3545" : "var(--colorMorado)")};
-  }
-
+  &:hover { background: ${({ $danger }) => ($danger ? "#fdeff0" : "#f2effd")}; }
   &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: 2px; }
+
+  ${MEDIA_COMPACTA} { min-width: 42px; height: 38px; }
+  ${({ $soloAmplio }) => $soloAmplio && soloAmplio}
 `;
 
-const HistorialLista = styled.div`
-  padding: 0 18px 14px 70px;
+const DetalleLista = styled.div`
+  padding: 0 18px 12px;
 
-  @media (max-width: 760px) {
-    padding: 0 14px 14px;
-  }
+  > p { margin: 0 0 8px; color: #5f5573; font-size: 13px; }
+
+  ${MEDIA_COMPACTA} { padding: 0 14px 12px; }
 `;
 
-const tonoDeNombre = (nombre = "") => Array.from(nombre).reduce((acc, letra) => (acc * 31 + letra.charCodeAt(0)) % 360, 7);
+const AccionesDetalle = styled.div`
+  display: none;
+  gap: 8px;
+  padding-top: 8px;
 
-const inicialesDe = (nombre = "") => nombre
-  .trim()
-  .split(/\s+/)
-  .filter(Boolean)
-  .slice(0, 2)
-  .map((parte) => parte[0]?.toUpperCase())
-  .join("") || "?";
+  ${MEDIA_COMPACTA} { display: flex; }
+
+  button { flex: 1; border-color: rgba(83, 59, 143, .2); }
+`;
 
 export const CardNotaDeuda = ({
     prestamo,
@@ -714,6 +675,7 @@ export const CardNotaDeuda = ({
     modoLista = false,
     tipoLabel = "",
     proximoPago = "",
+    recordatorio = null,
 }) => {
     const [mostrarHistorial, setMostrarHistorial] = useState(false);
     const [comprobanteSeleccionado, setComprobanteSeleccionado] = useState(null);
@@ -853,11 +815,13 @@ export const CardNotaDeuda = ({
     );
 
     if (modoLista) {
+        const cuando = recordatorio ? describirDias(recordatorio.dias) : null;
+
         return (
             <FilaLista $seleccionado={seleccionado}>
                 <RejillaLista>
                     <ZonaQuien>
-                        {esAdmin && (
+                        {onToggleSeleccion && (
                             <CheckNotaTabla
                                 type="checkbox"
                                 checked={seleccionado}
@@ -865,33 +829,37 @@ export const CardNotaDeuda = ({
                                 aria-label={`Seleccionar préstamo de ${prestamo.nombre}`}
                             />
                         )}
-                        <Avatar $tono={tonoDeNombre(prestamo.nombre)} aria-hidden="true">
-                            {inicialesDe(prestamo.nombre)}
-                        </Avatar>
-                        <TextoQuien>
+                        <Dato>
                             <strong>{prestamo.nombre}</strong>
-                            <span>
-                                <FaClock aria-hidden="true" />
-                                {esPagado ? `${etiquetaTipo} · liquidada` : `${etiquetaTipo} · ${proximoPago || "Por acordar"}`}
-                            </span>
-                        </TextoQuien>
+                            <small>{etiquetaTipo}</small>
+                        </Dato>
                     </ZonaQuien>
 
-                    <ZonaAvance>
-                        <div>
-                            <span>Abonado <b>{fnFormatMoney(totalPagado)}</b> de {fnFormatMoney(totalConInteres)}</span>
-                            <span>{Math.round(Math.min(100, porcentaje))}%</span>
-                        </div>
-                        <PistaAvance $porcentaje={porcentaje} $pagado={esPagado}><span /></PistaAvance>
-                    </ZonaAvance>
+                    <Dato $area="toca">
+                        {recordatorio ? (
+                            <>
+                                <strong>{fnFormatMoney(recordatorio.montoSugerido)}</strong>
+                                <Cuando $tono={cuando.tono} title={formatFechaLegible(recordatorio.fecha)}>
+                                    {cuando.texto} · {fechaDiaMes(recordatorio.fecha)}
+                                </Cuando>
+                            </>
+                        ) : (
+                            <small>{esPagado ? "Ya terminó de pagar" : "Sin fecha acordada"}</small>
+                        )}
+                    </Dato>
 
-                    <ZonaSaldo $pagado={esPagado}>
-                        <small>{esPagado ? "Liquidada" : "Por cobrar"}</small>
-                        <strong>{esPagado ? <FaCheckCircle aria-label="Liquidada" /> : fnFormatMoney(saldoRestante)}</strong>
+                    <Dato $area="avance">
+                        <PistaAvance $porcentaje={porcentaje} $pagado={esPagado}><span /></PistaAvance>
+                        <small>Abonó {fnFormatMoney(totalPagado)} de {fnFormatMoney(totalConInteres)}</small>
+                    </Dato>
+
+                    <ZonaSaldo $area="saldo" $pagado={esPagado}>
+                        <strong>{esPagado ? "Liquidado" : fnFormatMoney(saldoRestante)}</strong>
+                        {!esPagado && <small>falta</small>}
                     </ZonaSaldo>
 
                     <ZonaAcciones>
-                        <BtnCobrarLista type="button" $pagado={esPagado} onClick={() => onAbrirAbono?.(prestamo)} title="Registrar un abono">
+                        <BtnCobrarLista type="button" $pagado={esPagado} onClick={() => onAbrirAbono?.(prestamo, recordatorio)} title="Registrar un abono">
                             <FaPlus aria-hidden="true" /> {esPagado ? "Abono" : "Cobrar"}
                         </BtnCobrarLista>
                         <BtnIconoLista
@@ -902,15 +870,14 @@ export const CardNotaDeuda = ({
                             aria-expanded={mostrarHistorial}
                             aria-label={`Historial de abonos (${pagos.length})`}
                         >
-                            <FaCoins aria-hidden="true" /> {pagos.length}
-                            {mostrarHistorial ? <FaChevronUp aria-hidden="true" /> : <FaChevronDown aria-hidden="true" />}
+                            {pagos.length} {mostrarHistorial ? <FaChevronUp aria-hidden="true" /> : <FaChevronDown aria-hidden="true" />}
                         </BtnIconoLista>
                         {esAdmin && (
                             <>
-                                <BtnIconoLista type="button" onClick={() => onEditarNota?.(prestamo)} title="Editar préstamo" aria-label="Editar préstamo">
+                                <BtnIconoLista type="button" $soloAmplio onClick={() => onEditarNota?.(prestamo)} title="Editar préstamo" aria-label="Editar préstamo">
                                     <FaEdit aria-hidden="true" />
                                 </BtnIconoLista>
-                                <BtnIconoLista type="button" $danger onClick={handleEliminarNota} title="Archivar préstamo" aria-label="Archivar préstamo">
+                                <BtnIconoLista type="button" $soloAmplio $danger onClick={handleEliminarNota} title="Archivar préstamo" aria-label="Archivar préstamo">
                                     <FaTrash aria-hidden="true" />
                                 </BtnIconoLista>
                             </>
@@ -918,7 +885,22 @@ export const CardNotaDeuda = ({
                     </ZonaAcciones>
                 </RejillaLista>
 
-                {mostrarHistorial && <HistorialLista>{historialTabla}</HistorialLista>}
+                {mostrarHistorial && (
+                    <DetalleLista>
+                        {prestamo.notas && <p>{prestamo.notas}</p>}
+                        {historialTabla}
+                        {esAdmin && (
+                            <AccionesDetalle>
+                                <BtnIconoLista type="button" onClick={() => onEditarNota?.(prestamo)}>
+                                    <FaEdit aria-hidden="true" /> Editar
+                                </BtnIconoLista>
+                                <BtnIconoLista type="button" $danger onClick={handleEliminarNota}>
+                                    <FaTrash aria-hidden="true" /> Archivar
+                                </BtnIconoLista>
+                            </AccionesDetalle>
+                        )}
+                    </DetalleLista>
+                )}
 
                 <ModalComprobantePago
                     isOpen={!!comprobanteSeleccionado}

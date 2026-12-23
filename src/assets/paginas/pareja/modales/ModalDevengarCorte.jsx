@@ -122,7 +122,7 @@ export const ModalDevengarCorte = ({
           <ModalEncabezado
             icon={<FaCreditCard />}
             title={`Devengar corte · ${corte?.etiqueta || ""}`}
-            description="Aplica tu parte proporcional de los gastos compartidos en tu tarjeta o cuenta de Zaldo."
+            ayuda="Aplica tu parte proporcional de los gastos compartidos en tu tarjeta o cuenta de Zaldo."
             tone="primary"
           />
 

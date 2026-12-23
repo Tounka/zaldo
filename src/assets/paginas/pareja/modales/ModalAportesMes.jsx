@@ -113,7 +113,6 @@ export const ModalAportesMes = ({
         <ModalEncabezado
           icon={<FaUsers />}
           title={`Aportes de ${resumen.etiqueta}`}
-          description="Revisa cuánto lleva aportado cada persona en el mes, qué tanto falta de su meta y el historial de depósitos."
           tone="primary"
         >
           {onCambiarPeriodo && (

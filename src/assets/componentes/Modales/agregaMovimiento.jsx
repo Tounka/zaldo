@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { SelectVisual } from "../genericos/SelectVisual";
 import { avisarError } from "../../funciones/utils/avisos";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../stores/useAppStore";
@@ -568,14 +569,14 @@ const MontoHeroInputWrapper = styled.div`
   scroll-margin-bottom: 60px;
 
   &:focus-within {
-    border-color: #6366f1;
-    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+    border-color: #533b8f;
+    box-shadow: 0 0 0 4px rgba(83, 59, 143, 0.15);
   }
 
   span.moneda {
     font-size: 24px;
     font-weight: 800;
-    color: #6366f1;
+    color: #533b8f;
   }
 
   input {
@@ -615,11 +616,9 @@ const EtiquetaCampo = styled.span`
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #64748b;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 `;
 
 /* ── Selector de fecha: hoy por defecto, con atajos ── */
@@ -633,17 +632,17 @@ const FilaFecha = styled.div`
 
 const ChipFecha = styled.button`
   padding: 6px 11px;
-  border: 1px solid ${({ $activo }) => ($activo ? "#6366f1" : "#cbd5e1")};
+  border: 1px solid ${({ $activo }) => ($activo ? "#533b8f" : "#cbd5e1")};
   border-radius: 999px;
-  background: ${({ $activo }) => ($activo ? "#eef2ff" : "#ffffff")};
-  color: ${({ $activo }) => ($activo ? "#4338ca" : "#64748b")};
+  background: ${({ $activo }) => ($activo ? "#f2effd" : "#ffffff")};
+  color: ${({ $activo }) => ($activo ? "#432d79" : "#64748b")};
   font: inherit;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
 
-  &:hover { border-color: #6366f1; }
+  &:hover { border-color: #533b8f; }
 `;
 
 const InputFecha = styled.input`
@@ -660,9 +659,9 @@ const InputFecha = styled.input`
   outline: none;
 
   &:focus {
-    border-color: #6366f1;
+    border-color: #533b8f;
     background: #fff;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
   }
 `;
 
@@ -680,13 +679,13 @@ const InputConIcono = styled.div`
   transition: all 0.2s ease;
 
   &:focus-within {
-    border-color: #6366f1;
+    border-color: #533b8f;
     background: #ffffff;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
   }
 
   svg {
-    color: #6366f1;
+    color: #533b8f;
     font-size: 14px;
     flex-shrink: 0;
   }
@@ -799,17 +798,14 @@ const PanelParejaInline = styled.div`
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 10px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #9d174d;
+    font-size: 13px;
+    font-weight: 600;
+    color: #211b38;
   }
 
-  select,
   input {
     width: 100%;
-    height: 36px;
+    height: 40px;
     padding: 0 10px;
     border: 1px solid #f9a8d4;
     border-radius: 9px;
@@ -1014,17 +1010,17 @@ const PillMSI = styled.button`
   justify-content: center;
   gap: 6px;
   height: 38px;
-  border: 1px solid ${({ $activo }) => ($activo ? "#6366f1" : "#cbd5e1")};
+  border: 1px solid ${({ $activo }) => ($activo ? "#533b8f" : "#cbd5e1")};
   border-radius: 9px;
   background: ${({ $activo }) => ($activo ? "#ede9fe" : "#ffffff")};
-  color: ${({ $activo }) => ($activo ? "#4338ca" : "#475569")};
+  color: ${({ $activo }) => ($activo ? "#432d79" : "#475569")};
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.15s ease;
 
   &:hover {
-    border-color: #6366f1;
+    border-color: #533b8f;
   }
 `;
 
@@ -1037,18 +1033,18 @@ const BtnSubmitModerno = styled.button`
   gap: 8px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #533b8f 0%, #432d79 100%);
   color: #ffffff;
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 14px rgba(83, 59, 143, 0.35);
   transition: all 0.15s ease;
   margin-top: 4px;
 
   &:hover {
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
+    box-shadow: 0 6px 18px rgba(83, 59, 143, 0.45);
   }
 
   &:disabled {
@@ -1331,14 +1327,13 @@ export const ModalAgregarMovimiento = () => {
           <ModalEncabezado
             icon={<FaWallet />}
             title="Selecciona una cuenta"
-            description="Elige la cuenta donde quieres registrar este movimiento."
             badge="Paso 1 de 2"
           />
         ) : soloParejaSinCuenta ? (
           <ModalEncabezado
             icon={<FaHeart />}
             title="Gasto en pareja (sin cuenta)"
-            description="Se anota solo en tu espacio de pareja, sin asociar ni descontar cuentas de Zaldo."
+            ayuda="Se anota solo en tu espacio de pareja, sin asociar ni descontar cuentas de Zaldo."
             badge="Sin cuenta"
             onBack={() => {
               setSoloParejaSinCuenta(false);
@@ -1349,8 +1344,7 @@ export const ModalAgregarMovimiento = () => {
         ) : (
           <ModalEncabezado
             icon={<FaDollarSign />}
-            title="Nuevo Movimiento"
-            description="Captura el monto, categoría y fecha de tu movimiento."
+            title="Nuevo movimiento"
             badge="Paso 2 de 2"
             onBack={() => setCuentaSeleccionada(null)}
             backLabel="Regresar al paso 1"
@@ -1925,7 +1919,8 @@ const FormularioContenido = ({
 
               <label>
                 Cómo se reparte en pareja
-                <select
+                <SelectVisual
+                  aria-label="Cómo se reparte en pareja"
                   value={values.tipoRepartoPareja}
                   onChange={(e) => setFieldValue("tipoRepartoPareja", e.target.value)}
                 >
@@ -1933,7 +1928,7 @@ const FormularioContenido = ({
                   <option value={REGLAS_REPARTO.PROPORCIONAL}>Proporcional a sus aportes</option>
                   <option value={REGLAS_REPARTO.PORCENTAJE}>Porcentaje manual</option>
                   <option value={REGLAS_REPARTO.MONTO}>Montos exactos</option>
-                </select>
+                </SelectVisual>
               </label>
 
               {values.tipoRepartoPareja === REGLAS_REPARTO.PORCENTAJE && miembrosPareja.length === 2 && (

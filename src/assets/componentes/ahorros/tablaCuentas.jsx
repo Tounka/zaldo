@@ -45,7 +45,7 @@ const Thead = styled.thead`
 `;
 
 const Th = styled.th`
-  padding: 10px 12px;
+  padding: 10px 8px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
@@ -95,7 +95,7 @@ const GripIcon = styled(FaGripVertical)`
 `;
 
 const Td = styled.td`
-  padding: 6px 8px;
+  padding: 6px 5px;
   border-bottom: 1px solid rgba(83, 59, 143, 0.06);
   vertical-align: middle;
 `;
@@ -255,7 +255,7 @@ const InputEditable = styled.input`
   width: 100%;
   border: 1px solid transparent;
   border-radius: 6px;
-  padding: 7px 10px;
+  padding: 7px ${({ $isMonto }) => ($isMonto ? 4 : 10)}px;
   font-size: 13.5px;
   font-weight: ${({ $isMonto }) => ($isMonto ? 600 : 400)};
   color: #1a1a2e;
@@ -263,6 +263,10 @@ const InputEditable = styled.input`
   text-align: ${({ $align }) => $align || "left"};
   font-family: ${({ $isMonto }) => ($isMonto ? "'SF Mono', 'Fira Code', monospace" : "inherit")};
   transition: border-color 0.15s ease, background 0.15s ease;
+
+  /* Sin flechas: le quitaban el lugar a los centavos. */
+  appearance: textfield;
+  &::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
   &:focus {
     outline: none;
@@ -358,8 +362,9 @@ const FilaTotal = styled.tr`
   background: rgba(83, 59, 143, 0.06);
 
   td {
-    padding: 12px 10px;
+    padding: 12px 6px;
     font-size: 13px;
+    white-space: nowrap;
     font-weight: 700;
     color: var(--colorMorado);
     border-top: 2px solid rgba(83, 59, 143, 0.15);
