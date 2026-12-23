@@ -218,26 +218,26 @@ VITE_FIREBASE_APP_ID=...
 
 ```bash
 # Instalar dependencias
-npm install
+bun install
 
 # Iniciar servidor de desarrollo
-npm run dev
+bun run dev
 
 # Build de producción
-npm run build
+bun run build
 
 # Preview del build
-npm run preview
+bun run preview
 
 # Lint
-npm run lint
+bun run lint
 ```
 
 ---
 
 ## 🌐 Deploy
 
-La app está desplegada en **Netlify**, que construye con `npm run build` y publica
+La app está desplegada en **Netlify**, que construye con `bun run build` y publica
 la carpeta `dist/`. El archivo `public/_redirects` envía todas las rutas a
 `index.html` para que el enrutado de React funcione al recargar la página.
 
