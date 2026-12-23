@@ -26,15 +26,19 @@ import {
   FaExchangeAlt,
   FaThLarge,
   FaHeart,
+  FaEyeSlash,
+  FaPiggyBank,
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { registrarMovimiento } from "../../funciones/registrarMovimientos";
+import { festejarTopo } from "../../stores/useTopoStore";
 import {
+  CATEGORIAS_INTERNAS_PAREJA,
   ORIGENES_PAGO_PAREJA,
   REGLAS_REPARTO,
-  TIPOS_MOVIMIENTO_PAREJA,
   calcularVistaPreviaRepartoPareja,
-  extraerPeriodoDeFechaISO,
+  construirGastoParejaPayload,
+  filtrarCategoriasGastoPareja,
   obtenerMiembrosNormalizados,
   redondearCentavos,
 } from "../../funciones/parejaCalculos";
@@ -290,6 +294,78 @@ const BotonAccionCuenta = styled.button`
   &:focus-visible {
     outline: 2px solid var(--colorMorado);
     outline-offset: 2px;
+  }
+`;
+
+const BotonParejaSinCuenta = styled.button`
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1.5px dashed #f472b6;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fdf2f8 0%, #fff1f2 100%);
+  color: #9d174d;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: #db2777;
+    background: #fce7f3;
+    transform: translateY(-1px);
+  }
+
+  .izq {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .icono {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: #fbcfe8;
+    color: #9d174d;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    font-size: 13px;
+  }
+
+  .texto {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+
+    strong {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #831843;
+    }
+
+    span {
+      font-size: 11px;
+      font-weight: 600;
+      color: #9d174d;
+    }
+  }
+
+  .badge {
+    flex-shrink: 0;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #f9a8d4;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #9d174d;
   }
 `;
 
@@ -756,6 +832,106 @@ const ResumenParejaInline = styled.div`
   color: #831843;
 `;
 
+const BannerSoloPareja = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #f9a8d4;
+  background: #fdf2f8;
+  color: #831843;
+  font-size: 12px;
+
+  .info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    line-height: 1.3;
+
+    svg {
+      flex-shrink: 0;
+      color: #db2777;
+    }
+  }
+
+  button {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border: 1px solid #f472b6;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #9d174d;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+
+    &:hover {
+      background: #fce7f3;
+    }
+  }
+`;
+
+const GrupoPillsOrigenPareja = styled.div`
+  display: grid;
+  grid-template-columns: repeat(${({ $cols = 2 }) => $cols}, minmax(0, 1fr));
+  gap: 6px;
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const PillOrigenPareja = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid ${({ $activo }) => ($activo ? "#db2777" : "#f9a8d4")};
+  border-radius: 9px;
+  background: ${({ $activo }) => ($activo ? "#db2777" : "#ffffff")};
+  color: ${({ $activo }) => ($activo ? "#ffffff" : "#831843")};
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    border-color: #be185d;
+  }
+`;
+
+const CheckboxSinCuentaPareja = styled.label`
+  display: flex;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px dashed #f472b6;
+  color: #831843 !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  cursor: pointer;
+
+  input {
+    width: 15px !important;
+    height: 15px !important;
+    margin: 0;
+    accent-color: #db2777;
+    flex-shrink: 0;
+  }
+`;
+
 const InfoPersonal = styled.div`
   display: flex;
   flex-direction: column;
@@ -932,6 +1108,7 @@ export const ModalAgregarMovimiento = () => {
   } = useModalStore();
 
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState(null);
+  const [soloParejaSinCuenta, setSoloParejaSinCuenta] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const cuentasElegibles = useMemo(
     () => Array.isArray(cuentasParaMovimiento)
@@ -949,8 +1126,11 @@ export const ModalAgregarMovimiento = () => {
   useEffect(() => {
     if (!isOpenAgregarMovimiento) {
       setCuentaSeleccionada(null);
+      setSoloParejaSinCuenta(false);
       return;
     }
+
+    setSoloParejaSinCuenta(false);
 
     if (cuentaParaMovimiento) {
       setCuentaSeleccionada(cuentaParaMovimiento);
@@ -975,18 +1155,27 @@ export const ModalAgregarMovimiento = () => {
 
   const onClose = () => {
     setCuentaSeleccionada(null);
+    setSoloParejaSinCuenta(false);
     cerrarAgregarMovimiento();
   };
 
   const validateForm = (values) => {
     const errors = {};
-    if (validarCampoRequerido(values.monto).error) errors.monto = "El monto es obligatorio";
+    if (validarCampoRequerido(values.monto).error) {
+      errors.monto = "El monto es obligatorio";
+    } else if (soloParejaSinCuenta && redondearCentavos(values.monto) <= 0) {
+      errors.monto = "Ingresa un monto mayor a cero";
+    }
     return errors;
   };
 
   const miembrosPareja = useMemo(
     () => (parejaActiva ? obtenerMiembrosNormalizados(parejaActiva) : []),
     [parejaActiva]
+  );
+  const otroMiembroPareja = useMemo(
+    () => miembrosPareja.find((m) => m.uid !== usuario?.uid) || null,
+    [miembrosPareja, usuario?.uid]
   );
 
   const initialValues = {
@@ -998,6 +1187,7 @@ export const ModalAgregarMovimiento = () => {
     esPersonal: Boolean(preferencias.gastoPersonalPorDefecto),
     esExtraordinario: false,
     enPareja: false,
+    origenParejaSinCuenta: "personal_yo",
     tipoRepartoPareja: parejaActiva?.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO,
     porcentajePrimeroPareja: "50",
     montoPrimeroPareja: "",
@@ -1020,6 +1210,42 @@ export const ModalAgregarMovimiento = () => {
     setIsSubmitting(true);
 
     try {
+      if (soloParejaSinCuenta && parejaActiva?.id) {
+        const fechaISO = values.fechaMovimiento || fechaLocalISO();
+        const tipoReparto = values.tipoRepartoPareja || parejaActiva.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO;
+        const esFondo = values.origenParejaSinCuenta === "fondo";
+        const esOtro = values.origenParejaSinCuenta === "personal_pareja" && Boolean(otroMiembroPareja);
+        const pagadoPorUid = esOtro ? otroMiembroPareja.uid : usuario.uid;
+
+        const payloadPareja = construirGastoParejaPayload({
+          monto: values.monto,
+          categoria: values.categoria || "gastosFijos",
+          fechaISO,
+          nota: values.nota,
+          origenPago: esFondo ? ORIGENES_PAGO_PAREJA.FONDO : ORIGENES_PAGO_PAREJA.PERSONAL,
+          pagadoPorUid,
+          miUid: usuario.uid,
+          miembros: miembrosPareja,
+          tipoReparto,
+          porcentajePrimero: values.porcentajePrimeroPareja,
+          montoPrimero: values.montoPrimeroPareja,
+          cuentaPersonal: null,
+          registrarEnZaldo: false,
+          sinCuenta: values.origenParejaSinCuenta === "personal_yo",
+        });
+
+        await agregarMovimientoPareja(parejaActiva.id, {
+          ...payloadPareja,
+          creadoPor: usuario.uid,
+        });
+
+        festejarTopo("feliz", "¡Gasto en pareja anotado!");
+        resetForm();
+        onClose();
+        setIsSubmitting(false);
+        return;
+      }
+
       const subirAPareja =
         values.tipoDeMovimiento === "gasto"
         && Boolean(values.enPareja)
@@ -1042,40 +1268,30 @@ export const ModalAgregarMovimiento = () => {
       if (resultado) {
         if (subirAPareja) {
           try {
-            const montoGasto = Math.max(0, redondearCentavos(values.monto));
             const fechaISO = values.fechaMovimiento || fechaLocalISO();
             const tipoReparto = values.tipoRepartoPareja || parejaActiva.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO;
-            const vistaPrevia = calcularVistaPreviaRepartoPareja({
-              monto: montoGasto,
+            const payloadPareja = construirGastoParejaPayload({
+              monto: values.monto,
+              categoria: values.categoria || "gastosFijos",
+              fechaISO,
+              nota: values.nota,
+              origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+              pagadoPorUid: usuario.uid,
+              miUid: usuario.uid,
               miembros: miembrosPareja,
               tipoReparto,
               porcentajePrimero: values.porcentajePrimeroPareja,
               montoPrimero: values.montoPrimeroPareja,
-              prioritarioUid: usuario.uid,
+              cuentaPersonal: cuentaSeleccionada,
+              pagoAMeses: values.pagoAMeses,
+              registrarEnZaldo: true,
+              sinCuenta: false,
             });
 
             await agregarMovimientoPareja(
               parejaActiva.id,
               {
-                tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
-                monto: montoGasto,
-                categoria: values.categoria || "gastosFijos",
-                fechaISO,
-                periodo: extraerPeriodoDeFechaISO(fechaISO),
-                nota: String(values.nota || "").trim(),
-                origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
-                pagadoPorUid: usuario.uid,
-                cuentaPersonalId: cuentaSeleccionada.id,
-                cuentaPersonalNombre: cuentaSeleccionada.nombre,
-                pagoAMeses:
-                  cuentaSeleccionada.tipoDeCuenta === "credito"
-                    ? (values.pagoAMeses || null)
-                    : null,
-                yaRegistradoEnZaldoPorUid: { [usuario.uid]: true },
-                registradoDesdeZaldo: true,
-                tipoReparto,
-                reparto: vistaPrevia.reparto,
-                porcentajesReparto: vistaPrevia.porcentajes,
+                ...payloadPareja,
                 creadoPor: usuario.uid,
               },
               parejaMovId,
@@ -1103,17 +1319,32 @@ export const ModalAgregarMovimiento = () => {
     setIsSubmitting(false);
   };
 
+  const permitirSoloPareja = Boolean(parejaActiva?.id) && !alGuardarMovimiento;
+  const enPaso2 = Boolean(cuentaSeleccionada) || soloParejaSinCuenta;
+
   return (
     <ModalGenerico
       isOpen={isOpenAgregarMovimiento}
       onClose={onClose}
       encabezado={
-        !cuentaSeleccionada ? (
+        !enPaso2 ? (
           <ModalEncabezado
             icon={<FaWallet />}
             title="Selecciona una cuenta"
             description="Elige la cuenta donde quieres registrar este movimiento."
             badge="Paso 1 de 2"
+          />
+        ) : soloParejaSinCuenta ? (
+          <ModalEncabezado
+            icon={<FaHeart />}
+            title="Gasto en pareja (sin cuenta)"
+            description="Se anota solo en tu espacio de pareja, sin asociar ni descontar cuentas de Zaldo."
+            badge="Sin cuenta"
+            onBack={() => {
+              setSoloParejaSinCuenta(false);
+              setCuentaSeleccionada(null);
+            }}
+            backLabel="Regresar al paso 1"
           />
         ) : (
           <ModalEncabezado
@@ -1128,11 +1359,17 @@ export const ModalAgregarMovimiento = () => {
       }
     >
       <ContenedorModal>
-        {!cuentaSeleccionada ? (
+        {!enPaso2 ? (
           <SeleccionarCuenta
             setCuentaSeleccionada={setCuentaSeleccionada}
             idsPermitidos={cuentasParaMovimiento}
             onCerrar={onClose}
+            parejaActiva={parejaActiva}
+            permitirSoloPareja={permitirSoloPareja && !Array.isArray(cuentasParaMovimiento)}
+            onElegirSoloPareja={() => {
+              setCuentaSeleccionada(null);
+              setSoloParejaSinCuenta(true);
+            }}
           />
         ) : (
           <Formik
@@ -1146,12 +1383,15 @@ export const ModalAgregarMovimiento = () => {
                 cuentaSeleccionada={cuentaSeleccionada}
                 cuentasDisponibles={cuentasElegibles}
                 onCambiarCuenta={setCuentaSeleccionada}
-                onVolverPaso1={() => setCuentaSeleccionada(null)}
                 isSubmitting={isSubmitting}
                 ordenarPorUso={preferencias.ordenarCategoriasPorUso}
                 parejaActiva={parejaActiva}
                 miembrosPareja={miembrosPareja}
+                otroMiembroPareja={otroMiembroPareja}
                 miUid={usuario?.uid}
+                soloParejaSinCuenta={soloParejaSinCuenta}
+                permitirSoloPareja={permitirSoloPareja}
+                onCambiarSoloParejaSinCuenta={setSoloParejaSinCuenta}
               />
             )}
           </Formik>
@@ -1216,7 +1456,14 @@ const agruparCuentas = (cuentasVisibles) => GRUPOS_CUENTA.map((grupo) => {
 /* El buscador solo estorba con pocas cuentas. */
 const MINIMO_CUENTAS_BUSCADOR = 7;
 
-const SeleccionarCuenta = ({ setCuentaSeleccionada, idsPermitidos, onCerrar }) => {
+const SeleccionarCuenta = ({
+  setCuentaSeleccionada,
+  idsPermitidos,
+  onCerrar,
+  parejaActiva,
+  permitirSoloPareja,
+  onElegirSoloPareja,
+}) => {
   const { cuentas } = useAppStore();
   const { setIsOpenAgregarCuenta, setIsOpenInstituciones, abrirMovimientoEntreCuentas } = useModalStore();
   const navigate = useNavigate();
@@ -1305,6 +1552,20 @@ const SeleccionarCuenta = ({ setCuentaSeleccionada, idsPermitidos, onCerrar }) =
           <FaThLarge aria-hidden="true" /> Ver todas
         </BotonAccionCuenta>
       </AccionesCuentas>
+      {permitirSoloPareja && (
+        <BotonParejaSinCuenta type="button" onClick={onElegirSoloPareja}>
+          <span className="izq">
+            <span className="icono" aria-hidden="true">
+              <FaEyeSlash />
+            </span>
+            <span className="texto">
+              <strong>Gasto en pareja sin cuenta (anónimo)</strong>
+              <span>Solo en {parejaActiva?.nombre || "Pareja"} · sin tocar tus cuentas</span>
+            </span>
+          </span>
+          <span className="badge">Sin cuenta</span>
+        </BotonParejaSinCuenta>
+      )}
     </BarraSeleccion>
     <ListaAcordeones tabIndex={0} aria-label="Cuentas disponibles">
         {gruposVisibles.length === 0 ? (
@@ -1370,7 +1631,11 @@ const FormularioContenido = ({
   ordenarPorUso,
   parejaActiva,
   miembrosPareja = [],
+  otroMiembroPareja = null,
   miUid,
+  soloParejaSinCuenta = false,
+  permitirSoloPareja = false,
+  onCambiarSoloParejaSinCuenta,
 }) => {
   const { values, setFieldValue, errors, touched } = useFormikContext();
   const [desplegadoCategorias, setDesplegadoCategorias] = useState(false);
@@ -1379,65 +1644,99 @@ const FormularioContenido = ({
    * El orden se calcula una vez al abrir: si se recalculara en cada cambio, la
    * categoría recién elegida podría saltar de lugar bajo el dedo.
    */
-  const categoriasOrdenadas = useMemo(
-    () => (ordenarPorUso
+  const categoriasOrdenadas = useMemo(() => {
+    const base = ordenarPorUso
       ? ordenarCategoriasPorUso(categoriasEsqueleto)
-      : categoriasEsqueleto),
-    [ordenarPorUso]
-  );
+      : categoriasEsqueleto;
+    return soloParejaSinCuenta ? filtrarCategoriasGastoPareja(base) : base;
+  }, [ordenarPorUso, soloParejaSinCuenta]);
 
-  const esGasto = values.tipoDeMovimiento === "gasto";
+  const esGasto = soloParejaSinCuenta || values.tipoDeMovimiento === "gasto";
   const mostrarPagoAMeses =
-    cuentaSeleccionada?.tipoDeCuenta === "credito" && esGasto;
+    !soloParejaSinCuenta && cuentaSeleccionada?.tipoDeCuenta === "credito" && esGasto;
+  const mostrarPanelPareja = Boolean(parejaActiva) && (soloParejaSinCuenta || (esGasto && values.enPareja));
+  const prioritarioParejaUid = soloParejaSinCuenta
+    && values.origenParejaSinCuenta === "personal_pareja"
+    && otroMiembroPareja
+    ? otroMiembroPareja.uid
+    : miUid;
+
   const vistaPreviaPareja = useMemo(() => {
-    if (!esGasto || !values.enPareja || !parejaActiva) return null;
+    if (!mostrarPanelPareja) return null;
     return calcularVistaPreviaRepartoPareja({
       monto: values.monto,
       miembros: miembrosPareja,
       tipoReparto: values.tipoRepartoPareja,
       porcentajePrimero: values.porcentajePrimeroPareja,
       montoPrimero: values.montoPrimeroPareja,
-      prioritarioUid: miUid,
+      prioritarioUid: prioritarioParejaUid,
     });
   }, [
-    esGasto,
-    values.enPareja,
+    mostrarPanelPareja,
     values.monto,
     values.tipoRepartoPareja,
     values.porcentajePrimeroPareja,
     values.montoPrimeroPareja,
-    parejaActiva,
     miembrosPareja,
-    miUid,
+    prioritarioParejaUid,
   ]);
+
+  const activarSoloPareja = (activar) => {
+    if (activar && CATEGORIAS_INTERNAS_PAREJA.has(values.categoria)) {
+      setFieldValue("categoria", "");
+    }
+    onCambiarSoloParejaSinCuenta?.(activar);
+  };
+
+  const categoriaParaSelector = soloParejaSinCuenta && CATEGORIAS_INTERNAS_PAREJA.has(values.categoria)
+    ? ""
+    : values.categoria;
+
   return (
     <FormularioStyled>
-      <SelectorCuentaDesplegable
-        cuentas={cuentasDisponibles}
-        cuentaSeleccionada={cuentaSeleccionada}
-        onSeleccionar={onCambiarCuenta}
-        etiqueta="Cuenta seleccionada"
-      />
+      {soloParejaSinCuenta ? (
+        <BannerSoloPareja>
+          <span className="info">
+            <FaEyeSlash />
+            <span>
+              <strong>Sin cuenta (anónimo):</strong> solo se anota en{" "}
+              <strong>{parejaActiva?.nombre || "Pareja"}</strong>, sin asociar ni descontar cuentas.
+            </span>
+          </span>
+          <button type="button" onClick={() => activarSoloPareja(false)}>
+            Usar cuenta
+          </button>
+        </BannerSoloPareja>
+      ) : (
+        <>
+          <SelectorCuentaDesplegable
+            cuentas={cuentasDisponibles}
+            cuentaSeleccionada={cuentaSeleccionada}
+            onSeleccionar={onCambiarCuenta}
+            etiqueta="Cuenta seleccionada"
+          />
 
-      {/* Segmented Switch: Gasto vs Ingreso */}
-      <SelectorTipoWrapper>
-        <BotonTipo
-          type="button"
-          $tipo="gasto"
-          $activo={esGasto}
-          onClick={() => setFieldValue("tipoDeMovimiento", "gasto")}
-        >
-          <FaArrowDown /> Gasto
-        </BotonTipo>
-        <BotonTipo
-          type="button"
-          $tipo="ingreso"
-          $activo={!esGasto}
-          onClick={() => setFieldValue("tipoDeMovimiento", "ingreso")}
-        >
-          <FaArrowUp /> Ingreso
-        </BotonTipo>
-      </SelectorTipoWrapper>
+          {/* Segmented Switch: Gasto vs Ingreso */}
+          <SelectorTipoWrapper>
+            <BotonTipo
+              type="button"
+              $tipo="gasto"
+              $activo={esGasto}
+              onClick={() => setFieldValue("tipoDeMovimiento", "gasto")}
+            >
+              <FaArrowDown /> Gasto
+            </BotonTipo>
+            <BotonTipo
+              type="button"
+              $tipo="ingreso"
+              $activo={!esGasto}
+              onClick={() => setFieldValue("tipoDeMovimiento", "ingreso")}
+            >
+              <FaArrowUp /> Ingreso
+            </BotonTipo>
+          </SelectorTipoWrapper>
+        </>
+      )}
 
       <RejillaCapturaPrincipal>
         {/* Hero Monto Input */}
@@ -1495,9 +1794,9 @@ const FormularioContenido = ({
       {/* Categoría y Clasificación (Switches): Lado izquierdo card, lado derecho switches */}
       <CampoWrapper>
         {!desplegadoCategorias && <EtiquetaCampo>Categoría</EtiquetaCampo>}
-        {desplegadoCategorias ? (
+        {desplegadoCategorias || soloParejaSinCuenta ? (
           <SelectorCategoriaVisual
-            value={values.categoria}
+            value={categoriaParaSelector}
             categorias={categoriasOrdenadas}
             onChange={(categoria) => setFieldValue("categoria", categoria)}
             desplegado={desplegadoCategorias}
@@ -1575,22 +1874,55 @@ const FormularioContenido = ({
       {/* Subir automáticamente a Gastos en pareja */}
       {esGasto && parejaActiva && !desplegadoCategorias && (
         <CampoWrapper>
-          <TarjetaGastoPareja $checked={values.enPareja}>
-            <InfoPersonal>
-              <TituloPareja $checked={values.enPareja}>
-                <FaHeart /> Gasto en pareja ({parejaActiva.nombre || "Compartido"})
-              </TituloPareja>
-              <SubtituloPersonal>
-                Se anota en tu cuenta y también se sube a Pareja para repartir al corte
-              </SubtituloPersonal>
-            </InfoPersonal>
-            <SwitchTrack $checked={values.enPareja}>
-              <Field type="checkbox" name="enPareja" />
-            </SwitchTrack>
-          </TarjetaGastoPareja>
+          {!soloParejaSinCuenta && (
+            <TarjetaGastoPareja $checked={values.enPareja}>
+              <InfoPersonal>
+                <TituloPareja $checked={values.enPareja}>
+                  <FaHeart /> Gasto en pareja ({parejaActiva.nombre || "Compartido"})
+                </TituloPareja>
+                <SubtituloPersonal>
+                  Se anota en tu cuenta y también se sube a Pareja para repartir al corte
+                </SubtituloPersonal>
+              </InfoPersonal>
+              <SwitchTrack $checked={values.enPareja}>
+                <Field type="checkbox" name="enPareja" />
+              </SwitchTrack>
+            </TarjetaGastoPareja>
+          )}
 
-          {values.enPareja && (
+          {mostrarPanelPareja && (
             <PanelParejaInline>
+              {soloParejaSinCuenta && (
+                <label>
+                  ¿De dónde salió el dinero?
+                  <GrupoPillsOrigenPareja $cols={otroMiembroPareja ? 3 : 2}>
+                    <PillOrigenPareja
+                      type="button"
+                      $activo={values.origenParejaSinCuenta === "personal_yo"}
+                      onClick={() => setFieldValue("origenParejaSinCuenta", "personal_yo")}
+                    >
+                      <FaEyeSlash /> Yo (sin cuenta)
+                    </PillOrigenPareja>
+                    <PillOrigenPareja
+                      type="button"
+                      $activo={values.origenParejaSinCuenta === "fondo"}
+                      onClick={() => setFieldValue("origenParejaSinCuenta", "fondo")}
+                    >
+                      <FaPiggyBank /> Fondo común
+                    </PillOrigenPareja>
+                    {otroMiembroPareja && (
+                      <PillOrigenPareja
+                        type="button"
+                        $activo={values.origenParejaSinCuenta === "personal_pareja"}
+                        onClick={() => setFieldValue("origenParejaSinCuenta", "personal_pareja")}
+                      >
+                        <FaUser /> Pagó {otroMiembroPareja.nombre.split(" ")[0]}
+                      </PillOrigenPareja>
+                    )}
+                  </GrupoPillsOrigenPareja>
+                </label>
+              )}
+
               <label>
                 Cómo se reparte en pareja
                 <select
@@ -1648,6 +1980,19 @@ const FormularioContenido = ({
                   </span>
                 )}
               </ResumenParejaInline>
+
+              {!soloParejaSinCuenta && permitirSoloPareja && (
+                <CheckboxSinCuentaPareja>
+                  <input
+                    type="checkbox"
+                    checked={false}
+                    onChange={() => activarSoloPareja(true)}
+                  />
+                  <span>
+                    Anotar sin cuenta (anónimo) — solo en pareja, sin descontar de esta cuenta
+                  </span>
+                </CheckboxSinCuentaPareja>
+              )}
             </PanelParejaInline>
           )}
         </CampoWrapper>
@@ -1668,7 +2013,12 @@ const FormularioContenido = ({
       {/* Botón de Enviar */}
       {!desplegadoCategorias && (
         <BtnSubmitModerno type="submit" disabled={isSubmitting}>
-          <FaCheck /> {isSubmitting ? "Registrando..." : "Registrar Movimiento"}
+          <FaCheck />{" "}
+          {isSubmitting
+            ? "Registrando..."
+            : soloParejaSinCuenta
+              ? "Registrar en pareja"
+              : "Registrar Movimiento"}
         </BtnSubmitModerno>
       )}
     </FormularioStyled>

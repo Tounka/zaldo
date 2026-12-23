@@ -803,3 +803,402 @@ export const InputConIconoPareja = styled.div`
     }
   }
 `;
+
+export const BtnKpiAccion = styled.button`
+  margin-top: auto;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(83, 59, 143, 0.22);
+  background: #f5f2fc;
+  color: var(--colorMorado);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+
+  &:hover {
+    background: #ede9fe;
+    border-color: var(--colorMorado);
+    transform: translateY(-1px);
+  }
+`;
+
+export const ControlPeriodoBanner = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  padding: 3px 5px;
+  color: #ffffff;
+
+  button {
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+  }
+
+  span {
+    min-width: 112px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 800;
+    color: #ffffff;
+  }
+`;
+
+export const BarraComparativaTrack = styled.div`
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: #ece8f6;
+  overflow: hidden;
+  display: flex;
+`;
+
+export const BarraComparativaSegmento = styled.div`
+  height: 100%;
+  width: ${({ $pct }) => `${Math.min(100, Math.max(0, Number($pct) || 0))}%`};
+  background: ${({ $color }) => $color || "#533b8f"};
+  transition: width 0.3s ease;
+`;
+
+export const PuntoColor = styled.span`
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: ${({ $color }) => $color || "#533b8f"};
+  display: inline-block;
+  flex-shrink: 0;
+`;
+
+export const MontoAporteDestacado = styled.div`
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  color: ${({ $color }) => $color || "#1f1635"};
+  line-height: 1.1;
+`;
+
+/* ── Nuevo concepto Hero + Cuentas compartidas ── */
+
+export const HeroParejaCard = styled.section`
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 22px 24px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(180, 148, 241, 0.28) 0%, rgba(180, 148, 241, 0) 46%),
+    radial-gradient(circle at 10% 95%, rgba(0, 180, 160, 0.22) 0%, rgba(0, 180, 160, 0) 45%),
+    linear-gradient(135deg, #27184b 0%, #432d79 52%, #533b8f 100%);
+  color: #ffffff;
+  box-shadow: 0 18px 40px rgba(34, 21, 68, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  @media (max-width: 640px) {
+    padding: 18px 16px;
+    border-radius: 18px;
+  }
+`;
+
+export const HeroTopRow = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+`;
+
+export const HeroTituloGrupo = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.78);
+  }
+`;
+
+export const HeroMainGrid = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 18px;
+  align-items: stretch;
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+export const HeroBalanceBloque = styled.div`
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+`;
+
+export const HeroEtiqueta = styled.span`
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.72);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+`;
+
+export const HeroMontoGrande = styled.div`
+  font-size: clamp(30px, 4.4vw, 42px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+`;
+
+export const HeroPillsFila = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+`;
+
+export const HeroPill = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: ${({ $bg }) => $bg || "rgba(255, 255, 255, 0.14)"};
+  color: ${({ $color }) => $color || "#ffffff"};
+  border: 1px solid ${({ $border }) => $border || "rgba(255, 255, 255, 0.18)"};
+  backdrop-filter: blur(4px);
+`;
+
+export const HeroMiembrosBox = styled.div`
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+`;
+
+export const HeroAccionesBar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+`;
+
+export const HeroAccionBtn = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.15s ease, opacity 0.15s ease;
+  border: 1px solid ${({ $variante }) => {
+    if ($variante === "primario") return "transparent";
+    if ($variante === "verde") return "rgba(110, 231, 183, 0.4)";
+    return "rgba(255, 255, 255, 0.28)";
+  }};
+  background: ${({ $variante }) => {
+    if ($variante === "primario") return "#ffffff";
+    if ($variante === "verde") return "rgba(16, 185, 129, 0.24)";
+    return "rgba(255, 255, 255, 0.14)";
+  }};
+  color: ${({ $variante }) => ($variante === "primario" ? "#372469" : "#ffffff")};
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+    background: ${({ $variante }) => {
+      if ($variante === "primario") return "#f5f2ff";
+      if ($variante === "verde") return "rgba(16, 185, 129, 0.36)";
+      return "rgba(255, 255, 255, 0.22)";
+    }};
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
+export const StripPulsoMes = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 820px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+export const CardPulso = styled.div`
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(83, 59, 143, 0.12);
+  box-shadow: 0 6px 20px rgba(31, 20, 56, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+`;
+
+export const GridCuentasPareja = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 14px;
+`;
+
+export const CardCuentaPareja = styled.article`
+  position: relative;
+  border-radius: 16px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(83, 59, 143, 0.14);
+  border-top: 4px solid ${({ $color }) => $color || "#533b8f"};
+  box-shadow: 0 8px 22px rgba(31, 20, 56, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(31, 20, 56, 0.11);
+  }
+`;
+
+export const CuentaCardTop = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+`;
+
+export const CuentaIconoBadge = styled.div`
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: ${({ $color }) => `${$color || "#533b8f"}18`};
+  color: ${({ $color }) => $color || "#533b8f"};
+  font-size: 16px;
+  flex-shrink: 0;
+`;
+
+export const CuentaSaldoTexto = styled.div`
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: ${({ $negativo }) => ($negativo ? "#db2b39" : "#1f1635")};
+  line-height: 1.1;
+`;
+
+export const CuentaAccionesFila = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #f2effa;
+`;
+
+export const BtnCuentaAccion = styled.button`
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid ${({ $tono }) => ($tono === "primario" ? "rgba(83, 59, 143, 0.28)" : "rgba(15, 23, 42, 0.12)")};
+  background: ${({ $tono }) => ($tono === "primario" ? "#f5f2fc" : "#f8fafc")};
+  color: ${({ $tono }) => ($tono === "primario" ? "#432d79" : "#334155")};
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+
+  &:hover {
+    background: ${({ $tono }) => ($tono === "primario" ? "#ede9fe" : "#f1f5f9")};
+    border-color: var(--colorMorado);
+  }
+`;
+
+export const BarraDistribucionTrack = styled.div`
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  background: #ece8f6;
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+`;
+
+export const LeyendaDistribucion = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: #473d61;
+`;
+
+export const ItemLeyendaDistribucion = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+`;

@@ -3,13 +3,21 @@ import test from "node:test";
 import {
   REGLAS_REPARTO,
   TIPOS_MOVIMIENTO_PAREJA,
+  TIPOS_CUENTA_PAREJA,
   ORIGENES_PAGO_PAREJA,
   calcularProporcionesAporte,
   calcularRepartoGasto,
   calcularConciliacionPareja,
+  calcularDeltasCuentasPorMovimiento,
+  calcularDeltasCambioMovimiento,
+  calcularResumenCuentasPareja,
+  construirGastoParejaPayload,
+  construirMovimientoFondoParejaPayload,
+  construirResumenAportesMes,
   construirResumenCorte,
   construirMovimientosDevengo,
   desplazarPeriodoPareja,
+  filtrarCategoriasGastoPareja,
   formatearPeriodoLegible,
   redondearCentavos,
 } from "./parejaCalculos.js";
@@ -355,4 +363,321 @@ test("recalcula reparto si un gasto se registró antes de que el segundo integra
   assert.equal(corte.yaRegistradoPersonalPorMiembro.ana, 500);
   assert.equal(corte.yaRegistradoPersonalPorMiembro.luis, 0);
   assert.equal(corte.cantidadGastosRegistradosEnZaldo, 1);
+});
+
+test("gasto en pareja sin cuenta (anónimo) no asocia cuenta ni registro en Zaldo y sí concilia", () => {
+  const pareja = crearParejaEjemplo();
+  const miembros = [
+    { uid: "ana", nombre: "Ana", aporteEsperado: 10000 },
+    { uid: "luis", nombre: "Luis", aporteEsperado: 5000 },
+  ];
+
+  const payload = construirGastoParejaPayload({
+    monto: 300,
+    categoria: "comida",
+    fechaISO: "2026-12-07",
+    nota: "Tacos en efectivo",
+    origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+    pagadoPorUid: "ana",
+    miUid: "ana",
+    miembros,
+    tipoReparto: REGLAS_REPARTO.EQUITATIVO,
+    cuentaPersonal: { id: "cta-1", nombre: "BBVA", tipoDeCuenta: "credito" },
+    registrarEnZaldo: true,
+    sinCuenta: true,
+  });
+
+  assert.equal(payload.sinCuenta, true);
+  assert.equal(payload.origenPago, ORIGENES_PAGO_PAREJA.PERSONAL);
+  assert.equal(payload.pagadoPorUid, "ana");
+  assert.equal(payload.cuentaPersonalId, undefined);
+  assert.equal(payload.cuentaPersonalNombre, undefined);
+  assert.equal(payload.yaRegistradoEnZaldoPorUid, undefined);
+  assert.equal(payload.registradoDesdeZaldo, undefined);
+  assert.deepEqual(payload.reparto, { ana: 150, luis: 150 });
+
+  const conc = calcularConciliacionPareja({
+    pareja,
+    movimientos: [{ id: "g-anon", ...payload }],
+    periodo: "2026-12",
+  });
+  assert.equal(conc.resumenPorMiembro.ana.balanceDirecto, 150);
+  assert.equal(conc.resumenPorMiembro.luis.balanceDirecto, -150);
+
+  const corte = construirResumenCorte({
+    pareja,
+    movimientos: [{ id: "g-anon", ...payload }],
+    periodo: "2026-12",
+    creadoPorUid: "ana",
+  });
+  assert.equal(corte.yaRegistradoPersonalPorMiembro.ana, 0);
+  assert.equal(corte.cantidadGastosRegistradosEnZaldo, 0);
+
+  const editLimpiar = construirGastoParejaPayload({
+    monto: 300,
+    categoria: "comida",
+    fechaISO: "2026-12-07",
+    origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+    pagadoPorUid: "ana",
+    miUid: "ana",
+    miembros,
+    sinCuenta: true,
+    incluirLimpiezaCuenta: true,
+  });
+  assert.equal(editLimpiar.cuentaPersonalId, null);
+  assert.equal(editLimpiar.cuentaPersonalNombre, null);
+  assert.equal(editLimpiar.pagoAMeses, null);
+
+  const cats = filtrarCategoriasGastoPareja([
+    { value: "comida" },
+    { value: "pagoTarjeta" },
+    { value: "transferencia" },
+    { value: "ingreso" },
+  ]);
+  assert.deepEqual(cats, [{ value: "comida" }]);
+});
+
+test("construirResumenAportesMes desglosa aportes al fondo, metas, pagos personales y participación mensual", () => {
+  const pareja = crearParejaEjemplo();
+  const movimientos = [
+    // Mes anterior: no debe entrar al total de diciembre
+    {
+      id: "a-nov",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+      periodo: "2026-11",
+      fechaISO: "2026-11-15",
+      miembroUid: "ana",
+      monto: 9000,
+    },
+    // Aportes de diciembre
+    {
+      id: "a1",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+      periodo: "2026-12",
+      fechaISO: "2026-12-01",
+      miembroUid: "ana",
+      monto: 5000,
+      nota: "Quincena 1",
+    },
+    {
+      id: "a2",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+      periodo: "2026-12",
+      fechaISO: "2026-12-15",
+      miembroUid: "ana",
+      monto: 2500,
+      nota: "Abono extra",
+    },
+    {
+      id: "r1",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.RETIRO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-16",
+      miembroUid: "ana",
+      monto: 500,
+    },
+    // Gasto pagado con tarjeta personal por Luis
+    {
+      id: "g-pers",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-12",
+      categoria: "despensa",
+      nota: "Súper",
+      monto: 1000,
+      origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+      pagadoPorUid: "luis",
+      tipoReparto: REGLAS_REPARTO.EQUITATIVO,
+    },
+  ];
+
+  const resumen = construirResumenAportesMes({ pareja, movimientos, periodo: "2026-12" });
+
+  assert.equal(resumen.periodo, "2026-12");
+  assert.equal(resumen.etiqueta, "Diciembre 2026");
+  assert.equal(resumen.totalAportesFondo, 7500);
+  assert.equal(resumen.totalRetirosFondo, 500);
+  assert.equal(resumen.totalAportesNetosFondo, 7000);
+  assert.equal(resumen.totalPagadoPersonal, 1000);
+  assert.equal(resumen.totalDesembolsadoMes, 8000);
+  assert.equal(resumen.metaMensualTotal, 15000);
+  assert.equal(resumen.faltanteGlobal, 7500);
+  assert.equal(resumen.porcentajeMetaGlobal, 50);
+
+  const [ana, luis] = resumen.porMiembro;
+  assert.equal(ana.aportadoFondo, 7500);
+  assert.equal(ana.cantidadAportes, 2);
+  assert.equal(ana.retirosFondo, 500);
+  assert.equal(ana.aporteNetoFondo, 7000);
+  assert.equal(ana.faltanteMeta, 2500);
+  assert.equal(ana.porcentajeMeta, 75);
+  assert.equal(ana.participacionAportesPct, 100);
+  assert.equal(ana.totalDesembolsadoMes, 7000);
+  assert.equal(ana.participacionTotalMesPct, 87.5);
+
+  assert.equal(luis.aportadoFondo, 0);
+  assert.equal(luis.cantidadAportes, 0);
+  assert.equal(luis.faltanteMeta, 5000);
+  assert.equal(luis.porcentajeMeta, 0);
+  assert.equal(luis.participacionAportesPct, 0);
+  assert.equal(luis.pagadoPersonal, 1000);
+  assert.equal(luis.cantidadPagosPersonal, 1);
+  assert.equal(luis.totalDesembolsadoMes, 1000);
+  assert.equal(luis.participacionTotalMesPct, 12.5);
+
+  // Detalles ordenados del más reciente al más antiguo
+  assert.deepEqual(resumen.aportesDetalle.map((m) => m.id), ["r1", "a2", "a1"]);
+  assert.deepEqual(resumen.pagosPersonalesDetalle.map((m) => m.id), ["g-pers"]);
+});
+
+test("construirMovimientoFondoParejaPayload recalcula periodo al editar fecha y limpia campos opuestos", () => {
+  const edicionAporte = construirMovimientoFondoParejaPayload({
+    tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+    monto: 4250.5,
+    fechaISO: "2026-11-28",
+    nota: "  Quincena noviembre  ",
+    miembroUid: "ana",
+    miUid: "ana",
+    esEdicion: true,
+  });
+
+  assert.deepEqual(edicionAporte, {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+    monto: 4250.5,
+    fechaISO: "2026-11-28",
+    periodo: "2026-11",
+    nota: "Quincena noviembre",
+    miembroUid: "ana",
+    deUid: null,
+    paraUid: null,
+    cuentaParejaId: null,
+    cuentaParejaNombre: null,
+  });
+
+  const edicionLiquidacion = construirMovimientoFondoParejaPayload({
+    tipo: TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
+    monto: 600,
+    fechaISO: "2026-12-03",
+    nota: "Transferencia",
+    deUid: "luis",
+    paraUid: "ana",
+    miUid: "luis",
+    esEdicion: true,
+  });
+
+  assert.deepEqual(edicionLiquidacion, {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
+    monto: 600,
+    fechaISO: "2026-12-03",
+    periodo: "2026-12",
+    nota: "Transferencia",
+    deUid: "luis",
+    paraUid: "ana",
+    miembroUid: null,
+    cuentaParejaId: null,
+    cuentaParejaNombre: null,
+  });
+
+  const creacionConCuenta = construirMovimientoFondoParejaPayload({
+    tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+    monto: 3500,
+    fechaISO: "2026-12-16",
+    nota: "Aporte mensual",
+    miembroUid: "luis",
+    miUid: "luis",
+    cuentaOrigen: { id: "deb-1", nombre: "BBVA Débito" },
+    descuentaCuenta: true,
+    esEdicion: false,
+  });
+
+  assert.equal(creacionConCuenta.creadoPor, "luis");
+  assert.equal(creacionConCuenta.cuentaOrigenId, "deb-1");
+  assert.equal(creacionConCuenta.cuentaOrigenNombre, "BBVA Débito");
+  assert.equal(creacionConCuenta.periodo, "2026-12");
+});
+
+test("calcularDeltasCuentasPorMovimiento y calcularDeltasCambioMovimiento reflejan aportes, gastos, traspasos y ajustes", () => {
+  const aporte = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE,
+    monto: 5000,
+    cuentaParejaId: "cta-bbva",
+  };
+  assert.deepEqual(calcularDeltasCuentasPorMovimiento(aporte), { "cta-bbva": 5000 });
+
+  const gastoFondo = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+    origenPago: ORIGENES_PAGO_PAREJA.FONDO,
+    monto: 650.25,
+    cuentaParejaId: "cta-bbva",
+  };
+  assert.deepEqual(calcularDeltasCuentasPorMovimiento(gastoFondo), { "cta-bbva": -650.25 });
+
+  const gastoPersonal = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+    origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+    monto: 300,
+    cuentaParejaId: "cta-bbva",
+  };
+  assert.deepEqual(calcularDeltasCuentasPorMovimiento(gastoPersonal), {});
+
+  const traspaso = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.TRASPASO,
+    monto: 2000,
+    cuentaOrigenParejaId: "cta-bbva",
+    cuentaDestinoParejaId: "cta-nu",
+  };
+  assert.deepEqual(calcularDeltasCuentasPorMovimiento(traspaso), {
+    "cta-bbva": -2000,
+    "cta-nu": 2000,
+  });
+
+  const ajuste = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.AJUSTE,
+    cuentaParejaId: "cta-ef",
+    diferencia: -45.5,
+  };
+  assert.deepEqual(calcularDeltasCuentasPorMovimiento(ajuste), { "cta-ef": -45.5 });
+
+  // Edición cambiando cuenta y monto de un gasto del fondo
+  const editado = {
+    ...gastoFondo,
+    monto: 800,
+    cuentaParejaId: "cta-ef",
+  };
+  assert.deepEqual(calcularDeltasCambioMovimiento(gastoFondo, editado), {
+    "cta-bbva": 650.25,
+    "cta-ef": -800,
+  });
+
+  // Eliminación revierte el efecto completo
+  assert.deepEqual(calcularDeltasCambioMovimiento(traspaso, null), {
+    "cta-bbva": 2000,
+    "cta-nu": -2000,
+  });
+});
+
+test("calcularResumenCuentasPareja agrupa liquidez, deuda, distribución y cuadre con el fondo", () => {
+  const cuentas = [
+    { id: "c1", nombre: "BBVA Pareja", tipoDeCuenta: TIPOS_CUENTA_PAREJA.DEBITO, esLiquida: true, saldoALaFecha: 10000, color: "#533b8f" },
+    { id: "c2", nombre: "Sobre efectivo", tipoDeCuenta: TIPOS_CUENTA_PAREJA.EFECTIVO, esLiquida: true, saldoALaFecha: 2000, color: "#006c67" },
+    { id: "c3", nombre: "Cajita Nu", tipoDeCuenta: TIPOS_CUENTA_PAREJA.INVERSION, esLiquida: false, saldoALaFecha: 4000, color: "#6d28d9" },
+    { id: "c4", nombre: "TDC Pareja", tipoDeCuenta: TIPOS_CUENTA_PAREJA.CREDITO, esLiquida: false, saldoALaFecha: -1400, color: "#9d174d" },
+  ];
+
+  const resumen = calcularResumenCuentasPareja({ cuentas, saldoFondoTeorico: 14600 });
+  assert.equal(resumen.cantidadCuentas, 4);
+  assert.equal(resumen.totalLiquido, 12000);
+  assert.equal(resumen.totalNoLiquido, 4000);
+  assert.equal(resumen.totalActivos, 16000);
+  assert.equal(resumen.totalDeudaCredito, 1400);
+  assert.equal(resumen.saldoNetoCuentas, 14600);
+  assert.equal(resumen.diferenciaConFondo, 0);
+  assert.equal(resumen.estaCuadrado, true);
+  assert.equal(resumen.distribucion.length, 3);
+  assert.equal(resumen.distribucion[0].id, "c1");
+  assert.equal(resumen.distribucion[0].porcentaje, 62.5);
+
+  const descuadrado = calcularResumenCuentasPareja({ cuentas, saldoFondoTeorico: 14500 });
+  assert.equal(descuadrado.diferenciaConFondo, 100);
+  assert.equal(descuadrado.estaCuadrado, false);
 });

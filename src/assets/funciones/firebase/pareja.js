@@ -5,6 +5,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   onSnapshot,
   query,
   setDoc,
@@ -15,7 +16,12 @@ import {
 } from "firebase/firestore";
 import { auth, db } from "./dbFirebase";
 import {
+  COLORES_CUENTA_PAREJA,
   REGLAS_REPARTO,
+  TIPOS_CUENTA_PAREJA,
+  TIPOS_MOVIMIENTO_PAREJA,
+  calcularDeltasCambioMovimiento,
+  calcularDeltasCuentasPorMovimiento,
   extraerPeriodoDeFechaISO,
   generarCodigoInvitacion,
   redondearCentavos,
@@ -28,6 +34,8 @@ const movimientosCol = (parejaId) => collection(db, "parejas", parejaId, "movimi
 const movimientoDoc = (parejaId, movId) => doc(db, "parejas", parejaId, "movimientos", movId);
 const cortesCol = (parejaId) => collection(db, "parejas", parejaId, "cortes");
 const corteDoc = (parejaId, corteId) => doc(db, "parejas", parejaId, "cortes", corteId);
+const cuentasParejaCol = (parejaId) => collection(db, "parejas", parejaId, "cuentas");
+const cuentaParejaDoc = (parejaId, cuentaId) => doc(db, "parejas", parejaId, "cuentas", cuentaId);
 
 const nombreVisibleUsuario = (usuario = {}) =>
   [usuario.nombres, usuario.apellidos].filter(Boolean).join(" ").trim()
@@ -281,11 +289,16 @@ export const eliminarEspacioPareja = async (parejaId) => {
   const codigo = parejaSnap.exists() ? parejaSnap.data()?.codigoInvitacion : null;
 
   // Limpia subcolecciones en lotes antes de borrar el documento principal.
-  const [movsSnap, cortesSnap] = await Promise.all([
+  const [movsSnap, cortesSnap, cuentasSnap] = await Promise.all([
     getDocs(movimientosCol(parejaId)),
     getDocs(cortesCol(parejaId)),
+    getDocs(cuentasParejaCol(parejaId)),
   ]);
-  const refs = [...movsSnap.docs.map((d) => d.ref), ...cortesSnap.docs.map((d) => d.ref)];
+  const refs = [
+    ...movsSnap.docs.map((d) => d.ref),
+    ...cortesSnap.docs.map((d) => d.ref),
+    ...cuentasSnap.docs.map((d) => d.ref),
+  ];
   for (let i = 0; i < refs.length; i += 400) {
     const batch = writeBatch(db);
     refs.slice(i, i + 400).forEach((r) => batch.delete(r));
@@ -355,6 +368,208 @@ export const escucharCortesPareja = (parejaId, alCambiar, alError) => {
   );
 };
 
+export const escucharCuentasPareja = (parejaId, alCambiar, alError) => {
+  if (!parejaId) return () => {};
+  const ordenTipo = {
+    [TIPOS_CUENTA_PAREJA.DEBITO]: 0,
+    [TIPOS_CUENTA_PAREJA.EFECTIVO]: 1,
+    [TIPOS_CUENTA_PAREJA.INVERSION]: 2,
+    [TIPOS_CUENTA_PAREJA.CREDITO]: 3,
+  };
+  return onSnapshot(
+    cuentasParejaCol(parejaId),
+    (snap) => {
+      const lista = snap.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => {
+          const tA = ordenTipo[a.tipoDeCuenta] ?? 9;
+          const tB = ordenTipo[b.tipoDeCuenta] ?? 9;
+          if (tA !== tB) return tA - tB;
+          return Math.abs(Number(b.saldoALaFecha || 0)) - Math.abs(Number(a.saldoALaFecha || 0));
+        });
+      alCambiar(lista);
+    },
+    (error) => {
+      console.error("Error al escuchar cuentas de pareja:", error);
+      alError?.(error);
+    },
+  );
+};
+
+// ── Cuentas compartidas (dónde está el dinero) ──
+
+const aplicarDeltasEnBatch = async (parejaId, batch, deltas = {}) => {
+  const entradas = Object.entries(deltas).filter(([, delta]) => Number(delta) !== 0);
+  if (entradas.length === 0) return;
+
+  const ahora = Timestamp.now();
+  const snaps = await Promise.all(
+    entradas.map(([cuentaId]) => getDoc(cuentaParejaDoc(parejaId, cuentaId))),
+  );
+
+  entradas.forEach(([cuentaId, delta], idx) => {
+    if (!snaps[idx].exists()) return;
+    batch.update(cuentaParejaDoc(parejaId, cuentaId), {
+      saldoALaFecha: increment(redondearCentavos(delta)),
+      fechaModificacion: ahora,
+    });
+  });
+};
+
+export const crearCuentaPareja = async (parejaId, datos = {}) => {
+  if (!parejaId) throw new Error("Espacio de pareja no válido.");
+  const ahora = Timestamp.now();
+  const tipoDeCuenta = datos.tipoDeCuenta || TIPOS_CUENTA_PAREJA.DEBITO;
+  const saldoRaw = redondearCentavos(datos.saldoInicial ?? datos.saldoALaFecha ?? 0);
+  const saldoALaFecha = tipoDeCuenta === TIPOS_CUENTA_PAREJA.CREDITO
+    ? -Math.abs(saldoRaw)
+    : saldoRaw;
+
+  const payload = {
+    nombre: String(datos.nombre || "Cuenta compartida").trim() || "Cuenta compartida",
+    tipoDeCuenta,
+    institucion: String(datos.institucion || "").trim(),
+    responsableUid: String(datos.responsableUid || "").trim(),
+    esLiquida: tipoDeCuenta === TIPOS_CUENTA_PAREJA.CREDITO
+      ? false
+      : (datos.esLiquida !== undefined ? Boolean(datos.esLiquida) : tipoDeCuenta !== TIPOS_CUENTA_PAREJA.INVERSION),
+    saldoALaFecha,
+    color: datos.color || COLORES_CUENTA_PAREJA[0],
+    nota: String(datos.nota || "").trim(),
+    creadoPor: datos.creadoPor || "",
+    fechaCreacion: ahora,
+    fechaModificacion: ahora,
+  };
+
+  const docRef = await addDoc(cuentasParejaCol(parejaId), payload);
+  return { id: docRef.id, ...payload };
+};
+
+export const editarCuentaPareja = async (parejaId, cuentaId, cambios = {}) => {
+  if (!parejaId || !cuentaId) return;
+  const payload = {
+    fechaModificacion: Timestamp.now(),
+  };
+  if (cambios.nombre !== undefined) payload.nombre = String(cambios.nombre || "").trim() || "Cuenta compartida";
+  if (cambios.tipoDeCuenta !== undefined) payload.tipoDeCuenta = cambios.tipoDeCuenta;
+  if (cambios.institucion !== undefined) payload.institucion = String(cambios.institucion || "").trim();
+  if (cambios.responsableUid !== undefined) payload.responsableUid = String(cambios.responsableUid || "").trim();
+  if (cambios.esLiquida !== undefined) payload.esLiquida = Boolean(cambios.esLiquida);
+  if (cambios.color !== undefined) payload.color = cambios.color;
+  if (cambios.nota !== undefined) payload.nota = String(cambios.nota || "").trim();
+
+  await updateDoc(cuentaParejaDoc(parejaId, cuentaId), payload);
+};
+
+export const eliminarCuentaPareja = async (parejaId, cuentaId) => {
+  if (!parejaId || !cuentaId) return;
+  await deleteDoc(cuentaParejaDoc(parejaId, cuentaId));
+};
+
+/**
+ * Ajusta el saldo real de una cuenta compartida (como en la pantalla principal)
+ * y registra atómicamente un movimiento `ajuste` con la diferencia exacta.
+ */
+export const ajustarSaldoCuentaPareja = async ({
+  parejaId,
+  cuenta,
+  nuevoSaldoReal,
+  nota = "",
+  fechaISO = "",
+  uid = "",
+}) => {
+  if (!parejaId || !cuenta?.id) throw new Error("Cuenta compartida inválida.");
+  const saldoAnterior = redondearCentavos(cuenta.saldoALaFecha || 0);
+  const valorIngresado = redondearCentavos(nuevoSaldoReal);
+  const saldoNuevo = cuenta.tipoDeCuenta === TIPOS_CUENTA_PAREJA.CREDITO
+    ? -Math.abs(valorIngresado)
+    : valorIngresado;
+
+  const diferencia = redondearCentavos(saldoNuevo - saldoAnterior);
+  if (diferencia === 0) return null;
+
+  const ahora = Timestamp.now();
+  const fechaFinal = fechaISO || new Date().toISOString().slice(0, 10);
+  const periodo = extraerPeriodoDeFechaISO(fechaFinal);
+  const movRef = doc(movimientosCol(parejaId));
+
+  const payloadMov = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.AJUSTE,
+    monto: Math.abs(diferencia),
+    diferencia,
+    saldoAnterior,
+    saldoNuevo,
+    cuentaParejaId: cuenta.id,
+    cuentaParejaNombre: cuenta.nombre || "Cuenta compartida",
+    fechaISO: fechaFinal,
+    periodo,
+    nota: String(nota || "").trim() || "Ajuste de saldo",
+    creadoPor: uid || "",
+    fecha: ahora,
+    corteId: null,
+  };
+
+  const batch = writeBatch(db);
+  batch.update(cuentaParejaDoc(parejaId, cuenta.id), {
+    saldoALaFecha: saldoNuevo,
+    fechaModificacion: ahora,
+  });
+  batch.set(movRef, payloadMov);
+  await batch.commit();
+
+  return { id: movRef.id, ...payloadMov };
+};
+
+/**
+ * Transfiere dinero entre dos cuentas compartidas de la pareja sin alterar el
+ * saldo del fondo común (solo mueve dónde está ubicado el dinero).
+ */
+export const registrarTraspasoCuentasPareja = async ({
+  parejaId,
+  cuentaOrigen,
+  cuentaDestino,
+  monto,
+  nota = "",
+  fechaISO = "",
+  uid = "",
+}) => {
+  if (!parejaId || !cuentaOrigen?.id || !cuentaDestino?.id) {
+    throw new Error("Selecciona cuenta de origen y destino.");
+  }
+  if (cuentaOrigen.id === cuentaDestino.id) {
+    throw new Error("Las cuentas de origen y destino deben ser distintas.");
+  }
+  const montoNumero = Math.max(0, redondearCentavos(monto));
+  if (montoNumero <= 0) throw new Error("El monto debe ser mayor a cero.");
+
+  const ahora = Timestamp.now();
+  const fechaFinal = fechaISO || new Date().toISOString().slice(0, 10);
+  const periodo = extraerPeriodoDeFechaISO(fechaFinal);
+  const movRef = doc(movimientosCol(parejaId));
+
+  const payloadMov = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.TRASPASO,
+    monto: montoNumero,
+    cuentaOrigenParejaId: cuentaOrigen.id,
+    cuentaOrigenParejaNombre: cuentaOrigen.nombre || "Origen",
+    cuentaDestinoParejaId: cuentaDestino.id,
+    cuentaDestinoParejaNombre: cuentaDestino.nombre || "Destino",
+    fechaISO: fechaFinal,
+    periodo,
+    nota: String(nota || "").trim() || `Traspaso ${cuentaOrigen.nombre} → ${cuentaDestino.nombre}`,
+    creadoPor: uid || "",
+    fecha: ahora,
+    corteId: null,
+  };
+
+  const batch = writeBatch(db);
+  batch.set(movRef, payloadMov);
+  await aplicarDeltasEnBatch(parejaId, batch, calcularDeltasCuentasPorMovimiento(payloadMov));
+  await batch.commit();
+
+  return { id: movRef.id, ...payloadMov };
+};
+
 // ── Movimientos compartidos (aportes, gastos, retiros, liquidaciones) ──
 
 export const generarIdMovimientoPareja = (parejaId) => {
@@ -374,13 +589,20 @@ export const agregarMovimientoPareja = async (parejaId, movimiento, idDocumento 
     fecha: Timestamp.now(),
     corteId: movimiento.corteId || null,
   };
-  if (idDocumento) {
-    const ref = movimientoDoc(parejaId, idDocumento);
-    await setDoc(ref, payload);
-    return { id: idDocumento, ...payload };
+
+  const ref = idDocumento ? movimientoDoc(parejaId, idDocumento) : doc(movimientosCol(parejaId));
+  const deltas = calcularDeltasCuentasPorMovimiento(payload);
+
+  if (Object.keys(deltas).length > 0) {
+    const batch = writeBatch(db);
+    batch.set(ref, payload);
+    await aplicarDeltasEnBatch(parejaId, batch, deltas);
+    await batch.commit();
+    return { id: ref.id, ...payload };
   }
-  const docRef = await addDoc(movimientosCol(parejaId), payload);
-  return { id: docRef.id, ...payload };
+
+  await setDoc(ref, payload);
+  return { id: ref.id, ...payload };
 };
 
 export const eliminarMovimientoParejaSiSinCorte = async (parejaId, movId) => {
@@ -389,7 +611,16 @@ export const eliminarMovimientoParejaSiSinCorte = async (parejaId, movId) => {
     const ref = movimientoDoc(parejaId, movId);
     const snap = await getDoc(ref);
     if (snap.exists() && !snap.data()?.corteId) {
-      await deleteDoc(ref);
+      const anterior = snap.data();
+      const deltas = calcularDeltasCambioMovimiento(anterior, null);
+      if (Object.keys(deltas).length > 0) {
+        const batch = writeBatch(db);
+        batch.delete(ref);
+        await aplicarDeltasEnBatch(parejaId, batch, deltas);
+        await batch.commit();
+      } else {
+        await deleteDoc(ref);
+      }
     }
   } catch (error) {
     console.warn("No se pudo limpiar el movimiento en pareja:", error);
@@ -398,6 +629,7 @@ export const eliminarMovimientoParejaSiSinCorte = async (parejaId, movId) => {
 
 export const editarMovimientoPareja = async (parejaId, movId, cambios = {}) => {
   if (!parejaId || !movId) return;
+  const ref = movimientoDoc(parejaId, movId);
   const payload = {
     ...cambios,
     fechaModificacion: Timestamp.now(),
@@ -408,12 +640,39 @@ export const editarMovimientoPareja = async (parejaId, movId, cambios = {}) => {
   if (cambios.fechaISO) {
     payload.periodo = cambios.periodo || extraerPeriodoDeFechaISO(cambios.fechaISO);
   }
-  await updateDoc(movimientoDoc(parejaId, movId), payload);
+
+  const snapAnterior = await getDoc(ref);
+  if (snapAnterior.exists()) {
+    const anterior = snapAnterior.data();
+    const nuevoEstado = { ...anterior, ...payload };
+    const deltas = calcularDeltasCambioMovimiento(anterior, nuevoEstado);
+    if (Object.keys(deltas).length > 0) {
+      const batch = writeBatch(db);
+      batch.update(ref, payload);
+      await aplicarDeltasEnBatch(parejaId, batch, deltas);
+      await batch.commit();
+      return;
+    }
+  }
+
+  await updateDoc(ref, payload);
 };
 
 export const eliminarMovimientoPareja = async (parejaId, movId) => {
   if (!parejaId || !movId) return;
-  await deleteDoc(movimientoDoc(parejaId, movId));
+  const ref = movimientoDoc(parejaId, movId);
+  const snapAnterior = await getDoc(ref);
+  if (snapAnterior.exists()) {
+    const deltas = calcularDeltasCambioMovimiento(snapAnterior.data(), null);
+    if (Object.keys(deltas).length > 0) {
+      const batch = writeBatch(db);
+      batch.delete(ref);
+      await aplicarDeltasEnBatch(parejaId, batch, deltas);
+      await batch.commit();
+      return;
+    }
+  }
+  await deleteDoc(ref);
 };
 
 // ── Cortes mensuales y estado de devengo ──

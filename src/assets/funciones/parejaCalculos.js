@@ -28,12 +28,44 @@ export const TIPOS_MOVIMIENTO_PAREJA = {
   GASTO: "gasto",
   RETIRO: "retiro",
   LIQUIDACION: "liquidacion",
+  AJUSTE: "ajuste",
+  TRASPASO: "traspaso",
 };
+
+export const TIPOS_CUENTA_PAREJA = {
+  DEBITO: "debito",
+  EFECTIVO: "efectivo",
+  INVERSION: "inversion",
+  CREDITO: "credito",
+};
+
+export const COLORES_CUENTA_PAREJA = [
+  "#533b8f",
+  "#006c67",
+  "#1d4ed8",
+  "#9d174d",
+  "#b45309",
+  "#0f766e",
+  "#6d28d9",
+  "#334155",
+];
 
 export const ORIGENES_PAGO_PAREJA = {
   FONDO: "fondo",
   PERSONAL: "personal",
 };
+
+export const CATEGORIAS_INTERNAS_PAREJA = new Set([
+  "pagoTarjeta",
+  "transferencia",
+  "ingreso",
+]);
+
+export const filtrarCategoriasGastoPareja = (categorias = []) => (
+  Array.isArray(categorias)
+    ? categorias.filter((c) => !CATEGORIAS_INTERNAS_PAREJA.has(c?.value))
+    : []
+);
 
 const MESES_LARGO = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -273,6 +305,151 @@ export const calcularVistaPreviaRepartoPareja = ({
     montosManuales,
     prioritarioUid,
   });
+};
+
+/**
+ * Construye el payload normalizado de un gasto compartido en pareja, tanto para
+ * gastos ligados a una cuenta personal de Zaldo como para gastos sin cuenta
+ * (anónimos) o del fondo común.
+ */
+export const construirGastoParejaPayload = ({
+  monto,
+  categoria = "gastosFijos",
+  fechaISO = "",
+  nota = "",
+  origenPago = ORIGENES_PAGO_PAREJA.PERSONAL,
+  pagadoPorUid = "",
+  miUid = "",
+  miembros = [],
+  tipoReparto = REGLAS_REPARTO.EQUITATIVO,
+  porcentajePrimero = 50,
+  montoPrimero = 0,
+  cuentaPersonal = null,
+  cuentaPareja = null,
+  pagoAMeses = null,
+  registrarEnZaldo = false,
+  sinCuenta = false,
+  incluirLimpiezaCuenta = false,
+}) => {
+  const montoNumero = Math.max(0, redondearCentavos(monto));
+  const esPersonal = origenPago === ORIGENES_PAGO_PAREJA.PERSONAL;
+  const esFondo = origenPago === ORIGENES_PAGO_PAREJA.FONDO;
+  const esSinCuenta = Boolean(sinCuenta && esPersonal);
+  const pagadorEfectivo = esPersonal
+    ? (pagadoPorUid || miUid || miembros[0]?.uid || "")
+    : (miUid || pagadoPorUid || miembros[0]?.uid || "");
+
+  const vistaPrevia = calcularVistaPreviaRepartoPareja({
+    monto: montoNumero,
+    miembros,
+    tipoReparto,
+    porcentajePrimero,
+    montoPrimero,
+    prioritarioUid: pagadorEfectivo,
+  });
+
+  const payload = {
+    tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+    monto: montoNumero,
+    categoria: categoria || "gastosFijos",
+    fechaISO,
+    periodo: extraerPeriodoDeFechaISO(fechaISO),
+    nota: String(nota || "").trim(),
+    origenPago,
+    pagadoPorUid: pagadorEfectivo,
+    sinCuenta: esSinCuenta,
+    tipoReparto,
+    reparto: vistaPrevia.reparto,
+    porcentajesReparto: vistaPrevia.porcentajes,
+  };
+
+  if (esPersonal && !esSinCuenta && cuentaPersonal?.id) {
+    payload.cuentaPersonalId = cuentaPersonal.id;
+    payload.cuentaPersonalNombre = cuentaPersonal.nombre;
+    payload.pagoAMeses = cuentaPersonal.tipoDeCuenta === "credito" ? (pagoAMeses || null) : null;
+  } else if (incluirLimpiezaCuenta) {
+    payload.cuentaPersonalId = null;
+    payload.cuentaPersonalNombre = null;
+    payload.pagoAMeses = null;
+  }
+
+  if (esFondo && cuentaPareja?.id) {
+    payload.cuentaParejaId = cuentaPareja.id;
+    payload.cuentaParejaNombre = cuentaPareja.nombre;
+  } else if (incluirLimpiezaCuenta) {
+    payload.cuentaParejaId = null;
+    payload.cuentaParejaNombre = null;
+  }
+
+  if (registrarEnZaldo && !esSinCuenta && miUid) {
+    payload.yaRegistradoEnZaldoPorUid = { [miUid]: true };
+    payload.registradoDesdeZaldo = true;
+  }
+
+  return payload;
+};
+
+/**
+ * Construye el payload normalizado para crear o editar un movimiento del fondo
+ * compartido (aporte, retiro o liquidación), recalculando siempre el `periodo`
+ * a partir de `fechaISO` para que cambiar la fecha actualice el mes correcto.
+ */
+export const construirMovimientoFondoParejaPayload = ({
+  tipo = TIPOS_MOVIMIENTO_PAREJA.APORTE,
+  monto,
+  fechaISO = "",
+  nota = "",
+  miembroUid = "",
+  deUid = "",
+  paraUid = "",
+  miUid = "",
+  cuentaOrigen = null,
+  cuentaPareja = null,
+  descuentaCuenta = false,
+  esEdicion = false,
+}) => {
+  const montoNumero = Math.max(0, redondearCentavos(monto));
+  const fechaLimpia = String(fechaISO || "").trim();
+  const payload = {
+    tipo,
+    monto: montoNumero,
+    fechaISO: fechaLimpia,
+    periodo: extraerPeriodoDeFechaISO(fechaLimpia),
+    nota: String(nota || "").trim(),
+  };
+
+  if (!esEdicion && miUid) {
+    payload.creadoPor = miUid;
+  }
+
+  if (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION) {
+    payload.deUid = deUid;
+    payload.paraUid = paraUid;
+    if (esEdicion) {
+      payload.miembroUid = null;
+    }
+  } else {
+    payload.miembroUid = miembroUid || miUid;
+    if (esEdicion) {
+      payload.deUid = null;
+      payload.paraUid = null;
+    }
+  }
+
+  if (!esEdicion && descuentaCuenta && cuentaOrigen?.id) {
+    payload.cuentaOrigenId = cuentaOrigen.id;
+    payload.cuentaOrigenNombre = cuentaOrigen.nombre;
+  }
+
+  if (tipo !== TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && cuentaPareja?.id) {
+    payload.cuentaParejaId = cuentaPareja.id;
+    payload.cuentaParejaNombre = cuentaPareja.nombre;
+  } else if (esEdicion) {
+    payload.cuentaParejaId = null;
+    payload.cuentaParejaNombre = null;
+  }
+
+  return payload;
 };
 
 /**
@@ -814,4 +991,317 @@ export const construirMovimientosDevengo = ({
       };
     })
     .filter(Boolean);
+};
+
+/**
+ * Construye el resumen detallado de cuánto va aportando cada integrante en un
+ * periodo (mes) determinado:
+ * - Aportes y retiros del fondo común vs. meta mensual individual y global
+ * - Gastos compartidos pagados directamente de cuenta/tarjeta personal
+ * - Liquidaciones enviadas/recibidas en el mes
+ * - Total desembolsado en el mes por cada persona y porcentajes de participación
+ * - Listado cronológico (más reciente primero) de aportes/retiros y pagos personales
+ */
+export const construirResumenAportesMes = ({
+  pareja = {},
+  movimientos = [],
+  periodo = null,
+}) => {
+  const periodoFinal = periodo || obtenerPeriodoActualPareja();
+  const conciliacion = calcularConciliacionPareja({
+    pareja,
+    movimientos,
+    periodo: periodoFinal,
+  });
+
+  const miembros = conciliacion.miembros || [];
+  const listaMovs = Array.isArray(movimientos) ? movimientos : [];
+  const movsDelPeriodo = listaMovs.filter(
+    (m) => (m.periodo || extraerPeriodoDeFechaISO(m.fechaISO)) === periodoFinal,
+  );
+
+  const contadoresPorUid = Object.fromEntries(
+    miembros.map((m) => [
+      m.uid,
+      {
+        cantidadAportes: 0,
+        cantidadRetiros: 0,
+        cantidadPagosPersonal: 0,
+        liquidacionesEnviadasMes: 0,
+        liquidacionesRecibidasMes: 0,
+      },
+    ]),
+  );
+
+  const aportesDetalle = [];
+  const pagosPersonalesDetalle = [];
+
+  movsDelPeriodo.forEach((mov) => {
+    const monto = Math.max(0, redondearCentavos(mov?.monto || 0));
+    if (monto <= 0) return;
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE) {
+      if (contadoresPorUid[mov.miembroUid]) {
+        contadoresPorUid[mov.miembroUid].cantidadAportes += 1;
+      }
+      aportesDetalle.push({ ...mov, monto });
+      return;
+    }
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO) {
+      if (contadoresPorUid[mov.miembroUid]) {
+        contadoresPorUid[mov.miembroUid].cantidadRetiros += 1;
+      }
+      aportesDetalle.push({ ...mov, monto });
+      return;
+    }
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION) {
+      if (contadoresPorUid[mov.deUid]) {
+        contadoresPorUid[mov.deUid].liquidacionesEnviadasMes = redondearCentavos(
+          contadoresPorUid[mov.deUid].liquidacionesEnviadasMes + monto,
+        );
+      }
+      if (contadoresPorUid[mov.paraUid]) {
+        contadoresPorUid[mov.paraUid].liquidacionesRecibidasMes = redondearCentavos(
+          contadoresPorUid[mov.paraUid].liquidacionesRecibidasMes + monto,
+        );
+      }
+      return;
+    }
+
+    if (
+      mov.tipo === TIPOS_MOVIMIENTO_PAREJA.GASTO
+      && (mov.origenPago || ORIGENES_PAGO_PAREJA.FONDO) === ORIGENES_PAGO_PAREJA.PERSONAL
+    ) {
+      const pagadorUid = mov.pagadoPorUid || mov.creadoPor || "";
+      if (contadoresPorUid[pagadorUid]) {
+        contadoresPorUid[pagadorUid].cantidadPagosPersonal += 1;
+      }
+      pagosPersonalesDetalle.push({ ...mov, monto, pagadoPorUid: pagadorUid });
+    }
+  });
+
+  const ordenarDesc = (a, b) => String(b.fechaISO || "").localeCompare(String(a.fechaISO || ""));
+  aportesDetalle.sort(ordenarDesc);
+  pagosPersonalesDetalle.sort(ordenarDesc);
+
+  const totalAportesFondo = conciliacion.periodoResumen.totalAportes;
+  const totalRetirosFondo = conciliacion.periodoResumen.totalRetiros;
+  const totalAportesNetosFondo = redondearCentavos(totalAportesFondo - totalRetirosFondo);
+  const totalPagadoPersonal = conciliacion.periodoResumen.totalGastosPersonal;
+  const totalDesembolsadoMes = redondearCentavos(totalAportesNetosFondo + totalPagadoPersonal);
+  const metaMensualTotal = conciliacion.periodoResumen.metaAportesMensual;
+  const faltanteGlobal = Math.max(0, redondearCentavos(metaMensualTotal - totalAportesFondo));
+  const porcentajeMetaGlobal = metaMensualTotal > 0
+    ? redondearCentavos((totalAportesFondo / metaMensualTotal) * 100)
+    : (totalAportesFondo > 0 ? 100 : 0);
+
+  const baseMiembros = miembros.map((m) => {
+    const r = conciliacion.resumenPorMiembro[m.uid] || {};
+    const c = contadoresPorUid[m.uid] || {};
+    const aportadoFondo = r.aportadoEnPeriodo || 0;
+    const retirosFondo = r.retirosEnPeriodo || 0;
+    const aporteNetoFondo = redondearCentavos(aportadoFondo - retirosFondo);
+    const pagadoPersonal = r.pagadoPersonalEnPeriodo || 0;
+    const liquidacionesEnviadasMes = c.liquidacionesEnviadasMes || 0;
+    const liquidacionesRecibidasMes = c.liquidacionesRecibidasMes || 0;
+    const totalDesembolsado = redondearCentavos(
+      aporteNetoFondo + pagadoPersonal + liquidacionesEnviadasMes - liquidacionesRecibidasMes,
+    );
+    const consumoMes = r.consumoEnPeriodo || 0;
+    const porcentajeMeta = m.aporteEsperado > 0
+      ? redondearCentavos((aportadoFondo / m.aporteEsperado) * 100)
+      : (aportadoFondo > 0 ? 100 : 0);
+
+    return {
+      uid: m.uid,
+      nombre: m.nombre,
+      primerNombre: String(m.nombre || "Integrante").trim().split(/\s+/)[0] || "Integrante",
+      salarioMensual: m.salarioMensual,
+      porcentajeAporte: m.porcentajeAporte,
+      aporteEsperado: m.aporteEsperado,
+      proporcionAporte: r.proporcionAporte || 0,
+      aportadoFondo,
+      cantidadAportes: c.cantidadAportes || 0,
+      retirosFondo,
+      cantidadRetiros: c.cantidadRetiros || 0,
+      aporteNetoFondo,
+      faltanteMeta: r.faltanteAporteMes || 0,
+      excedenteMeta: r.excedenteAporteMes || 0,
+      porcentajeMeta,
+      pagadoPersonal,
+      cantidadPagosPersonal: c.cantidadPagosPersonal || 0,
+      liquidacionesEnviadasMes,
+      liquidacionesRecibidasMes,
+      totalDesembolsadoMes: totalDesembolsado,
+      consumoMes,
+      diferenciaMes: redondearCentavos(totalDesembolsado - consumoMes),
+      saldoEnFondo: r.saldoEnFondo || 0,
+    };
+  });
+
+  const sumaDesembolsoPositivo = redondearCentavos(
+    baseMiembros.reduce((acc, item) => acc + Math.max(0, item.totalDesembolsadoMes), 0),
+  );
+
+  const porMiembro = baseMiembros.map((item) => ({
+    ...item,
+    participacionAportesPct: totalAportesFondo > 0
+      ? redondearCentavos((item.aportadoFondo / totalAportesFondo) * 100)
+      : 0,
+    participacionTotalMesPct: sumaDesembolsoPositivo > 0
+      ? redondearCentavos((Math.max(0, item.totalDesembolsadoMes) / sumaDesembolsoPositivo) * 100)
+      : 0,
+  }));
+
+  return {
+    periodo: periodoFinal,
+    etiqueta: formatearPeriodoLegible(periodoFinal),
+    totalAportesFondo,
+    totalRetirosFondo,
+    totalAportesNetosFondo,
+    totalPagadoPersonal,
+    totalDesembolsadoMes,
+    metaMensualTotal,
+    faltanteGlobal,
+    porcentajeMetaGlobal,
+    porMiembro,
+    aportesDetalle,
+    pagosPersonalesDetalle,
+  };
+};
+
+/**
+ * Devuelve el mapa `{ [cuentaParejaId]: delta }` que un movimiento aplica
+ * sobre los saldos de las cuentas compartidas de la pareja.
+ */
+export const calcularDeltasCuentasPorMovimiento = (movimiento = {}) => {
+  if (!movimiento || !movimiento.tipo) return {};
+  const deltas = {};
+  const acumular = (id, delta) => {
+    if (!id) return;
+    const valor = redondearCentavos(delta);
+    if (valor === 0) return;
+    deltas[id] = redondearCentavos((deltas[id] || 0) + valor);
+    if (deltas[id] === 0) delete deltas[id];
+  };
+
+  const monto = Math.max(0, redondearCentavos(movimiento.monto || 0));
+
+  if (movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE) {
+    acumular(movimiento.cuentaParejaId, monto);
+  } else if (movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO) {
+    acumular(movimiento.cuentaParejaId, -monto);
+  } else if (
+    movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.GASTO
+    && (movimiento.origenPago || ORIGENES_PAGO_PAREJA.FONDO) === ORIGENES_PAGO_PAREJA.FONDO
+  ) {
+    acumular(movimiento.cuentaParejaId, -monto);
+  } else if (movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.TRASPASO) {
+    acumular(movimiento.cuentaOrigenParejaId, -monto);
+    acumular(movimiento.cuentaDestinoParejaId, monto);
+  } else if (movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.AJUSTE) {
+    acumular(movimiento.cuentaParejaId, redondearCentavos(movimiento.diferencia || 0));
+  }
+
+  return deltas;
+};
+
+/**
+ * Calcula los deltas netos a aplicar en Firestore cuando un movimiento se edita
+ * (o se elimina pasando `nuevo = null`): `deltas(nuevo) - deltas(anterior)`.
+ */
+export const calcularDeltasCambioMovimiento = (anterior = null, nuevo = null) => {
+  const prev = anterior ? calcularDeltasCuentasPorMovimiento(anterior) : {};
+  const next = nuevo ? calcularDeltasCuentasPorMovimiento(nuevo) : {};
+  const ids = new Set([...Object.keys(prev), ...Object.keys(next)]);
+  const resultado = {};
+  ids.forEach((id) => {
+    const diff = redondearCentavos((next[id] || 0) - (prev[id] || 0));
+    if (diff !== 0) resultado[id] = diff;
+  });
+  return resultado;
+};
+
+/**
+ * Resume las cuentas compartidas de la pareja ("dónde está el dinero") y
+ * verifica el cuadre contra el saldo teórico del fondo compartido.
+ */
+export const calcularResumenCuentasPareja = ({
+  cuentas = [],
+  saldoFondoTeorico = 0,
+} = {}) => {
+  const lista = Array.isArray(cuentas) ? cuentas : [];
+  let totalLiquido = 0;
+  let totalNoLiquido = 0;
+  let totalDeudaCredito = 0;
+  let saldoNetoCuentas = 0;
+  let totalPositivo = 0;
+
+  const porTipo = {
+    [TIPOS_CUENTA_PAREJA.DEBITO]: { cantidad: 0, total: 0 },
+    [TIPOS_CUENTA_PAREJA.EFECTIVO]: { cantidad: 0, total: 0 },
+    [TIPOS_CUENTA_PAREJA.INVERSION]: { cantidad: 0, total: 0 },
+    [TIPOS_CUENTA_PAREJA.CREDITO]: { cantidad: 0, total: 0 },
+  };
+
+  lista.forEach((cuenta) => {
+    const tipo = cuenta?.tipoDeCuenta || TIPOS_CUENTA_PAREJA.DEBITO;
+    const saldo = redondearCentavos(cuenta?.saldoALaFecha || 0);
+    saldoNetoCuentas = redondearCentavos(saldoNetoCuentas + saldo);
+
+    if (porTipo[tipo]) {
+      porTipo[tipo].cantidad += 1;
+      porTipo[tipo].total = redondearCentavos(porTipo[tipo].total + saldo);
+    }
+
+    if (tipo === TIPOS_CUENTA_PAREJA.CREDITO) {
+      totalDeudaCredito = redondearCentavos(totalDeudaCredito + Math.abs(Math.min(0, saldo)));
+    } else {
+      if (saldo > 0) totalPositivo = redondearCentavos(totalPositivo + saldo);
+      const liquida = cuenta?.esLiquida !== undefined
+        ? Boolean(cuenta.esLiquida)
+        : tipo !== TIPOS_CUENTA_PAREJA.INVERSION;
+      if (liquida) {
+        totalLiquido = redondearCentavos(totalLiquido + saldo);
+      } else {
+        totalNoLiquido = redondearCentavos(totalNoLiquido + saldo);
+      }
+    }
+  });
+
+  const totalActivos = redondearCentavos(totalLiquido + totalNoLiquido);
+  const fondoTeorico = redondearCentavos(saldoFondoTeorico || 0);
+  const diferenciaConFondo = redondearCentavos(saldoNetoCuentas - fondoTeorico);
+  const estaCuadrado = Math.abs(diferenciaConFondo) < 0.01;
+
+  const distribucion = lista
+    .filter((c) => c?.tipoDeCuenta !== TIPOS_CUENTA_PAREJA.CREDITO && redondearCentavos(c?.saldoALaFecha || 0) > 0)
+    .map((c) => {
+      const saldo = redondearCentavos(c.saldoALaFecha || 0);
+      return {
+        id: c.id,
+        nombre: c.nombre || "Cuenta",
+        tipoDeCuenta: c.tipoDeCuenta || TIPOS_CUENTA_PAREJA.DEBITO,
+        color: c.color || "#533b8f",
+        saldo,
+        porcentaje: totalPositivo > 0 ? redondearCentavos((saldo / totalPositivo) * 100) : 0,
+      };
+    })
+    .sort((a, b) => b.saldo - a.saldo);
+
+  return {
+    cantidadCuentas: lista.length,
+    totalLiquido,
+    totalNoLiquido,
+    totalActivos,
+    totalDeudaCredito,
+    saldoNetoCuentas,
+    saldoFondoTeorico: fondoTeorico,
+    diferenciaConFondo,
+    estaCuadrado,
+    porTipo,
+    distribucion,
+  };
 };

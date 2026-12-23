@@ -52,6 +52,7 @@ import {
 } from "../../funciones/ahorrosPerfiles";
 import { TablaCuentas } from "../../componentes/ahorros/tablaCuentas";
 import { GraficaHistorial } from "../../componentes/ahorros/graficaHistorial";
+import { HistoricoMovimientos } from "../../componentes/ahorros/historicoMovimientos";
 import { KpisAnuales } from "../../componentes/ahorros/kpisAnuales";
 import { ModalImportar } from "../../componentes/ahorros/modalImportar";
 import { ModalSaldosCuentas } from "../../componentes/ahorros/modalSaldosCuentas";
@@ -920,6 +921,14 @@ export const PaginaAhorrosUx = () => {
                 onActualizarNota={handleActualizarNota}
                 onActualizarIncrementos={handleActualizarIncrementos}
                 onCorregirLectura={handleCorregirLectura}
+            />
+
+            <HistoricoMovimientos
+                key={`movimientos-${perfilKey}-${year}`}
+                historial={historial}
+                cuentas={cuentas}
+                kpis={kpis}
+                year={year}
             />
             </>
             )}

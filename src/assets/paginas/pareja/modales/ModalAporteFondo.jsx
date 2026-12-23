@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FaHandHoldingUsd, FaPen, FaPiggyBank } from "react-icons/fa";
+import { FaHandHoldingUsd, FaPen, FaPiggyBank, FaSave } from "react-icons/fa";
 import Swal from "sweetalert2";
 import {
   ModalGenerico,
@@ -13,12 +13,15 @@ import { fechaLocalISO, fechaLocalISOConDesfase } from "../../../funciones/utils
 import { useFormatoMoneda } from "../../../funciones/utils/moneda";
 import {
   TIPOS_MOVIMIENTO_PAREJA,
+  construirMovimientoFondoParejaPayload,
   extraerPeriodoDeFechaISO,
+  formatearPeriodoLegible,
   redondearCentavos,
 } from "../../../funciones/parejaCalculos";
 import {
   agregarMovimientoPareja,
   actualizarPerfilMiembroPareja,
+  editarMovimientoPareja,
 } from "../../../funciones/firebase/pareja";
 import { descontarAporteDeCuentaPersonal } from "../../../funciones/devengarPareja";
 import {
@@ -50,12 +53,17 @@ export const ModalAporteFondo = ({
   resumenPorMiembro = {},
   miUid,
   cuentasUsuario = [],
+  cuentasPareja = [],
+  cuentaParejaInicialId = "",
   cuentaAportePreferidaId = "",
   periodoActual,
   modoInicial = TIPOS_MOVIMIENTO_PAREJA.APORTE,
+  miembroInicial = "",
   liquidacionSugerida = null,
+  movimientoEditar = null,
 }) => {
   const formatoMoneda = useFormatoMoneda();
+  const esEdicion = Boolean(movimientoEditar?.id);
   const [tipo, setTipo] = useState(modoInicial);
   const [miembroUid, setMiembroUid] = useState(miUid || "");
   const [deUid, setDeUid] = useState(miUid || "");
@@ -65,6 +73,7 @@ export const ModalAporteFondo = ({
   const [nota, setNota] = useState("");
   const [descontarEnZaldo, setDescontarEnZaldo] = useState(false);
   const [cuentaOrigen, setCuentaOrigen] = useState(null);
+  const [cuentaParejaId, setCuentaParejaId] = useState("");
   const [guardando, setGuardando] = useState(false);
 
   const cuentasOrdenadas = useMemo(() => (
@@ -79,6 +88,35 @@ export const ModalAporteFondo = ({
   useEffect(() => {
     if (!isOpen) return;
     const hoy = fechaLocalISO();
+
+    if (movimientoEditar?.id) {
+      const tipoEdit = movimientoEditar.tipo || TIPOS_MOVIMIENTO_PAREJA.APORTE;
+      setTipo(tipoEdit);
+      setMonto(String(movimientoEditar.monto ?? ""));
+      setFechaISO(movimientoEditar.fechaISO || hoy);
+      setNota(movimientoEditar.nota || "");
+      setDescontarEnZaldo(false);
+      setCuentaOrigen(null);
+      setCuentaParejaId(movimientoEditar.cuentaParejaId || "");
+
+      if (tipoEdit === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION) {
+        const deInicial = movimientoEditar.deUid || miUid || miembros[0]?.uid || "";
+        const paraInicial = movimientoEditar.paraUid
+          || miembros.find((m) => m.uid !== deInicial)?.uid
+          || "";
+        setDeUid(deInicial);
+        setParaUid(paraInicial);
+        setMiembroUid(deInicial);
+      } else {
+        const activo = movimientoEditar.miembroUid || miUid || miembros[0]?.uid || "";
+        const otro = miembros.find((m) => m.uid !== activo)?.uid || "";
+        setMiembroUid(activo);
+        setDeUid(activo);
+        setParaUid(otro);
+      }
+      return;
+    }
+
     const fechaSugerida = periodoActual && !hoy.startsWith(periodoActual)
       ? `${periodoActual}-01`
       : hoy;
@@ -90,9 +128,15 @@ export const ModalAporteFondo = ({
       || null;
     const esLiquida = preferida && ["debito", "efectivo"].includes(preferida.tipoDeCuenta);
 
+    const cuentaParejaDefault = cuentasPareja.find((c) => c.id === cuentaParejaInicialId)
+      || cuentasPareja.find((c) => c.esLiquida !== false && c.tipoDeCuenta !== "credito")
+      || cuentasPareja[0]
+      || null;
+
     setTipo(modoInicial || TIPOS_MOVIMIENTO_PAREJA.APORTE);
     setFechaISO(fechaSugerida);
     setCuentaOrigen(preferida);
+    setCuentaParejaId(cuentaParejaDefault?.id || "");
     setDescontarEnZaldo(Boolean(esLiquida));
 
     if (modoInicial === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && liquidacionSugerida) {
@@ -101,7 +145,7 @@ export const ModalAporteFondo = ({
       setMonto(String(liquidacionSugerida.monto));
       setNota("Liquidación de gastos compartidos");
     } else {
-      const activo = miUid || miembros[0]?.uid || "";
+      const activo = miembroInicial || miUid || miembros[0]?.uid || "";
       const otro = miembros.find((m) => m.uid !== activo)?.uid || "";
       setMiembroUid(activo);
       setDeUid(activo);
@@ -112,11 +156,15 @@ export const ModalAporteFondo = ({
     }
   }, [
     isOpen,
+    movimientoEditar,
     modoInicial,
+    miembroInicial,
     miUid,
     miembros,
     resumenPorMiembro,
     cuentasOrdenadas,
+    cuentasPareja,
+    cuentaParejaInicialId,
     cuentaAportePreferidaId,
     periodoActual,
     liquidacionSugerida,
@@ -125,10 +173,16 @@ export const ModalAporteFondo = ({
   const infoMiembro = resumenPorMiembro?.[miembroUid];
   const montoNumero = Math.max(0, redondearCentavos(monto));
 
-  const puedeDescontarDeZaldo = cuentasOrdenadas.length > 0 && (
+  const puedeDescontarDeZaldo = !esEdicion && cuentasOrdenadas.length > 0 && (
     (tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE && miembroUid === miUid)
     || (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && deUid === miUid)
   );
+
+  const periodoOriginal = esEdicion
+    ? (movimientoEditar.periodo || extraerPeriodoDeFechaISO(movimientoEditar.fechaISO))
+    : "";
+  const periodoNuevo = fechaISO ? extraerPeriodoDeFechaISO(fechaISO) : "";
+  const cambiaDeMes = Boolean(esEdicion && periodoOriginal && periodoNuevo && periodoNuevo !== periodoOriginal);
 
   const handleGuardar = async (e) => {
     e.preventDefault();
@@ -144,35 +198,30 @@ export const ModalAporteFondo = ({
 
     setGuardando(true);
     try {
-      const base = {
+      const descuentaCuenta = puedeDescontarDeZaldo && descontarEnZaldo && Boolean(cuentaOrigen?.id);
+      const cuentaParejaSeleccionada = cuentasPareja.find((c) => c.id === cuentaParejaId) || null;
+      const payload = construirMovimientoFondoParejaPayload({
         tipo,
         monto: montoNumero,
         fechaISO,
-        periodo: extraerPeriodoDeFechaISO(fechaISO),
-        nota: nota.trim(),
-        creadoPor: miUid,
-      };
+        nota,
+        miembroUid,
+        deUid,
+        paraUid,
+        miUid,
+        cuentaOrigen,
+        cuentaPareja: tipo !== TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION ? cuentaParejaSeleccionada : null,
+        descuentaCuenta,
+        esEdicion,
+      });
 
-      const descuentaCuenta = puedeDescontarDeZaldo && descontarEnZaldo && Boolean(cuentaOrigen?.id);
-
-      if (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION) {
-        await agregarMovimientoPareja(parejaId, {
-          ...base,
-          deUid,
-          paraUid,
-          ...(descuentaCuenta
-            ? { cuentaOrigenId: cuentaOrigen.id, cuentaOrigenNombre: cuentaOrigen.nombre }
-            : {}),
-        });
-      } else {
-        await agregarMovimientoPareja(parejaId, {
-          ...base,
-          miembroUid: miembroUid || miUid,
-          ...(descuentaCuenta
-            ? { cuentaOrigenId: cuentaOrigen.id, cuentaOrigenNombre: cuentaOrigen.nombre }
-            : {}),
-        });
+      if (esEdicion) {
+        await editarMovimientoPareja(parejaId, movimientoEditar.id, payload);
+        onClose?.();
+        return;
       }
+
+      await agregarMovimientoPareja(parejaId, payload);
 
       if (descuentaCuenta) {
         await descontarAporteDeCuentaPersonal({
@@ -195,11 +244,25 @@ export const ModalAporteFondo = ({
     }
   };
 
-  const titulo = tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
-    ? "Subir dinero al fondo compartido"
-    : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
-      ? "Registrar retiro del fondo"
-      : "Registrar liquidación entre pareja";
+  const titulo = esEdicion
+    ? (
+      tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
+        ? "Editar aporte al fondo compartido"
+        : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+          ? "Editar retiro del fondo"
+          : "Editar liquidación entre pareja"
+    )
+    : (
+      tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
+        ? "Subir dinero al fondo compartido"
+        : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+          ? "Registrar retiro del fondo"
+          : "Registrar liquidación entre pareja"
+    );
+
+  const descripcion = esEdicion
+    ? "Ajusta la fecha, el monto, quién realizó el movimiento o la nota."
+    : "El ingreso puede salir directo de tu cuenta de débito o efectivo en Zaldo.";
 
   const tono = tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
     ? "green"
@@ -214,7 +277,7 @@ export const ModalAporteFondo = ({
           <ModalEncabezado
             icon={tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION ? <FaHandHoldingUsd /> : <FaPiggyBank />}
             title={titulo}
-            description="El ingreso puede salir directo de tu cuenta de débito o efectivo en Zaldo."
+            description={descripcion}
             tone={tono}
           />
 
@@ -329,7 +392,46 @@ export const ModalAporteFondo = ({
                 </InputConIconoPareja>
               </CampoGrupo>
             </CampoModalCompleto>
+
+            {tipo !== TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && cuentasPareja.length > 0 && (
+              <CampoModalCompleto>
+                <CampoGrupo>
+                  <span>
+                    {tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
+                      ? "¿A qué cuenta compartida entra?"
+                      : "¿De qué cuenta compartida sale?"}
+                  </span>
+                  <SelectCampo value={cuentaParejaId} onChange={(e) => setCuentaParejaId(e.target.value)}>
+                    <option value="">Fondo general (sin cuenta específica)</option>
+                    {cuentasPareja.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre} ({formatoMoneda(c.saldoALaFecha || 0)})
+                      </option>
+                    ))}
+                  </SelectCampo>
+                </CampoGrupo>
+              </CampoModalCompleto>
+            )}
           </RejillaCamposModal>
+
+          {cambiaDeMes && (
+            <CajaResumenModal>
+              <span>
+                <strong>Cambio de mes:</strong> al guardar, este registro se moverá de{" "}
+                <strong>{formatearPeriodoLegible(periodoOriginal)}</strong> a{" "}
+                <strong>{formatearPeriodoLegible(periodoNuevo)}</strong>.
+              </span>
+            </CajaResumenModal>
+          )}
+
+          {esEdicion && movimientoEditar?.cuentaOrigenNombre && (
+            <CajaResumenModal>
+              <span>
+                Este movimiento se descontó originalmente de <strong>{movimientoEditar.cuentaOrigenNombre}</strong>.
+                Al editarlo aquí solo se actualiza en Gastos en pareja (tu movimiento en esa cuenta personal no se modifica).
+              </span>
+            </CajaResumenModal>
+          )}
 
           {tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE && infoMiembro && infoMiembro.aporteEsperado > 0 && (
             <CajaResumenModal>
@@ -339,7 +441,7 @@ export const ModalAporteFondo = ({
                 <strong>{formatoMoneda(infoMiembro.aporteEsperado)}</strong>.
                 Lleva <strong>{formatoMoneda(infoMiembro.aportadoEnPeriodo)}</strong> este mes.
               </span>
-              {infoMiembro.faltanteAporteMes > 0 && (
+              {!esEdicion && infoMiembro.faltanteAporteMes > 0 && (
                 <div>
                   <BtnSecundario
                     type="button"
@@ -394,7 +496,7 @@ export const ModalAporteFondo = ({
               $tono={tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE ? "verde" : "primario"}
               disabled={guardando}
             >
-              {guardando ? "Guardando..." : "Guardar registro"}
+              {esEdicion && <FaSave />} {guardando ? "Guardando..." : esEdicion ? "Guardar cambios" : "Guardar registro"}
             </BtnPrimario>
           </div>
         </ContenedorFormularioGenerico>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   FaDollarSign,
+  FaEyeSlash,
   FaHeart,
   FaPen,
   FaPiggyBank,
@@ -28,9 +29,9 @@ import { registrarMovimiento } from "../../../funciones/registrarMovimientos";
 import {
   ORIGENES_PAGO_PAREJA,
   REGLAS_REPARTO,
-  TIPOS_MOVIMIENTO_PAREJA,
   calcularVistaPreviaRepartoPareja,
-  extraerPeriodoDeFechaISO,
+  construirGastoParejaPayload,
+  filtrarCategoriasGastoPareja,
   redondearCentavos,
 } from "../../../funciones/parejaCalculos";
 import {
@@ -56,13 +57,11 @@ import {
   SelectCampo,
 } from "../estilos";
 
-const CATEGORIAS_INTERNAS = new Set(["pagoTarjeta", "transferencia", "ingreso"]);
-const CATEGORIAS_GASTO_PAREJA = categoriasEsqueleto.filter(
-  (c) => !CATEGORIAS_INTERNAS.has(c.value),
-);
+const CATEGORIAS_GASTO_PAREJA = filtrarCategoriasGastoPareja(categoriasEsqueleto);
 
 const MODOS_ORIGEN = {
   MI_CUENTA: "miCuenta",
+  SIN_CUENTA: "sinCuenta",
   FONDO: "fondo",
   PAREJA: "pareja",
 };
@@ -74,6 +73,8 @@ export const ModalGastoPareja = ({
   miembros = [],
   miUid,
   cuentasUsuario = [],
+  cuentasPareja = [],
+  cuentaParejaInicialId = "",
   reglaPorDefecto = REGLAS_REPARTO.EQUITATIVO,
   periodoActual,
   gastoEditar = null,
@@ -90,6 +91,7 @@ export const ModalGastoPareja = ({
   const [nota, setNota] = useState("");
   const [modoOrigen, setModoOrigen] = useState(MODOS_ORIGEN.MI_CUENTA);
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState(null);
+  const [cuentaParejaId, setCuentaParejaId] = useState("");
   const [pagoAMeses, setPagoAMeses] = useState("revolvente");
   const [registrarEnZaldo, setRegistrarEnZaldo] = useState(true);
   const [desplegadoCategorias, setDesplegadoCategorias] = useState(false);
@@ -112,16 +114,26 @@ export const ModalGastoPareja = ({
     setPagoAMeses("revolvente");
 
     if (gastoEditar) {
+      const cuentaDelGasto = gastoEditar.cuentaPersonalId
+        ? cuentasUsuario.find((c) => c.id === gastoEditar.cuentaPersonalId) || null
+        : null;
+      if (cuentaDelGasto) setCuentaSeleccionada(cuentaDelGasto);
+      setCuentaParejaId(gastoEditar.cuentaParejaId || "");
+
       setMonto(String(gastoEditar.monto ?? ""));
       setCategoria(gastoEditar.categoria || "comida");
       setFechaISO(gastoEditar.fechaISO || fechaLocalISO());
       setNota(gastoEditar.nota || "");
       if (gastoEditar.origenPago === ORIGENES_PAGO_PAREJA.PERSONAL) {
-        setModoOrigen(
-          gastoEditar.pagadoPorUid === miUid || !otroMiembro
-            ? MODOS_ORIGEN.MI_CUENTA
-            : MODOS_ORIGEN.PAREJA,
-        );
+        if (gastoEditar.pagadoPorUid === miUid || !otroMiembro) {
+          setModoOrigen(
+            gastoEditar.sinCuenta || !gastoEditar.cuentaPersonalId || cuentasUsuario.length === 0
+              ? MODOS_ORIGEN.SIN_CUENTA
+              : MODOS_ORIGEN.MI_CUENTA,
+          );
+        } else {
+          setModoOrigen(MODOS_ORIGEN.PAREJA);
+        }
       } else {
         setModoOrigen(MODOS_ORIGEN.FONDO);
       }
@@ -145,16 +157,40 @@ export const ModalGastoPareja = ({
     const fechaSugerida = periodoActual && !hoy.startsWith(periodoActual)
       ? `${periodoActual}-01`
       : hoy;
+    const cuentaParejaDefault = cuentasPareja.find((c) => c.id === cuentaParejaInicialId)
+      || cuentasPareja.find((c) => c.esLiquida !== false && c.tipoDeCuenta !== "credito")
+      || cuentasPareja[0]
+      || null;
+    setCuentaParejaId(cuentaParejaDefault?.id || "");
     setMonto("");
     setCategoria("comida");
     setFechaISO(fechaSugerida);
     setNota("");
-    setModoOrigen(cuentasUsuario.length > 0 ? MODOS_ORIGEN.MI_CUENTA : MODOS_ORIGEN.FONDO);
+    setModoOrigen(
+      cuentaParejaInicialId
+        ? MODOS_ORIGEN.FONDO
+        : cuentasUsuario.length > 0
+          ? MODOS_ORIGEN.MI_CUENTA
+          : cuentasPareja.length > 0
+            ? MODOS_ORIGEN.FONDO
+            : MODOS_ORIGEN.SIN_CUENTA,
+    );
     setRegistrarEnZaldo(cuentasUsuario.length > 0);
     setTipoReparto(reglaPorDefecto || REGLAS_REPARTO.EQUITATIVO);
     setPorcentajePrimero("50");
     setMontoPrimero("");
-  }, [isOpen, gastoEditar, miUid, otroMiembro, miembros, cuentasUsuario, reglaPorDefecto, periodoActual]);
+  }, [
+    isOpen,
+    gastoEditar,
+    miUid,
+    otroMiembro,
+    miembros,
+    cuentasUsuario,
+    cuentasPareja,
+    cuentaParejaInicialId,
+    reglaPorDefecto,
+    periodoActual,
+  ]);
 
   const montoNumero = Math.max(0, redondearCentavos(monto));
   const pagadoPorUidEfectivo = modoOrigen === MODOS_ORIGEN.PAREJA && otroMiembro
@@ -172,8 +208,16 @@ export const ModalGastoPareja = ({
     })
   ), [montoNumero, miembros, tipoReparto, porcentajePrimero, montoPrimero, pagadoPorUidEfectivo]);
 
+  const tieneCuentas = cuentasUsuario.length > 0;
   const esMiCuenta = modoOrigen === MODOS_ORIGEN.MI_CUENTA;
+  const esFondo = modoOrigen === MODOS_ORIGEN.FONDO;
+  const esSinCuenta = modoOrigen === MODOS_ORIGEN.SIN_CUENTA;
+  const cuentaParejaSeleccionada = useMemo(
+    () => cuentasPareja.find((c) => c.id === cuentaParejaId) || null,
+    [cuentasPareja, cuentaParejaId],
+  );
   const esTarjetaCredito = esMiCuenta && cuentaSeleccionada?.tipoDeCuenta === "credito";
+  const totalPillsOrigen = Number(tieneCuentas) + 2 + Number(Boolean(otroMiembro));
 
   const handleGuardar = async (e) => {
     e.preventDefault();
@@ -196,22 +240,26 @@ export const ModalGastoPareja = ({
         ? ORIGENES_PAGO_PAREJA.FONDO
         : ORIGENES_PAGO_PAREJA.PERSONAL;
 
-      const datosGasto = {
-        tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
-        monto: montoNumero,
-        categoria,
-        fechaISO,
-        periodo: extraerPeriodoDeFechaISO(fechaISO),
-        nota: nota.trim(),
-        origenPago,
-        pagadoPorUid: origenPago === ORIGENES_PAGO_PAREJA.PERSONAL ? pagadoPorUidEfectivo : miUid,
-        tipoReparto,
-        reparto: vistaPrevia.reparto,
-        porcentajesReparto: vistaPrevia.porcentajes,
-      };
-
       if (gastoEditar?.id) {
-        await editarMovimientoPareja(parejaId, gastoEditar.id, datosGasto);
+        const datosEditados = construirGastoParejaPayload({
+          monto: montoNumero,
+          categoria,
+          fechaISO,
+          nota,
+          origenPago,
+          pagadoPorUid: pagadoPorUidEfectivo,
+          miUid,
+          miembros,
+          tipoReparto,
+          porcentajePrimero,
+          montoPrimero,
+          cuentaPersonal: esMiCuenta ? cuentaSeleccionada : null,
+          cuentaPareja: esFondo ? cuentaParejaSeleccionada : null,
+          pagoAMeses,
+          sinCuenta: esSinCuenta,
+          incluirLimpiezaCuenta: true,
+        });
+        await editarMovimientoPareja(parejaId, gastoEditar.id, datosEditados);
         onClose?.();
         return;
       }
@@ -242,23 +290,29 @@ export const ModalGastoPareja = ({
         }
       }
 
+      const payloadPareja = construirGastoParejaPayload({
+        monto: montoNumero,
+        categoria,
+        fechaISO,
+        nota,
+        origenPago,
+        pagadoPorUid: pagadoPorUidEfectivo,
+        miUid,
+        miembros,
+        tipoReparto,
+        porcentajePrimero,
+        montoPrimero,
+        cuentaPersonal: esMiCuenta ? cuentaSeleccionada : null,
+        cuentaPareja: esFondo ? cuentaParejaSeleccionada : null,
+        pagoAMeses,
+        registrarEnZaldo: debeRegistrarEnZaldo,
+        sinCuenta: esSinCuenta,
+      });
+
       await agregarMovimientoPareja(
         parejaId,
         {
-          ...datosGasto,
-          ...(esMiCuenta && cuentaSeleccionada?.id
-            ? {
-                cuentaPersonalId: cuentaSeleccionada.id,
-                cuentaPersonalNombre: cuentaSeleccionada.nombre,
-                pagoAMeses: esTarjetaCredito ? pagoAMeses : null,
-              }
-            : {}),
-          ...(debeRegistrarEnZaldo
-            ? {
-                yaRegistradoEnZaldoPorUid: { [miUid]: true },
-                registradoDesdeZaldo: true,
-              }
-            : {}),
+          ...payloadPareja,
           creadoPor: miUid,
         },
         parejaMovId,
@@ -290,16 +344,25 @@ export const ModalGastoPareja = ({
           {/* Selector de origen al estilo Zaldo */}
           <CampoGrupo as="div">
             <span>¿De dónde salió el dinero?</span>
-            <GrupoPillsPareja $cols={otroMiembro ? 3 : 2}>
+            <GrupoPillsPareja $cols={totalPillsOrigen === 4 ? 2 : totalPillsOrigen}>
+              {tieneCuentas && (
+                <PillOpcionPareja
+                  type="button"
+                  $activo={modoOrigen === MODOS_ORIGEN.MI_CUENTA}
+                  onClick={() => {
+                    setModoOrigen(MODOS_ORIGEN.MI_CUENTA);
+                    if (!gastoEditar) setRegistrarEnZaldo(true);
+                  }}
+                >
+                  <FaWallet /> Mi cuenta
+                </PillOpcionPareja>
+              )}
               <PillOpcionPareja
                 type="button"
-                $activo={modoOrigen === MODOS_ORIGEN.MI_CUENTA}
-                onClick={() => {
-                  setModoOrigen(MODOS_ORIGEN.MI_CUENTA);
-                  if (!gastoEditar && cuentasUsuario.length > 0) setRegistrarEnZaldo(true);
-                }}
+                $activo={modoOrigen === MODOS_ORIGEN.SIN_CUENTA}
+                onClick={() => setModoOrigen(MODOS_ORIGEN.SIN_CUENTA)}
               >
-                <FaWallet /> Mi cuenta
+                <FaEyeSlash /> Sin cuenta (anónimo)
               </PillOpcionPareja>
               <PillOpcionPareja
                 type="button"
@@ -320,8 +383,30 @@ export const ModalGastoPareja = ({
             </GrupoPillsPareja>
           </CampoGrupo>
 
+          {esSinCuenta && (
+            <CajaResumenModal>
+              <span>
+                <strong>Modo sin cuenta (anónimo):</strong> se anota en Pareja sin asociarlo ni descontarlo de ninguna cuenta o tarjeta de Zaldo.
+              </span>
+            </CajaResumenModal>
+          )}
+
+          {esFondo && cuentasPareja.length > 0 && (
+            <CampoGrupo>
+              <span>Cuenta compartida con la que se pagó</span>
+              <SelectCampo value={cuentaParejaId} onChange={(e) => setCuentaParejaId(e.target.value)}>
+                <option value="">Fondo general (sin cuenta específica)</option>
+                {cuentasPareja.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre} ({formatoMoneda(c.saldoALaFecha || 0)})
+                  </option>
+                ))}
+              </SelectCampo>
+            </CampoGrupo>
+          )}
+
           {/* Selector visual de cuenta/tarjeta del usuario */}
-          {!gastoEditar && esMiCuenta && cuentasUsuario.length > 0 && (
+          {!gastoEditar && esMiCuenta && tieneCuentas && (
             <>
               <SelectorCuentaDesplegable
                 etiqueta="Cuenta o tarjeta con la que pagaste"
