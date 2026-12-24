@@ -29,12 +29,26 @@ import {
   FaTimes,
   FaCheck,
   FaChevronDown,
+  FaHourglassHalf,
+  FaArchive,
+  FaExchangeAlt,
+  FaPlus,
+  FaStickyNote,
+  FaTag,
 } from "react-icons/fa";
 import { adaptadorTimestampATxt } from "../../funciones/utils/adaptadorTxtLabel";
 import { FONDOS_TARJETAS } from "../../funciones/fondosTarjetas";
-import { obtenerValorSelectorLiquidez } from "../../funciones/utils/cuentas";
+import {
+  CLASIFICACIONES_CUENTA,
+  esCuentaTemporal,
+  obtenerClasificacionCuenta,
+  obtenerValorSelectorLiquidez,
+  puedeCerrarCuentaTemporal,
+} from "../../funciones/utils/cuentas";
 import { obtenerEstadoPagoTarjeta } from "../../funciones/utils/tarjetasCredito";
 import { EditorNotasMarkdown } from "../genericos/editorNotasMarkdown";
+import { confirmarCierreCuentaTemporal } from "../../funciones/cerrarCuentaTemporalUI";
+import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 
 // 🎨 Estilos
 const Formulario = styled(Form)`
@@ -127,20 +141,26 @@ const ConfiguracionCard = styled.label`
     $activa
       ? $tipo === "preferida"
         ? "#d8b85a"
-        : "#86efac"
+        : $tipo === "temporal"
+          ? "#f59e0b"
+          : "#86efac"
       : "rgba(83, 59, 143, .3)"};
   border-radius: 11px;
   background: ${({ $activa, $tipo }) =>
     $activa
       ? $tipo === "preferida"
         ? "#fffbec"
-        : "#f0fdf4"
+        : $tipo === "temporal"
+          ? "#fffbeb"
+          : "#f0fdf4"
       : "#fbf9ff"};
   color: ${({ $activa, $tipo }) =>
     $activa
       ? $tipo === "preferida"
         ? "#8d6813"
-        : "#166534"
+        : $tipo === "temporal"
+          ? "#92400e"
+          : "#166534"
       : "#2f2147"};
   cursor: pointer;
   transition: all 0.18s ease;
@@ -148,7 +168,12 @@ const ConfiguracionCard = styled.label`
   input {
     width: 16px;
     height: 16px;
-    accent-color: ${({ $tipo }) => ($tipo === "preferida" ? "#b88717" : "#15803d")};
+    accent-color: ${({ $tipo }) =>
+      $tipo === "preferida"
+        ? "#b88717"
+        : $tipo === "temporal"
+          ? "#d97706"
+          : "#15803d"};
     flex-shrink: 0;
     cursor: pointer;
   }
@@ -158,7 +183,9 @@ const ConfiguracionCard = styled.label`
       $activa
         ? $tipo === "preferida"
           ? "#b88717"
-          : "#15803d"
+          : $tipo === "temporal"
+            ? "#d97706"
+            : "#15803d"
         : "var(--colorMorado)"};
     transform: translateY(-1px);
     box-shadow: 0 3px 8px rgba(0, 0, 0, 0.05);
@@ -172,9 +199,125 @@ const IconoSwitch = styled.span`
   flex-shrink: 0;
   color: ${({ $tipo, $activa }) => {
     if ($tipo === "preferida") return $activa ? "#b88717" : "#6b5a85";
+    if ($tipo === "temporal") return $activa ? "#d97706" : "#6b5a85";
     if ($tipo === "pago") return $activa ? "#16a34a" : "#6b5a85";
     return "inherit";
   }};
+`;
+
+const SelectorClasificacionCard = styled.label`
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 11px;
+  border: 1.5px solid ${({ $color }) => ($color ? `${$color}99` : "rgba(83, 59, 143, .28)")};
+  border-left: 5px solid ${({ $color }) => $color || "rgba(83, 59, 143, .3)"};
+  border-radius: 11px;
+  background: #ffffff;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+
+  &:focus-within {
+    border-color: var(--colorMorado);
+    border-left-color: ${({ $color }) => $color || "var(--colorMorado)"};
+    box-shadow: 0 0 0 3px rgba(83, 59, 143, 0.12);
+  }
+`;
+
+const EtiquetaClasificacion = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #4b3874;
+  font-size: 11px;
+  font-weight: 800;
+`;
+
+const PuntoClasificacion = styled.span`
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: ${({ $color }) => $color || "#cbd5e1"};
+`;
+
+const SelectClasificacion = styled.select`
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #211b38;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+`;
+
+const PanelTemporalDetalles = styled(RejillaCamposModal)`
+  padding: 10px 12px;
+  border: 1px dashed #f59e0b;
+  border-radius: 12px;
+  background: #fffdf5;
+  gap: 10px;
+`;
+
+const CajaCierreTemporal = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1px solid ${({ $lista }) => ($lista ? "#86efac" : "#fcd34d")};
+  background: ${({ $lista }) => ($lista ? "#f0fdf4" : "#fffbeb")};
+  color: ${({ $lista }) => ($lista ? "#166534" : "#92400e")};
+  font-size: 12px;
+
+  strong {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.35;
+    font-size: 11.5px;
+    color: ${({ $lista }) => ($lista ? "#166534" : "#78350f")};
+  }
+`;
+
+const AccionesCierreTemporal = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+`;
+
+const BotonCierreTemporal = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid ${({ $primario }) => ($primario ? "transparent" : "rgba(146, 64, 14, 0.3)")};
+  background: ${({ $primario }) => ($primario ? "#15803d" : "#ffffff")};
+  color: ${({ $primario }) => ($primario ? "#ffffff" : "#92400e")};
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: filter 0.15s ease, background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.96);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 `;
 
 const TextoSwitch = styled.div`
@@ -615,6 +758,9 @@ const SelectorFondoTarjetaVisual = ({
 const SeccionFondoYPreferencias = ({ tipoDeCuenta }) => {
   const [desplegadoFondo, setDesplegadoFondo] = useState(false);
   const { values, setFieldValue } = useFormikContext();
+  const clasificacionActual = obtenerClasificacionCuenta({
+    clasificacionCuenta: values.clasificacionCuenta,
+  });
 
   return (
     <ContenedorFondoYPreferencias>
@@ -655,6 +801,27 @@ const SeccionFondoYPreferencias = ({ tipoDeCuenta }) => {
                 </TextoSwitch>
               </ConfiguracionCard>
 
+              <ConfiguracionCard $activa={Boolean(values.esTemporal)} $tipo="temporal">
+                <input
+                  type="checkbox"
+                  checked={Boolean(values.esTemporal)}
+                  onChange={(event) => {
+                    const activa = event.target.checked;
+                    setFieldValue("esTemporal", activa);
+                    if (activa && !values.clasificacionCuenta) {
+                      setFieldValue("clasificacionCuenta", "compromisoPago");
+                    }
+                  }}
+                />
+                <IconoSwitch $activa={Boolean(values.esTemporal)} $tipo="temporal">
+                  <FaHourglassHalf />
+                </IconoSwitch>
+                <TextoSwitch>
+                  <span>Cuenta temporal</span>
+                  <small>Solo existirá un rato; archivable en $0 con histórico</small>
+                </TextoSwitch>
+              </ConfiguracionCard>
+
               {tipoDeCuenta === "credito" && (
                 <ConfiguracionCard
                   $activa={Boolean(values.pagoDelPeriodoActual)}
@@ -676,9 +843,53 @@ const SeccionFondoYPreferencias = ({ tipoDeCuenta }) => {
                   </TextoSwitch>
                 </ConfiguracionCard>
               )}
+
+              <SelectorClasificacionCard $color={clasificacionActual.color}>
+                <EtiquetaClasificacion>
+                  {clasificacionActual.color ? (
+                    <PuntoClasificacion $color={clasificacionActual.color} aria-hidden="true" />
+                  ) : (
+                    <FaTag aria-hidden="true" />
+                  )}
+                  Clasificación de la cuenta
+                </EtiquetaClasificacion>
+                <SelectClasificacion
+                  id="clasificacionCuenta"
+                  name="clasificacionCuenta"
+                  value={values.clasificacionCuenta || ""}
+                  onChange={(event) => setFieldValue("clasificacionCuenta", event.target.value)}
+                >
+                  {CLASIFICACIONES_CUENTA.map((item) => (
+                    <option key={item.value || "sin-clasificar"} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </SelectClasificacion>
+              </SelectorClasificacionCard>
             </SwitchesWrapper>
           </ColumnaSwitches>
         </FilaFondoYSwitches>
+      )}
+
+      {!desplegadoFondo && values.esTemporal && (
+        <PanelTemporalDetalles>
+          <FieldForm
+            id="motivoTemporal"
+            name="motivoTemporal"
+            type="text"
+            placeholder="Ej. Compromiso de pago de mi abuela"
+            label="Motivo o referencia (opcional)"
+            icon={<FaStickyNote />}
+          />
+          <FieldForm
+            id="fechaEstimadaCierre"
+            name="fechaEstimadaCierre"
+            type="date"
+            placeholder="Fecha estimada"
+            label="Fecha estimada de cierre (opcional)"
+            icon={<FaCalendarCheck />}
+          />
+        </PanelTemporalDetalles>
       )}
     </ContenedorFondoYPreferencias>
   );
@@ -738,8 +949,13 @@ export const ModalModificarTarjeta = () => {
  * Formulario de edición de una cuenta, sin el modal. Lo usan el modal de
  * siempre y el panel derecho del visor de tarjetas (/cuentas).
  */
-export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, conEncabezado = true }) => {
+export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, onCerradaTemporal, conEncabezado = true }) => {
   const { usuario, setCuentas } = useAppStore();
+  const {
+    abrirAgregarMovimiento,
+    abrirMovimientoEntreCuentas,
+    setIsOpenModificarTarjeta,
+  } = useModalStore();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleActualizarData = (values) => {
@@ -752,15 +968,22 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, conEncab
 
   // 🟩 Initial values dinámico
   const esLiquida = obtenerValorSelectorLiquidez(cuentaSeleccionada);
+  const camposComunes = {
+    tipoDeCuenta: cuentaSeleccionada?.tipoDeCuenta,
+    nombre: cuentaSeleccionada?.nombre || "",
+    fondoTarjeta: cuentaSeleccionada?.fondoTarjeta ?? 0,
+    esLiquida,
+    preferida: Boolean(cuentaSeleccionada?.preferida),
+    esTemporal: Boolean(cuentaSeleccionada?.esTemporal),
+    motivoTemporal: cuentaSeleccionada?.motivoTemporal || "",
+    fechaEstimadaCierre: cuentaSeleccionada?.fechaEstimadaCierre || "",
+    clasificacionCuenta: cuentaSeleccionada?.clasificacionCuenta || "",
+    beneficiosMarkdown: cuentaSeleccionada?.beneficiosMarkdown || "",
+  };
   const initialValues =
     cuentaSeleccionada?.tipoDeCuenta === "credito"
       ? {
-        tipoDeCuenta: cuentaSeleccionada?.tipoDeCuenta,
-        nombre: cuentaSeleccionada?.nombre || "",
-        fondoTarjeta: cuentaSeleccionada?.fondoTarjeta ?? 0,
-        esLiquida,
-        preferida: Boolean(cuentaSeleccionada?.preferida),
-        beneficiosMarkdown: cuentaSeleccionada?.beneficiosMarkdown || "",
+        ...camposComunes,
         fechaDeCorte: cuentaSeleccionada?.fechaDeCorte ?? "",
         fechaLimiteDePago: cuentaSeleccionada?.fechaLimiteDePago ?? "",
         limiteDeCredito: cuentaSeleccionada?.limiteDeCredito || 0,
@@ -768,33 +991,18 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, conEncab
       }
       : cuentaSeleccionada?.tipoDeCuenta === "debito"
         ? {
-          tipoDeCuenta: cuentaSeleccionada?.tipoDeCuenta,
-          nombre: cuentaSeleccionada?.nombre || "",
-          fondoTarjeta: cuentaSeleccionada?.fondoTarjeta ?? 0,
-          esLiquida,
-          preferida: Boolean(cuentaSeleccionada?.preferida),
-          beneficiosMarkdown: cuentaSeleccionada?.beneficiosMarkdown || "",
+          ...camposComunes,
           tipoDeDebito: cuentaSeleccionada?.tipoDeDebito || "",
           metaDeAhorro: cuentaSeleccionada?.metaDeAhorro || 0,
         }
         : cuentaSeleccionada?.tipoDeCuenta === "efectivo"
           ? {
-            tipoDeCuenta: cuentaSeleccionada?.tipoDeCuenta,
-            nombre: cuentaSeleccionada?.nombre || "",
-            fondoTarjeta: cuentaSeleccionada?.fondoTarjeta ?? 0,
-            esLiquida,
-            preferida: Boolean(cuentaSeleccionada?.preferida),
-            beneficiosMarkdown: cuentaSeleccionada?.beneficiosMarkdown || "",
+            ...camposComunes,
             tipoDeEfectivo: cuentaSeleccionada?.tipoDeEfectivo || "",
             metaDeAhorro: cuentaSeleccionada?.metaDeAhorro || 0,
           }
           : {
-            tipoDeCuenta: cuentaSeleccionada?.tipoDeCuenta,
-            nombre: cuentaSeleccionada?.nombre || "",
-            fondoTarjeta: cuentaSeleccionada?.fondoTarjeta ?? 0,
-            esLiquida,
-            preferida: Boolean(cuentaSeleccionada?.preferida),
-            beneficiosMarkdown: cuentaSeleccionada?.beneficiosMarkdown || "",
+            ...camposComunes,
             saldoInicialInversion: cuentaSeleccionada?.saldoInicialInversion || 0,
             saldoFinalInversion: cuentaSeleccionada?.saldoFinalInversion || 0,
             fechaInicioInversion: adaptadorTimestampATxt(cuentaSeleccionada?.fechaInicioInversion) || "",
@@ -877,6 +1085,32 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, conEncab
     }
   };
 
+  const handleCerrarTemporal = async () => {
+    if (!cuentaSeleccionada?.id || !usuario?.uid) return;
+    const archivada = await confirmarCierreCuentaTemporal(cuentaSeleccionada, usuario.uid);
+    if (archivada) {
+      onCerradaTemporal?.(archivada);
+      onGuardado?.(archivada);
+    }
+  };
+
+  const handleLiquidarConTransferencia = () => {
+    if (!cuentaSeleccionada) return;
+    const saldo = puedeCerrarCuentaTemporal(cuentaSeleccionada).saldoTotal;
+    setIsOpenModificarTarjeta(false);
+    if (saldo > 0) {
+      abrirMovimientoEntreCuentas({ cuentaOrigen: cuentaSeleccionada });
+    } else {
+      abrirMovimientoEntreCuentas({ cuentaDestino: cuentaSeleccionada });
+    }
+  };
+
+  const handleLiquidarConMovimiento = () => {
+    if (!cuentaSeleccionada) return;
+    setIsOpenModificarTarjeta(false);
+    abrirAgregarMovimiento({ cuenta: cuentaSeleccionada });
+  };
+
   return (
     <Formik
       validate={validateForm}
@@ -887,9 +1121,13 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, conEncab
       {({ handleSubmit }) => (
         <Formulario onSubmit={handleSubmit}>
           <FormularioModificarTarjeta
+            cuenta={cuentaSeleccionada}
             tipoDeCuenta={cuentaSeleccionada?.tipoDeCuenta}
             conEncabezado={conEncabezado}
             textoBoton={conEncabezado ? "Enviar" : "Guardar cambios"}
+            onCerrarTemporal={handleCerrarTemporal}
+            onLiquidarConTransferencia={handleLiquidarConTransferencia}
+            onLiquidarConMovimiento={handleLiquidarConMovimiento}
           />
         </Formulario>
       )}
@@ -898,7 +1136,19 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, conEncab
 };
 
 // 🧩 Formulario según tipo de cuenta
-export const FormularioModificarTarjeta = ({ tipoDeCuenta, conEncabezado = true, textoBoton = "Enviar" }) => {
+export const FormularioModificarTarjeta = ({
+  cuenta,
+  tipoDeCuenta,
+  conEncabezado = true,
+  textoBoton = "Enviar",
+  onCerrarTemporal,
+  onLiquidarConTransferencia,
+  onLiquidarConMovimiento,
+}) => {
+  const { values } = useFormikContext();
+  const mostrarCierre = Boolean(cuenta?.id && (esCuentaTemporal(cuenta) || values.esTemporal));
+  const estadoCierre = puedeCerrarCuentaTemporal({ ...cuenta, esTemporal: true });
+
   return (
     <ContenedorFormularioGenerico>
       {conEncabezado && (
@@ -917,6 +1167,52 @@ export const FormularioModificarTarjeta = ({ tipoDeCuenta, conEncabezado = true,
         </CamposCuenta>
         <SeccionFondoYPreferencias tipoDeCuenta={tipoDeCuenta} />
         <BeneficiosTarjeta tipoDeCuenta={tipoDeCuenta} />
+
+        {mostrarCierre && (
+          <CajaCierreTemporal $lista={estadoCierre.puede}>
+            <strong>
+              <FaArchive aria-hidden="true" />
+              {estadoCierre.puede
+                ? "Cuenta temporal lista para cerrar"
+                : "Cerrar cuenta temporal (requiere saldo en $0.00)"}
+            </strong>
+            <p>
+              {estadoCierre.puede
+                ? "Su saldo está en $0.00. Puedes archivarla para quitarla de /home sin perder sus movimientos ni su ficha en el histórico."
+                : `Saldo actual: ${formatearMonedaSegunPreferencia(estadoCierre.saldoTotal)}. Liquida o transfiere el saldo antes de pasarla al histórico.`}
+            </p>
+            <AccionesCierreTemporal>
+              {!estadoCierre.puede && (
+                <>
+                  <BotonCierreTemporal type="button" onClick={onLiquidarConTransferencia}>
+                    <FaExchangeAlt aria-hidden="true" /> Mover saldo
+                  </BotonCierreTemporal>
+                  <BotonCierreTemporal type="button" onClick={onLiquidarConMovimiento}>
+                    <FaPlus aria-hidden="true" /> Registrar movimiento
+                  </BotonCierreTemporal>
+                </>
+              )}
+              <BotonCierreTemporal
+                type="button"
+                $primario={estadoCierre.puede}
+                disabled={!estadoCierre.puede || !esCuentaTemporal(cuenta)}
+                title={
+                  !esCuentaTemporal(cuenta)
+                    ? "Primero guarda la cuenta como temporal para poder cerrarla"
+                    : estadoCierre.puede
+                      ? "Cerrar y enviar al histórico"
+                      : estadoCierre.motivo
+                }
+                onClick={onCerrarTemporal}
+              >
+                <FaArchive aria-hidden="true" />
+                {!esCuentaTemporal(cuenta)
+                  ? "Guarda primero para cerrar"
+                  : "Cerrar y archivar"}
+              </BotonCierreTemporal>
+            </AccionesCierreTemporal>
+          </CajaCierreTemporal>
+        )}
       </ContenedorInputs>
       <BtnSubmit type="submit">{textoBoton}</BtnSubmit>
     </ContenedorFormularioGenerico>

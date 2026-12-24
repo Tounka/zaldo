@@ -6,7 +6,7 @@ import { useModalStore } from "../../stores/useModalStore";
 import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
 import { Topo } from "../../componentes/topo/Topo";
 import { useCallback, useMemo, useState } from "react";
-import { FaCreditCard, FaMoneyBillWave, FaPiggyBank, FaPlus, FaUniversity } from "react-icons/fa";
+import { FaCreditCard, FaHistory, FaHourglassHalf, FaMoneyBillWave, FaPiggyBank, FaPlus, FaUniversity } from "react-icons/fa";
 import { DesplegableMovil } from "../../componentes/genericos/responsivo";
 import { ocultarEnMovil } from "../../componentes/genericos/responsivoEstilos";
 
@@ -68,6 +68,28 @@ const Grupo = styled(DesplegableMovil)`
         }
     }
 `
+
+const BtnCabeceraTemporal = styled.button`
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 13px;
+    border: 1px solid ${({ $primario }) => ($primario ? "transparent" : "rgba(83, 59, 143, 0.25)")};
+    border-radius: 999px;
+    background: ${({ $primario }) => ($primario ? "#d97706" : "#ffffff")};
+    color: ${({ $primario }) => ($primario ? "#ffffff" : "var(--colorMorado)")};
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: filter 0.15s ease, border-color 0.15s ease;
+
+    &:hover {
+        filter: brightness(0.96);
+        border-color: var(--colorMorado);
+    }
+`;
 
 const SinCuentas = styled.div`
     display: flex;
@@ -144,6 +166,8 @@ const CuentasPorTipo = ({ tipoDeCuenta, titulo, icono, inicialAbierto, onAbrir, 
 export const ResumenCuentasUx = () => {
     const { cuentas } = useAppStore();
     const setIsOpenAgregarCuenta = useModalStore((state) => state.setIsOpenAgregarCuenta);
+    const abrirAgregarCuenta = useModalStore((state) => state.abrirAgregarCuenta);
+    const setIsOpenHistoricoTemporales = useModalStore((state) => state.setIsOpenHistoricoTemporales);
     /* { indice, origen } mientras el visor está abierto. */
     const [visor, setVisor] = useState(null);
     const [idEnVisor, setIdEnVisor] = useState(null);
@@ -172,7 +196,14 @@ export const ResumenCuentasUx = () => {
 
     return (
         <ContenedorResumenCuentas>
-            <EncabezadoPagina titulo="Tarjetas" />
+            <EncabezadoPagina titulo="Tarjetas">
+                <BtnCabeceraTemporal type="button" $primario onClick={() => abrirAgregarCuenta({ temporal: true })}>
+                    <FaHourglassHalf aria-hidden="true" /> Nueva temporal
+                </BtnCabeceraTemporal>
+                <BtnCabeceraTemporal type="button" onClick={() => setIsOpenHistoricoTemporales(true)}>
+                    <FaHistory aria-hidden="true" /> Histórico temporales
+                </BtnCabeceraTemporal>
+            </EncabezadoPagina>
 
             {ids.length === 0 && (
                 <SinCuentas>

@@ -2,12 +2,25 @@ import styled from "styled-components";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
-import { obtenerEsLiquida } from "../../funciones/utils/cuentas";
+import {
+  esCuentaTemporal,
+  estadoFechaTemporal,
+  obtenerClasificacionCuenta,
+  obtenerEsLiquida,
+  puedeCerrarCuentaTemporal,
+} from "../../funciones/utils/cuentas";
 import { useFormatoMoneda } from "../../funciones/utils/moneda";
 import { obtenerEstadoPagoTarjeta } from "../../funciones/utils/tarjetasCredito";
-import { FaListUl, FaChevronDown, FaChevronUp } from "react-icons/fa";
+import {
+  FaArchive,
+  FaChevronDown,
+  FaChevronUp,
+  FaHourglassHalf,
+  FaListUl,
+} from "react-icons/fa";
 import { renderizarMarkdownConListas } from "../../funciones/utils/markdown";
 import { useEnlaceCuentasStore } from "../../stores/useEnlaceCuentasStore";
+import { confirmarCierreCuentaTemporal } from "../../funciones/cerrarCuentaTemporalUI";
 
 const ContenedorCardCuentaWrapper = styled.div`
   width: 100%;
@@ -69,8 +82,86 @@ const HeaderNotasHome = styled.div`
   }
 `;
 
-const BotonToggleNotas = styled.button`
+const AccionesIzquierda = styled.div`
   margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 3;
+`;
+
+const BadgeTemporalCard = styled.span`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid ${({ $tono }) => (
+    $tono === "vencida"
+      ? "rgba(254, 202, 202, 0.7)"
+      : "rgba(253, 230, 138, 0.65)"
+  )};
+  background: ${({ $tono }) => (
+    $tono === "vencida"
+      ? "rgba(220, 38, 38, 0.55)"
+      : "rgba(245, 158, 11, 0.28)"
+  )};
+  color: #fef3c7;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+
+  svg {
+    font-size: 8.5px;
+    flex-shrink: 0;
+  }
+
+  .texto-temporal {
+    @media (max-width: 520px) {
+      display: none;
+    }
+  }
+`;
+
+const BotonCerrarRapido = styled.button`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  border: 1px solid rgba(134, 239, 172, 0.65);
+  background: rgba(22, 163, 74, 0.38);
+  color: #f0fdf4;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    background: rgba(22, 163, 74, 0.65);
+    transform: scale(1.03);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+  }
+
+  .texto-btn-cerrar {
+    @media (max-width: 480px) {
+      display: none;
+    }
+  }
+`;
+
+const BotonToggleNotas = styled.button`
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -215,7 +306,12 @@ const ContenedorIzquierdo = styled.div`
   color: var(--colorBlanco);
   display: flex;
   align-items: center;
+  gap: 6px;
   padding: 0 10px;
+  padding-left: ${({ $colorBanda }) => ($colorBanda ? "15px" : "10px")};
+  box-shadow: ${({ $colorBanda }) => ($colorBanda ? `inset 6px 0 0 ${$colorBanda}` : "none")};
+  outline: ${({ $esTemporal }) => ($esTemporal ? "1px dashed rgba(253, 224, 71, 0.45)" : "none")};
+  outline-offset: -1px;
   text-align: left;
   cursor: pointer;
   transition: filter 0.2s ease, transform 0.15s ease;
@@ -292,7 +388,7 @@ const MontoCuenta = styled.span`
 `;
 
 export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
-  const { setCuentaSeleccionada } = useAppStore();
+  const { usuario, setCuentaSeleccionada } = useAppStore();
   const {
     setIsOpenModificarMontoCuenta,
     setIsOpenModificarTarjeta,
@@ -404,8 +500,20 @@ export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
 
   const saldoTotal = obtenerSaldoTotal();
   const cuentaEsLiquida = esLiquida ?? obtenerEsLiquida(cuenta);
+  const esTemporal = esCuentaTemporal(cuenta);
+  const estadoTemporal = esTemporal ? estadoFechaTemporal(cuenta) : null;
+  const clasificacion = obtenerClasificacionCuenta(cuenta);
+  const colorBanda = clasificacion.color || (esTemporal ? "#fbbf24" : null);
+  const listaParaCerrar = esTemporal && puedeCerrarCuentaTemporal(cuenta).puede;
   const estadoPago =
     cuenta?.tipoDeCuenta === "credito" ? obtenerEstadoPagoTarjeta(cuenta) : null;
+
+  const tituloCuentaIzquierda = [
+    `Editar información de ${cuenta?.nombre || "la cuenta"}`,
+    clasificacion.value ? `Clasificación: ${clasificacion.label}` : "",
+    esTemporal ? `Cuenta temporal · ${estadoTemporal?.texto || "Temporal"}` : "",
+    cuenta?.motivoTemporal ? `Motivo: ${cuenta.motivoTemporal}` : "",
+  ].filter(Boolean).join(" · ");
 
   /*
    * Un paso del enlace visual. El primer clic fija el origen y deja la flecha
@@ -557,6 +665,8 @@ export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
           tabIndex={0}
           $esPasivo={esPasivo}
           $esLiquida={cuentaEsLiquida}
+          $colorBanda={colorBanda}
+          $esTemporal={esTemporal}
           onClick={handleClickBtnIzquierdo}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -565,7 +675,7 @@ export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
             }
           }}
           aria-label={`Editar información de ${cuenta?.nombre || "la cuenta"}`}
-          title={`Editar información de ${cuenta?.nombre || "la cuenta"}`}
+          title={tituloCuentaIzquierda}
         >
           <NombreCuenta className="nombre-cuenta">
             {cuenta?.nombre || "Sin nombre"}
@@ -578,36 +688,70 @@ export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
             </FechaCorte>
           )}
 
-          {tieneNotas && (
-            <BotonToggleNotas
-              type="button"
-              $activo={mostrarNotas}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setMostrarNotas((prev) => !prev);
-              }}
-              title={
-                mostrarNotas
-                  ? "Ocultar notas de la cuenta"
-                  : "Ver notas de la cuenta"
-              }
-              aria-label={
-                mostrarNotas
-                  ? "Ocultar notas de la cuenta"
-                  : "Ver notas de la cuenta"
-              }
-              aria-expanded={mostrarNotas}
-            >
-              <FaListUl aria-hidden="true" />
-              <span className="texto-btn-notas">Notas</span>
-              {mostrarNotas ? (
-                <FaChevronUp size={7} aria-hidden="true" />
-              ) : (
-                <FaChevronDown size={7} aria-hidden="true" />
+          {(esTemporal || tieneNotas) && (
+            <AccionesIzquierda>
+              {esTemporal && (
+                <BadgeTemporalCard
+                  $tono={estadoTemporal?.tono}
+                  title={[
+                    estadoTemporal?.texto || "Cuenta temporal",
+                    cuenta?.motivoTemporal || "",
+                  ].filter(Boolean).join(" · ")}
+                >
+                  <FaHourglassHalf aria-hidden="true" />
+                  <span className="texto-temporal">{estadoTemporal?.textoCorto || "Temporal"}</span>
+                </BadgeTemporalCard>
               )}
-            </BotonToggleNotas>
+
+              {listaParaCerrar && (
+                <BotonCerrarRapido
+                  type="button"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={async (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    await confirmarCierreCuentaTemporal(cuenta, usuario?.uid);
+                  }}
+                  title="Cerrar cuenta temporal y guardar en histórico"
+                  aria-label={`Cerrar cuenta temporal ${cuenta?.nombre || ""}`}
+                >
+                  <FaArchive size={9} aria-hidden="true" />
+                  <span className="texto-btn-cerrar">Cerrar</span>
+                </BotonCerrarRapido>
+              )}
+
+              {tieneNotas && (
+                <BotonToggleNotas
+                  type="button"
+                  $activo={mostrarNotas}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setMostrarNotas((prev) => !prev);
+                  }}
+                  title={
+                    mostrarNotas
+                      ? "Ocultar notas de la cuenta"
+                      : "Ver notas de la cuenta"
+                  }
+                  aria-label={
+                    mostrarNotas
+                      ? "Ocultar notas de la cuenta"
+                      : "Ver notas de la cuenta"
+                  }
+                  aria-expanded={mostrarNotas}
+                >
+                  <FaListUl aria-hidden="true" />
+                  <span className="texto-btn-notas">Notas</span>
+                  {mostrarNotas ? (
+                    <FaChevronUp size={7} aria-hidden="true" />
+                  ) : (
+                    <FaChevronDown size={7} aria-hidden="true" />
+                  )}
+                </BotonToggleNotas>
+              )}
+            </AccionesIzquierda>
           )}
         </ContenedorIzquierdo>
 

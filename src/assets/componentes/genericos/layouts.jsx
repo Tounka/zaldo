@@ -9,6 +9,7 @@ import { ModalAgregarMovimiento } from "../Modales/agregaMovimiento";
 import { ModalGastosRecurrentesPendientes } from "../Modales/gastosRecurrentesPendientes";
 
 import { ModalAgregarCuenta } from "../Modales/agregarCuenta";
+import { ModalHistoricoTemporales } from "../Modales/historicoTemporales";
 import { ModalAgregarMovimientoEntreCuentas } from "../Modales/movimientoEntreCuentas";
 import { LienzoEnlaceCuentas } from "../enlaceCuentas/LienzoEnlaceCuentas";
 import { ModalInstituciones } from "../Modales/instituciones";
@@ -106,6 +107,7 @@ export const LayoutConMenu = () => {
             <ModalInstituciones />
             <ModalAgregarIntituciones />
             <ModalAgregarCuenta />
+            <ModalHistoricoTemporales />
             <ModalAgregarMovimientoEntreCuentas />
             <ModalGastosRecurrentesPendientes />
             <LienzoEnlaceCuentas />

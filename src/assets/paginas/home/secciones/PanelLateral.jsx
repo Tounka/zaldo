@@ -13,7 +13,15 @@ import { obtenerSaldoTotalCuenta } from "../../../funciones/utils/cuentas";
 import { obtenerProximoPagoTarjeta } from "../../../funciones/utils/tarjetasCredito";
 
 const Columna = styled.aside`
+  position: sticky;
+  top: 20px;
+  align-self: start;
   min-width: 0;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 2px;
   display: flex;
   flex-direction: column;
   gap: 12px;

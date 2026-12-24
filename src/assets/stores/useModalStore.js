@@ -9,7 +9,18 @@ export const useModalStore = create((set) => ({
     setIsOpenAgregarInstituciones: (v) => set({ isOpenAgregarInstituciones: v }),
 
     isOpenAgregarCuenta: false,
-    setIsOpenAgregarCuenta: (v) => set({ isOpenAgregarCuenta: v }),
+    agregarCuentaComoTemporal: false,
+    setIsOpenAgregarCuenta: (v) => set({
+        isOpenAgregarCuenta: v,
+        ...(v ? {} : { agregarCuentaComoTemporal: false }),
+    }),
+    abrirAgregarCuenta: ({ temporal = false } = {}) => set({
+        isOpenAgregarCuenta: true,
+        agregarCuentaComoTemporal: Boolean(temporal),
+    }),
+
+    isOpenHistoricoTemporales: false,
+    setIsOpenHistoricoTemporales: (v) => set({ isOpenHistoricoTemporales: v }),
 
     // Modales de movimientos
     isOpenAgregarMovimiento: false,

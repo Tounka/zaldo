@@ -1,12 +1,13 @@
 import styled from "styled-components";
 import { useId } from "react";
 import { motion as Motion } from "framer-motion";
-import { FaStar, FaUniversity, FaWifi } from "react-icons/fa";
+import { FaHourglassHalf, FaStar, FaUniversity, FaWifi } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
 import { obtenerFondoTarjeta } from "../../funciones/fondosTarjetas";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import { adaptadorTxtLabel } from "../../funciones/utils/adaptadorTxtLabel";
 import { tipoDeCuentaInput } from "../../funciones/utils/esqueletos";
+import { esCuentaTemporal, obtenerClasificacionCuenta } from "../../funciones/utils/cuentas";
 import { Donut, resumenTarjeta } from "./cardCuentaTarjeta";
 
 // Medidas en cqi: la tarjeta escala con el ancho de su Marco.
@@ -34,9 +35,12 @@ const Cara = styled.div`
   background-size: cover;
   background-position: center;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: ${({ $plana }) => ($plana
-    ? "0 10px 22px -12px rgba(8, 4, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3)"
-    : "0 40px 70px -20px rgba(8, 4, 24, 0.75), 0 18px 30px -18px rgba(8, 4, 24, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35)")};
+  box-shadow: ${({ $plana, $colorBanda }) => {
+    const base = $plana
+      ? "0 10px 22px -12px rgba(8, 4, 24, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3)"
+      : "0 40px 70px -20px rgba(8, 4, 24, 0.75), 0 18px 30px -18px rgba(8, 4, 24, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.35)";
+    return $colorBanda ? `${base}, inset 7px 0 0 ${$colorBanda}` : base;
+  }};
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-rows: auto 1fr auto;
@@ -81,6 +85,22 @@ const Esquina = styled.div`
   display: flex;
   align-items: center;
   gap: 1.6cqi;
+`;
+
+const MarcaTemporal = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqi;
+  height: 6.4cqi;
+  min-height: 18px;
+  padding: 0 2.4cqi;
+  border-radius: 999px;
+  background: rgba(254, 243, 199, 0.94);
+  color: #92400e;
+  box-shadow: 0 3px 8px rgba(20, 12, 35, 0.28);
+  font-size: max(8.5px, 2.5cqi);
+  font-weight: 800;
+  white-space: nowrap;
 `;
 
 const MarcaPreferida = styled.span`
@@ -211,11 +231,13 @@ export const TarjetaVisual = ({ cuenta, titular, brillo, esquina, pieDerecho, pl
     || [usuario?.nombres, usuario?.apellidos].filter(Boolean).join(" ")
     || "Titular";
   const detalle = detalleDeCuenta(cuenta, resumen);
-  const conEsquina = Boolean(cuenta?.preferida || esquina);
+  const temporal = esCuentaTemporal(cuenta);
+  const clasificacion = obtenerClasificacionCuenta(cuenta);
+  const conEsquina = Boolean(cuenta?.preferida || temporal || esquina);
 
   return (
     <Marco className={className} style={style}>
-      <Cara $fondo={fondo} $plana={plana}>
+      <Cara $fondo={fondo} $plana={plana} $colorBanda={clasificacion.color}>
         <Cabecera $conEsquina={conEsquina}>
           <FaUniversity aria-hidden="true" />
           <span>{cuenta?.nombre || "Sin nombre"}</span>
@@ -223,6 +245,11 @@ export const TarjetaVisual = ({ cuenta, titular, brillo, esquina, pieDerecho, pl
 
         {conEsquina && (
           <Esquina>
+            {temporal && (
+              <MarcaTemporal title={cuenta?.motivoTemporal || "Cuenta temporal"}>
+                <FaHourglassHalf aria-hidden="true" /> Temporal
+              </MarcaTemporal>
+            )}
             {cuenta?.preferida && (
               <MarcaPreferida title="Tarjeta preferida"><FaStar aria-hidden="true" /></MarcaPreferida>
             )}

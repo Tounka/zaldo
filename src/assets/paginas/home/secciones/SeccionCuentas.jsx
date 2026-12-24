@@ -1,11 +1,17 @@
 import styled from "styled-components";
-import { FaExchangeAlt, FaPlus } from "react-icons/fa";
+import { FaExchangeAlt, FaHistory, FaHourglassHalf, FaPlus } from "react-icons/fa";
 import { CardCuenta } from "../../../componentes/cards/CardCuenta";
 import { useAppStore } from "../../../stores/useAppStore";
 import { useModalStore } from "../../../stores/useModalStore";
 import { TxtGenerico } from "../../../componentes/genericos/titulos";
 import { obtenerFondoTarjeta } from "../../../funciones/fondosTarjetas";
-import { obtenerEsLiquida } from "../../../funciones/utils/cuentas";
+import {
+    agruparCuentasPorClasificacion,
+    esCuentaTemporal,
+    obtenerEsLiquida,
+    puedeCerrarCuentaTemporal,
+} from "../../../funciones/utils/cuentas";
+import { useFormatoMoneda } from "../../../funciones/utils/moneda";
 import { useEsEscritorio } from "../../../componentes/genericos/useEsEscritorio";
 import { ResponsiveContainer, Treemap } from "recharts";
 import { MarcoMadriguera, TopoAsomadoMadriguera, IlustracionMadriguera, SeparadorMadriguera } from "../../../componentes/topo/Madriguera";
@@ -17,10 +23,149 @@ const ContenedorSeccionCuentas = styled.div`
     display: flex;
     flex-direction: column;
     gap: 48px;
-    padding-top: 34px;
+    padding-top: 6px;
 
     @media (min-width: 1025px) {
         max-width: none;
+    }
+`;
+
+const BarraTemporales = styled.div`
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    padding: 10px 14px;
+    border: 1px dashed rgba(217, 119, 6, 0.42);
+    border-radius: 12px;
+    background: linear-gradient(135deg, #fffdf5 0%, #fffbeb 100%);
+    box-shadow: 0 4px 12px rgba(83, 59, 143, 0.04);
+`;
+
+const InfoTemporales = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    color: #78350f;
+
+    svg {
+        flex-shrink: 0;
+        color: #d97706;
+        font-size: 14px;
+    }
+
+    div {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+    }
+
+    strong {
+        font-size: 12.5px;
+        font-weight: 800;
+        line-height: 1.2;
+    }
+
+    span {
+        font-size: 11px;
+        color: #92400e;
+        line-height: 1.25;
+    }
+`;
+
+const AccionesTemporales = styled.div`
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+`;
+
+const BtnBarraTemporal = styled.button`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 31px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid ${({ $primario }) => ($primario ? "transparent" : "rgba(180, 83, 9, 0.3)")};
+    background: ${({ $primario }) => ($primario ? "#d97706" : "#ffffff")};
+    color: ${({ $primario }) => ($primario ? "#ffffff" : "#92400e")};
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: filter 0.15s ease, border-color 0.15s ease;
+
+    svg {
+        font-size: 10.5px;
+    }
+
+    &:hover {
+        filter: brightness(0.96);
+        border-color: #d97706;
+    }
+
+    &:focus-visible {
+        outline: 2px solid #d97706;
+        outline-offset: 2px;
+    }
+`;
+
+const GrupoClasificacion = styled.div`
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    & + & {
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px dashed rgba(83, 59, 143, 0.14);
+    }
+`;
+
+const CabeceraGrupoClasificacion = styled.div`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 2px;
+    color: #5b4d78;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+
+    .izq {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: ${({ $color }) => $color || "#94a3b8"};
+    }
+
+    .conteo {
+        color: #8b7da6;
+        font-weight: 700;
+    }
+
+    .subtotal {
+        flex-shrink: 0;
+        color: ${({ $esPasivo }) => ($esPasivo ? "var(--colorRojo)" : "var(--colorPrincipal)")};
+        font-variant-numeric: tabular-nums;
+        text-transform: none;
     }
 `;
 
@@ -328,15 +473,18 @@ const CuentaEnCard = ({ cuenta, esPasivo }) => {
 const SeccionCuenta = ({ titulo, cuentas }) => {
     const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas } = useModalStore();
     const esEscritorio = useEsEscritorio();
+    const formatoMoneda = useFormatoMoneda();
     const esPasivo = titulo === "Pasivos";
-    const totalSeccion = cuentas.reduce(
+    const { tieneClasificaciones, grupos } = agruparCuentasPorClasificacion(cuentas);
+    const cuentasOrdenadas = grupos.flatMap((grupo) => grupo.cuentas);
+    const totalSeccion = cuentasOrdenadas.reduce(
         (total, cuenta) => total + Math.abs(obtenerSaldoTotal(cuenta)),
         0
     );
 
     const datosParaTreemap = [{
         name: titulo,
-        children: cuentas
+        children: cuentasOrdenadas
             .filter(cuenta => Math.abs(obtenerSaldoTotal(cuenta)) > 0)
             .map((cuenta, index) => {
                 const porcentaje = obtenerPorcentajeTotal(cuenta, totalSeccion) || 0;
@@ -397,13 +545,44 @@ const SeccionCuenta = ({ titulo, cuentas }) => {
 
             <ContenedorSeccionCuenta>
                 <ContenedorLista>
-                    {cuentas.length > 0 ? cuentas.map((cuenta, index) => (
-                        <CuentaEnCard
-                            cuenta={cuenta}
-                            esPasivo={esPasivo}
-                            key={cuenta.id ?? `cuenta${index}`}
-                        />
-                    )) : (
+                    {cuentasOrdenadas.length > 0 ? (
+                        tieneClasificaciones ? (
+                            grupos.map((grupo) => (
+                                <GrupoClasificacion key={grupo.clave || "sin-clasificar"}>
+                                    <CabeceraGrupoClasificacion
+                                        $color={grupo.clasificacion.color}
+                                        $esPasivo={esPasivo}
+                                    >
+                                        <span className="izq">
+                                            <span className="dot" aria-hidden="true" />
+                                            <span>{grupo.clasificacion.label}</span>
+                                            <span className="conteo">({grupo.cuentas.length})</span>
+                                        </span>
+                                        {grupo.subtotal > 0 && (
+                                            <span className="subtotal">
+                                                {formatoMoneda(grupo.subtotal)}
+                                            </span>
+                                        )}
+                                    </CabeceraGrupoClasificacion>
+                                    {grupo.cuentas.map((cuenta, index) => (
+                                        <CuentaEnCard
+                                            cuenta={cuenta}
+                                            esPasivo={esPasivo}
+                                            key={cuenta.id ?? `cuenta-${grupo.clave}-${index}`}
+                                        />
+                                    ))}
+                                </GrupoClasificacion>
+                            ))
+                        ) : (
+                            cuentasOrdenadas.map((cuenta, index) => (
+                                <CuentaEnCard
+                                    cuenta={cuenta}
+                                    esPasivo={esPasivo}
+                                    key={cuenta.id ?? `cuenta${index}`}
+                                />
+                            ))
+                        )
+                    ) : (
                         <EstadoVacio><IlustracionMadriguera variante="camara-vacia" ancho={100} />No hay cuentas en esta sección.</EstadoVacio>
                     )}
                 </ContenedorLista>
@@ -459,25 +638,61 @@ const SeccionCuenta = ({ titulo, cuentas }) => {
 
 export const SeccionCuentas = () => {
     const { cuentas } = useAppStore();
+    const abrirAgregarCuenta = useModalStore((state) => state.abrirAgregarCuenta);
+    const setIsOpenHistoricoTemporales = useModalStore((state) => state.setIsOpenHistoricoTemporales);
 
     const cuentasConActivos = cuentas.filter(
         (cuenta) => obtenerSaldoTotal(cuenta) > 0
     );
 
-    let cuentasConPasivos = cuentas.filter(
+    const cuentasConPasivos = cuentas.filter(
         (cuenta) => obtenerSaldoTotal(cuenta) < 0
-    );
-
-    cuentasConPasivos = [...cuentasConPasivos].sort(
-        (a, b) => obtenerSaldoTotal(a) - obtenerSaldoTotal(b)
     );
 
     const cuentasConSinSaldo = cuentas.filter(
         (cuenta) => obtenerSaldoTotal(cuenta) === 0
     );
 
+    const temporalesActivas = cuentas.filter((cuenta) => esCuentaTemporal(cuenta));
+    const temporalesListasParaCerrar = temporalesActivas.filter(
+        (cuenta) => puedeCerrarCuentaTemporal(cuenta).puede
+    ).length;
+
     return (
         <ContenedorSeccionCuentas data-tour="secciones-cuentas">
+            <BarraTemporales>
+                <InfoTemporales>
+                    <FaHourglassHalf aria-hidden="true" />
+                    <div>
+                        <strong>
+                            {temporalesActivas.length > 0
+                                ? `Cuentas temporales · ${temporalesActivas.length} ${temporalesActivas.length === 1 ? "activa" : "activas"}`
+                                : "Cuentas temporales"}
+                        </strong>
+                        <span>
+                            {temporalesListasParaCerrar > 0
+                                ? `${temporalesListasParaCerrar} en $0 ${temporalesListasParaCerrar === 1 ? "lista" : "listas"} para cerrar y archivar al histórico.`
+                                : "Compromisos o saldos pasajeros; cuentan en tus totales y guardan histórico al cerrarse."}
+                        </span>
+                    </div>
+                </InfoTemporales>
+                <AccionesTemporales>
+                    <BtnBarraTemporal
+                        type="button"
+                        $primario
+                        onClick={() => abrirAgregarCuenta({ temporal: true })}
+                    >
+                        <FaPlus aria-hidden="true" /> Nueva temporal
+                    </BtnBarraTemporal>
+                    <BtnBarraTemporal
+                        type="button"
+                        onClick={() => setIsOpenHistoricoTemporales(true)}
+                    >
+                        <FaHistory aria-hidden="true" /> Histórico
+                    </BtnBarraTemporal>
+                </AccionesTemporales>
+            </BarraTemporales>
+
             <SeccionCuenta titulo="Activos" cuentas={cuentasConActivos} />
             <SeccionCuenta titulo="Pasivos" cuentas={cuentasConPasivos} />
             <SeccionCuenta titulo="Sin Saldo" cuentas={cuentasConSinSaldo} />

@@ -29,7 +29,9 @@ import {
   FaHeart,
   FaEyeSlash,
   FaPiggyBank,
+  FaHourglassHalf,
 } from "react-icons/fa";
+import { esCuentaTemporal, obtenerClasificacionCuenta } from "../../funciones/utils/cuentas";
 import { useNavigate } from "react-router-dom";
 import { registrarMovimiento } from "../../funciones/registrarMovimientos";
 import { festejarTopo } from "../../stores/useTopoStore";
@@ -406,7 +408,11 @@ const TarjetaCuenta = styled.button`
   background-size: cover;
   background-repeat: no-repeat;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+  box-shadow: ${({ $colorBanda }) => (
+    $colorBanda
+      ? `0 4px 10px rgba(0, 0, 0, 0.12), inset 5px 0 0 ${$colorBanda}`
+      : "0 4px 10px rgba(0, 0, 0, 0.12)"
+  )};
 
   &:hover {
     transform: translateY(-2px);
@@ -1401,12 +1407,15 @@ export const ModalAgregarMovimiento = () => {
 
 const TarjetaCuentaBoton = ({ cuenta, onSeleccionar }) => {
   const saldoTotal = obtenerSaldoTotal(cuenta);
+  const temporal = esCuentaTemporal(cuenta);
+  const clasificacion = obtenerClasificacionCuenta(cuenta);
 
   return (
     <TarjetaCuenta
       type="button"
       $fondo={obtenerFondoTarjeta(cuenta)}
       $negativo={saldoTotal < 0}
+      $colorBanda={clasificacion.color || (temporal ? "#fbbf24" : null)}
       onClick={() => onSeleccionar(cuenta)}
       aria-label={`Registrar movimiento en ${cuenta?.nombre || "la cuenta"}`}
     >
@@ -1420,6 +1429,7 @@ const TarjetaCuentaBoton = ({ cuenta, onSeleccionar }) => {
         <SaldoTarjeta>{formatearMoneda(saldoTotal)}</SaldoTarjeta>
         <TipoTarjetaBadge>
           {adaptadorTxtLabel(tipoDeCuentaInput, cuenta?.tipoDeCuenta)}
+          {temporal ? <> · <FaHourglassHalf style={{ fontSize: 8, verticalAlign: "-1px" }} aria-hidden="true" /> Temporal</> : ""}
         </TipoTarjetaBadge>
       </PieTarjetaCuenta>
     </TarjetaCuenta>

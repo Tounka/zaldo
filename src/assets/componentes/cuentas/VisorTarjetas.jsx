@@ -20,12 +20,21 @@ import {
   FaSlidersH,
   FaPen,
   FaArrowLeft,
+  FaHourglassHalf,
+  FaArchive,
 } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import { adaptadorTxtLabel } from "../../funciones/utils/adaptadorTxtLabel";
 import { tipoDeCuentaInput } from "../../funciones/utils/esqueletos";
+import {
+  esCuentaTemporal,
+  estadoFechaTemporal,
+  obtenerClasificacionCuenta,
+  puedeCerrarCuentaTemporal,
+} from "../../funciones/utils/cuentas";
+import { confirmarCierreCuentaTemporal } from "../../funciones/cerrarCuentaTemporalUI";
 import { resumenTarjeta } from "../cards/cardCuentaTarjeta";
 import { TarjetaVisual } from "../cards/TarjetaVisual";
 import { EditorTarjeta } from "../Modales/modificarInformacionTarjeta";
@@ -301,10 +310,21 @@ const Etiqueta = styled.span`
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: ${({ $dorada }) => ($dorada ? "#fff6d6" : "#ede7fb")};
-  color: ${({ $dorada }) => ($dorada ? "#8d6813" : "var(--colorMorado)")};
+  background: ${({ $dorada, $temporal }) => (
+    $temporal ? "#fef3c7" : $dorada ? "#fff6d6" : "#ede7fb"
+  )};
+  color: ${({ $dorada, $temporal }) => (
+    $temporal ? "#92400e" : $dorada ? "#8d6813" : "var(--colorMorado)"
+  )};
   font-size: 11px;
   font-weight: 800;
+
+  .punto-color {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: ${({ $punto }) => $punto || "currentColor"};
+  }
 `;
 
 const BotonSecundario = styled.button`
@@ -639,11 +659,15 @@ const useInclinacionPuntero = (activa) => {
 
 /* ── Panel derecho ── */
 
-const PanelCuenta = ({ cuenta, editando, setEditando }) => {
-  const { setCuentaSeleccionada } = useAppStore();
+const PanelCuenta = ({ cuenta, editando, setEditando, onCerradaTemporal }) => {
+  const { usuario, setCuentaSeleccionada } = useAppStore();
   const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas, setIsOpenModificarMontoCuenta } = useModalStore();
   const resumen = resumenTarjeta(cuenta);
   const { datos, uso } = datosPorTipo(cuenta, resumen);
+  const esTemporal = esCuentaTemporal(cuenta);
+  const estadoTemporal = esTemporal ? estadoFechaTemporal(cuenta) : null;
+  const clasificacion = obtenerClasificacionCuenta(cuenta);
+  const estadoCierre = esTemporal ? puedeCerrarCuentaTemporal(cuenta) : null;
 
   const transferir = () => (cuenta?.tipoDeCuenta === "credito"
     ? abrirMovimientoEntreCuentas({ cuentaDestino: cuenta })
@@ -654,6 +678,11 @@ const PanelCuenta = ({ cuenta, editando, setEditando }) => {
     setIsOpenModificarMontoCuenta(true);
   };
 
+  const cerrarTemporal = async () => {
+    const archivada = await confirmarCierreCuentaTemporal(cuenta, usuario?.uid);
+    if (archivada) onCerradaTemporal?.();
+  };
+
   return (
     <>
       <CabeceraPanel>
@@ -661,6 +690,16 @@ const PanelCuenta = ({ cuenta, editando, setEditando }) => {
           <h2 id="visor-titulo">{cuenta?.nombre}</h2>
           <Etiquetas>
             <Etiqueta><FaUniversity aria-hidden="true" /> {adaptadorTxtLabel(tipoDeCuentaInput, cuenta?.tipoDeCuenta)}</Etiqueta>
+            {clasificacion.value && (
+              <Etiqueta $punto={clasificacion.color}>
+                <span className="punto-color" aria-hidden="true" /> {clasificacion.label}
+              </Etiqueta>
+            )}
+            {esTemporal && (
+              <Etiqueta $temporal title={cuenta?.motivoTemporal || "Cuenta temporal"}>
+                <FaHourglassHalf aria-hidden="true" /> {estadoTemporal?.texto || "Temporal"}
+              </Etiqueta>
+            )}
             {cuenta?.preferida && <Etiqueta $dorada><FaStar aria-hidden="true" /> Preferida</Etiqueta>}
           </Etiquetas>
         </div>
@@ -671,7 +710,12 @@ const PanelCuenta = ({ cuenta, editando, setEditando }) => {
 
       {editando ? (
         <ZonaEditor>
-          <EditorTarjeta cuenta={cuenta} conEncabezado={false} onGuardado={() => setEditando(false)} />
+          <EditorTarjeta
+            cuenta={cuenta}
+            conEncabezado={false}
+            onGuardado={() => setEditando(false)}
+            onCerradaTemporal={onCerradaTemporal}
+          />
         </ZonaEditor>
       ) : (
         <>
@@ -682,6 +726,12 @@ const PanelCuenta = ({ cuenta, editando, setEditando }) => {
                 <dd title={dato.valor}>{dato.valor}</dd>
               </Dato>
             ))}
+            {esTemporal && cuenta?.motivoTemporal && (
+              <Dato style={{ gridColumn: "1 / -1" }}>
+                <dt>Motivo temporal</dt>
+                <dd title={cuenta.motivoTemporal}>{cuenta.motivoTemporal}</dd>
+              </Dato>
+            )}
           </Datos>
 
           {uso && (
@@ -713,6 +763,24 @@ const PanelCuenta = ({ cuenta, editando, setEditando }) => {
             <BotonAccion type="button" onClick={ajustarSaldo}>
               <FaSlidersH aria-hidden="true" /> Ajustar saldo
             </BotonAccion>
+            {esTemporal && (
+              <BotonAccion
+                type="button"
+                onClick={cerrarTemporal}
+                title={estadoCierre?.puede ? "Cerrar y guardar en histórico" : estadoCierre?.motivo}
+                style={{
+                  gridColumn: "1 / -1",
+                  borderColor: estadoCierre?.puede ? "#86efac" : "#fcd34d",
+                  background: estadoCierre?.puede ? "#f0fdf4" : "#fffbeb",
+                  color: estadoCierre?.puede ? "#166534" : "#92400e",
+                }}
+              >
+                <FaArchive aria-hidden="true" />
+                {estadoCierre?.puede
+                  ? "Cerrar cuenta temporal (archivar en histórico)"
+                  : "Cerrar temporal (requiere saldo en $0.00)"}
+              </BotonAccion>
+            )}
           </Acciones>
         </>
       )}
@@ -906,7 +974,7 @@ export const VisorTarjetas = ({ ids, indiceInicial = 0, origen, onCambio, onCerr
               exit={{ opacity: 0, x: sinMovimiento ? 0 : direccion * -24 }}
               transition={{ duration: 0.2 }}
             >
-              <PanelCuenta cuenta={cuenta} editando={editando} setEditando={setEditando} />
+              <PanelCuenta cuenta={cuenta} editando={editando} setEditando={setEditando} onCerradaTemporal={onCerrar} />
             </Motion.div>
           </AnimatePresence>
         </Panel>
