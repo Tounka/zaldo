@@ -249,6 +249,7 @@ la carpeta `dist/`. El archivo `public/_redirects` envía todas las rutas a
 - **Modales**: todos los modales están registrados de forma global en `LayoutConMenu` y se controlan mediante booleanos en `ContextoModales`.
 - **Funciones Firebase**: organizadas por entidad (`cuentas.js`, `movimientos.js`, `prestamos.js`, `instituciones.js`, `usuario.js`).
 - **Estilos**: `styled-components` para componentes propios, CSS variables globales en `index.css` para el design system (`--colorMorado`, `--fontMd`, etc.).
+- **Commits**: [Conventional Commits](https://www.conventionalcommits.org/es/) en español, un cambio por commit y título de hasta 72 caracteres (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).
 
 ---
 
