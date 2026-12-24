@@ -18,6 +18,7 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaTimes,
+  FaTrashAlt,
   FaEllipsisV,
   FaExpand,
   FaCompress,
@@ -25,7 +26,6 @@ import {
 } from "react-icons/fa";
 import { DataGrid } from "@mui/x-data-grid";
 import { esES } from "@mui/x-data-grid/locales";
-import Swal from "sweetalert2";
 import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { fechaLocalISO } from "../../funciones/utils/fechas";
@@ -33,10 +33,11 @@ import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import {
   obtenerMovimientosPorAnio,
   obtenerMovimientosPorAnioMes,
-  actualizarEsPersonalMovimiento,
-  actualizarEsExtraordinarioMovimiento,
-  editarMovimiento,
 } from "../../funciones/firebase/movimientos";
+import { corregirMovimiento } from "../../funciones/registrarMovimientos";
+import { confirmarBorradoMovimiento, mensajeDeFallo } from "../../funciones/confirmarBorradoMovimiento";
+import { mismoMovimiento, quitarMovimiento } from "../../funciones/movimientosCalculos";
+import { avisarError } from "../../funciones/utils/avisos";
 import { adaptadorTxtLabel } from "../../funciones/utils/adaptadorTxtLabel";
 import { categoriasEsqueleto } from "../../funciones/utils/esqueletos";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "../../componentes/Modales/ModalGenerico";
@@ -108,17 +109,6 @@ const movimientoEsExtraordinario = (movimiento) =>
       movimientoEsGasto(movimiento) &&
       movimiento.esExtraordinario
   );
-
-const mismoMovimiento = (a, b) => {
-  const fechaA = a?.fechaMovimiento;
-  const fechaB = b?.fechaMovimiento;
-  return Boolean(
-    fechaA &&
-      fechaB &&
-      Number(fechaA.seconds) === Number(fechaB.seconds) &&
-      Number(fechaA.nanoseconds || 0) === Number(fechaB.nanoseconds || 0)
-  );
-};
 
 const ordenarMovimientos = (movimientos = []) =>
   [...movimientos].sort((a, b) => {
@@ -674,7 +664,7 @@ const MontoFilaMovil = styled.span`
   font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: ${({ $positivo }) => ($positivo ? "var(--colorVerde)" : "var(--colorRojo)")};
+  color: ${({ $positivo, $neutro }) => ($neutro ? "var(--colorMorado)" : $positivo ? "var(--colorVerde)" : "var(--colorRojo)")};
 `;
 
 const BtnVerMas = styled.button`
@@ -1090,8 +1080,14 @@ const MontoBadge = styled.span`
   font-size: 11px;
   font-weight: 800;
 
-  ${({ $positive }) =>
-    $positive
+  ${({ $positive, $neutro }) =>
+    $neutro
+      ? `
+        background: rgba(83, 59, 143, 0.07);
+        color: var(--colorMorado);
+        border: 1px solid rgba(83, 59, 143, 0.2);
+      `
+      : $positive
       ? `
         background: rgba(0, 108, 103, 0.1);
         color: var(--colorVerde);
@@ -1275,6 +1271,14 @@ const BtnEditar = styled.button`
     border-color: var(--colorMorado);
     color: var(--colorMorado);
     background: rgba(83, 59, 143, 0.06);
+  }
+`;
+
+const BtnBorrar = styled(BtnEditar)`
+  &:hover {
+    border-color: var(--colorRojo);
+    color: var(--colorRojo);
+    background: rgba(219, 43, 57, 0.07);
   }
 `;
 
@@ -1530,6 +1534,7 @@ const AccionesFilaMovil = ({
   alternarExtraordinario,
   repetirMovimiento,
   abrirEdicion,
+  eliminarMovimiento,
 }) => {
   const cerrarMenu = (evento) => {
     evento.currentTarget.closest("details")?.removeAttribute("open");
@@ -1590,6 +1595,16 @@ const AccionesFilaMovil = ({
           }}
         >
           <FaEdit /> Editar movimiento
+        </OpcionAccionMovil>
+        <OpcionAccionMovil
+          type="button"
+          onClick={(evento) => {
+            evento.stopPropagation();
+            cerrarMenu(evento);
+            eliminarMovimiento(movimiento);
+          }}
+        >
+          <FaTrashAlt /> Eliminar movimiento
         </OpcionAccionMovil>
       </MenuAccionesMoviles>
     </AccionesMoviles>
@@ -1865,7 +1880,7 @@ export const PaginaMovimientosUx = () => {
         if (!busqueda.trim()) return true;
         const termino = busqueda.toLowerCase();
         return [
-          movimiento.nombreCuenta,
+          movimiento.cuentaDescripcion,
           movimiento.nota,
           movimiento.categoriaNombre,
         ].some((valor) => String(valor || "").toLowerCase().includes(termino));
@@ -2021,24 +2036,10 @@ export const PaginaMovimientosUx = () => {
   const guardarCategoria = async () => {
     if (!movimientoCategoriaEditar || guardandoCategoria) return;
     setGuardandoCategoria(true);
-    const actualizado = await editarMovimiento(
-      movimientoCategoriaEditar,
-      {
-        monto: Math.abs(Number(movimientoCategoriaEditar.monto || 0)),
-        categoria: categoriaSeleccionada || movimientoCategoriaEditar.categoria || "",
-        nota: movimientoCategoriaEditar.nota || "",
-        esPersonal: Boolean(movimientoCategoriaEditar.esPersonal),
-        ignorarEnResumen: Boolean(movimientoCategoriaEditar.ignorarEnResumen),
-        esExtraordinario: Boolean(movimientoCategoriaEditar.esExtraordinario),
-      },
-      usuario?.uid
-    );
-    if (actualizado) {
-      actualizarMovimientoEnCache(actualizado);
-      setMovimientoCategoriaEditar(null);
-    } else {
-      Swal.fire({ icon: "error", title: "No se guardó", text: "No se pudo cambiar la categoría." });
-    }
+    const actualizado = await aplicarCambio(movimientoCategoriaEditar, {
+      categoria: categoriaSeleccionada || movimientoCategoriaEditar.categoria || "",
+    });
+    if (actualizado) setMovimientoCategoriaEditar(null);
     setGuardandoCategoria(false);
   };
 
@@ -2071,78 +2072,64 @@ export const PaginaMovimientosUx = () => {
     [cuentas, abrirAgregarMovimiento]
   );
 
-  const actualizarMovimientoEnCache = useCallback(
-    (movimientoActualizado) => {
-      setMovimientos((prev) => {
-        const cache = Array.isArray(prev) ? {} : prev;
-        const fecha = fechaDeMovimiento(movimientoActualizado?.fechaMovimiento);
-        if (!fecha) return cache;
-        const key = `${fecha.getFullYear()}${String(fecha.getMonth() + 1).padStart(2, "0")}`;
-        return {
-          ...cache,
-          [key]: (cache[key] || []).map((m) =>
-            mismoMovimiento(m, movimientoActualizado) ? movimientoActualizado : m
-          ),
-        };
-      });
-      const actualizarFilaDerivada = (fila) => {
-        if (!mismoMovimiento(fila, movimientoActualizado)) return fila;
-        const filaNormalizada = formatearFilas([
-          { ...fila, ...movimientoActualizado },
-        ])[0];
-        return { ...filaNormalizada, id: fila.id };
-      };
-      setFilas((prev) => prev.map(actualizarFilaDerivada));
-      setMovimientosAnio((prev) => prev.map(actualizarFilaDerivada));
+  // El mes ya lo actualiza registrarMovimientos.js; aquí solo el análisis anual.
+  const reflejarEnAnio = useCallback((original, nuevo) => {
+    setMovimientosAnio((prev) => {
+      const indice = prev.findIndex((fila) => mismoMovimiento(fila, original));
+      if (indice === -1) return prev;
+      const fila = { ...formatearFilas([nuevo])[0], id: prev[indice].id };
+      return prev.map((actual, posicion) => (posicion === indice ? fila : actual));
+    });
+  }, []);
+
+  const quitarDelAnio = useCallback((movimiento) => {
+    setMovimientosAnio((prev) => quitarMovimiento(prev, movimiento));
+  }, []);
+
+  const aplicarCambio = useCallback(
+    async (movimiento, valores) => {
+      try {
+        const nuevo = await corregirMovimiento({ movimiento, valores, uid: usuario?.uid });
+        if (!nuevo) {
+          avisarError("Ese movimiento ya no existe. Recarga para ver tu historial al día.");
+          return false;
+        }
+        reflejarEnAnio(movimiento, nuevo);
+        return true;
+      } catch (error) {
+        avisarError(mensajeDeFallo(error), error);
+        return false;
+      }
     },
-    [setMovimientos, setMovimientosAnio]
+    [reflejarEnAnio, usuario?.uid]
+  );
+
+  const eliminarMovimiento = useCallback(
+    async (movimiento) => {
+      if (await confirmarBorradoMovimiento(movimiento, usuario?.uid)) quitarDelAnio(movimiento);
+    },
+    [quitarDelAnio, usuario?.uid]
   );
 
   const alternarPersonal = useCallback(
     async (movimiento) => {
-      if (movimientoNoContabilizable(movimiento)) return;
-      if (movimientoClasificando) return;
-      const siguienteValor = !movimientoEsPersonal(movimiento);
+      if (movimientoNoContabilizable(movimiento) || movimientoClasificando) return;
       setMovimientoClasificando(movimiento.id);
-      const actualizado = await actualizarEsPersonalMovimiento(
-        movimiento,
-        siguienteValor,
-        usuario?.uid
-      );
-      if (actualizado) actualizarMovimientoEnCache(actualizado);
-      else
-        Swal.fire({
-          icon: "error",
-          title: "No se guardó",
-          text: "Intenta nuevamente.",
-        });
+      await aplicarCambio(movimiento, { esPersonal: !movimientoEsPersonal(movimiento) });
       setMovimientoClasificando(null);
     },
-    [actualizarMovimientoEnCache, movimientoClasificando, usuario?.uid]
+    [aplicarCambio, movimientoClasificando]
   );
 
   const alternarExtraordinario = useCallback(
     async (movimiento) => {
       if (movimientoNoContabilizable(movimiento) || !movimientoEsGasto(movimiento)) return;
       if (movimientoExtraordinarioGuardando) return;
-      const siguienteValor = !movimientoEsExtraordinario(movimiento);
       setMovimientoExtraordinarioGuardando(movimiento.id);
-      const actualizado = await actualizarEsExtraordinarioMovimiento(
-        movimiento,
-        siguienteValor,
-        usuario?.uid
-      );
-      if (actualizado) actualizarMovimientoEnCache(actualizado);
-      else {
-        Swal.fire({
-          icon: "error",
-          title: "No se guardó",
-          text: "No se pudo cambiar la marca de gasto extraordinario.",
-        });
-      }
+      await aplicarCambio(movimiento, { esExtraordinario: !movimientoEsExtraordinario(movimiento) });
       setMovimientoExtraordinarioGuardando(null);
     },
-    [actualizarMovimientoEnCache, movimientoExtraordinarioGuardando, usuario?.uid]
+    [aplicarCambio, movimientoExtraordinarioGuardando]
   );
 
   // Al cambiar de mes, filtro o búsqueda la lista móvil vuelve a la primera página.
@@ -2205,8 +2192,8 @@ export const PaginaMovimientosUx = () => {
         renderCell: (params) => {
           const positivo = Number(params.row.monto || 0) >= 0;
           return (
-            <MontoBadge $compact $positive={positivo}>
-              {positivo ? "+" : "−"}
+            <MontoBadge $compact $positive={positivo} $neutro={Boolean(params.row.cuentaDestino)}>
+              {params.row.cuentaDestino ? <FaExchangeAlt aria-hidden="true" /> : positivo ? "+" : "−"}
               {formatoMoneda(Math.abs(Number(params.row.monto || 0)))}
             </MontoBadge>
           );
@@ -2262,7 +2249,7 @@ export const PaginaMovimientosUx = () => {
       {
         field: "acciones",
         headerName: "Acciones",
-        minWidth: 132,
+        minWidth: 164,
         flex: 0.9,
         sortable: false,
         filterable: false,
@@ -2318,6 +2305,17 @@ export const PaginaMovimientosUx = () => {
                 >
                   <FaEdit />
                 </BtnEditar>
+                <BtnBorrar
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    eliminarMovimiento(params.row);
+                  }}
+                  title="Eliminar movimiento"
+                  aria-label="Eliminar movimiento"
+                >
+                  <FaTrashAlt />
+                </BtnBorrar>
               </Acciones>
               <AccionesFilaMovil
                 movimiento={params.row}
@@ -2330,6 +2328,7 @@ export const PaginaMovimientosUx = () => {
                 alternarExtraordinario={alternarExtraordinario}
                 repetirMovimiento={repetirMovimiento}
                 abrirEdicion={abrirEdicion}
+                eliminarMovimiento={eliminarMovimiento}
               />
             </>
           );
@@ -2340,6 +2339,7 @@ export const PaginaMovimientosUx = () => {
       abrirSelectorCategoria,
       alternarExtraordinario,
       alternarPersonal,
+      eliminarMovimiento,
       movimientoClasificando,
       movimientoExtraordinarioGuardando,
       repetirMovimiento,
@@ -2651,8 +2651,8 @@ export const PaginaMovimientosUx = () => {
                               )}
                             </span>
                           </InfoFilaMovil>
-                          <MontoFilaMovil $positivo={monto >= 0}>
-                            {monto >= 0 ? "+" : "−"}
+                          <MontoFilaMovil $positivo={monto >= 0} $neutro={Boolean(fila.cuentaDestino)}>
+                            {fila.cuentaDestino ? "" : monto >= 0 ? "+" : "−"}
                             {formatoMoneda(Math.abs(monto))}
                           </MontoFilaMovil>
                           <AccionesFilaMovil
@@ -2666,6 +2666,7 @@ export const PaginaMovimientosUx = () => {
                             alternarExtraordinario={alternarExtraordinario}
                             repetirMovimiento={repetirMovimiento}
                             abrirEdicion={abrirEdicion}
+                            eliminarMovimiento={eliminarMovimiento}
                           />
                         </FilaMovil>
                       );
@@ -3209,7 +3210,8 @@ export const PaginaMovimientosUx = () => {
           <ModalEditarMovimiento
             movimiento={movimientoEditar}
             onClose={() => setMovimientoEditar(null)}
-            onActualizado={actualizarMovimientoEnCache}
+            onActualizado={reflejarEnAnio}
+            onEliminado={quitarDelAnio}
           />
         )}
       </ModalGenerico>

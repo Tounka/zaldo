@@ -632,7 +632,7 @@ const construirResumen = (propuesta) => {
       filas: [
         ["De", cuentaVigente(propuesta.cuentaOrigen)?.nombre],
         ["A", destino?.nombre],
-        ["Fecha", "Hoy"],
+        ["Fecha", !propuesta.fechaMovimiento || propuesta.fechaMovimiento === fechaLocalISO() ? "Hoy" : fechaCortaLegible(propuesta.fechaMovimiento)],
         propuesta.nota ? ["Nota", propuesta.nota] : null,
       ].filter(Boolean),
       advertencias: advertenciasVigentes(propuesta),
@@ -1420,12 +1420,13 @@ export const useConversacionCaptura = () => {
           cuentaDestino: cuentaVigente(propuesta.cuentaDestino),
           monto: propuesta.monto,
           nota: propuesta.nota,
+          fechaMovimiento: propuesta.fechaMovimiento,
           uid,
         });
 
         if (resultado) {
           celebrar();
-          const seguimientos = anotarGuardado(propuesta, { grupo, datos: { movimiento: resultado.movimiento, reversa: resultado.reversa } });
+          const seguimientos = anotarGuardado(propuesta, { grupo, datos: { movimiento: resultado.movimiento } });
           decir(`Listo. Moví ${formatearMonedaSegunPreferencia(propuesta.monto)} de ${resultado.cuentaOrigen.nombre} a ${resultado.cuentaDestino.nombre}.`, { estado: "exito", seguimientos });
         } else {
           setEstadoAvatar("reposo");
@@ -1525,7 +1526,7 @@ export const useConversacionCaptura = () => {
       modales.abrirMovimientoEntreCuentas({
         cuentaOrigen: cuentaVigente(propuesta.cuentaOrigen),
         cuentaDestino: cuentaVigente(propuesta.cuentaDestino),
-        valores: { monto: propuesta.monto, nota: propuesta.nota },
+        valores: { monto: propuesta.monto, nota: propuesta.nota, fechaMovimiento: propuesta.fechaMovimiento },
       });
     } else {
       modales.abrirAgregarMovimiento({

@@ -717,7 +717,7 @@ export const TablaEmpresaPagos = ({
             Swal.fire({
                 icon: "success",
                 title: "Pago registrado",
-                text: `${adeudos.length === 1 ? "1 periodo liquidado" : `${adeudos.length} periodos liquidados`} por ${fnFormatMoney(monto)}.`,
+                text: `${adeudos.length === 1 ? "1 periodo liquidado" : `${adeudos.length} periodos liquidados`} por ${fnFormatMoney(monto)}.${fecha && Number(fecha.slice(0, 4)) !== Number(year) ? ` Quedó en ${fecha.slice(0, 4)}.` : ""}`,
                 timer: 2200,
                 showConfirmButton: false,
             });

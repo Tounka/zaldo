@@ -416,28 +416,38 @@ export const liquidarAdeudosIngreso = async (uid, year, _data, adeudos = [], { m
     }
     const idLiquidacion = `reg_liq_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
+    const liquidacion = {
+        id: idLiquidacion,
+        empresaId: primero.empresaId,
+        fecha,
+        numeroPeriodo: adeudos.length === 1 ? primero.numeroPeriodo || null : null,
+        tipo: "Liquidación",
+        clasificacionCobro: "liquidacion",
+        estado: "Pagado",
+        montoTeorico: 0,
+        montoExtra: 0,
+        montoReal: recibido,
+        notas,
+        origenAdeudoId: primero.id,
+        origenAdeudoIds: [...ids],
+    };
+
+    // Cobrar en enero lo de diciembre: el dinero cuenta en el año en que entró.
+    const anioPago = anioDeRegistro(liquidacion, year);
+    const otroAnio = anioPago !== Number(year);
+    if (otroAnio) {
+        const empresa = (_data?.empresas || []).find((item) => item.id === primero.empresaId) || null;
+        await mutarIngresosAnio(uid, anioPago, (actual) => insertarRegistros(actual, [liquidacion], empresa));
+    }
+
     return mutarIngresosAnio(uid, year, (actual) => {
-        const empresa = (actual.empresas || []).find((item) => item.id === primero.empresaId);
-        const registros = (actual.registros || []).map((item) => ids.has(item.id)
-            ? { ...item, estado: "Liquidado", fechaLiquidacion: fecha }
-            : item);
-        registros.push(normalizarRegistroIngreso({
-            id: idLiquidacion,
-            empresaId: primero.empresaId,
-            fecha,
-            mes: mesDeFecha(fecha),
-            numeroPeriodo: adeudos.length === 1 ? primero.numeroPeriodo || null : null,
-            tipo: "Liquidación",
-            clasificacionCobro: "liquidacion",
-            estado: "Pagado",
-            montoTeorico: 0,
-            montoExtra: 0,
-            montoReal: recibido,
-            notas,
-            origenAdeudoId: primero.id,
-            origenAdeudoIds: [...ids],
-        }, empresa));
-        return { ...actual, registros: ordenarPorFecha(registros) };
+        const liquidado = {
+            ...actual,
+            registros: (actual.registros || []).map((item) => (ids.has(item.id)
+                ? { ...item, estado: "Liquidado", fechaLiquidacion: fecha }
+                : item)),
+        };
+        return otroAnio ? liquidado : insertarRegistros(liquidado, [liquidacion]);
     });
 };
 

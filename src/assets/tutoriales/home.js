@@ -37,7 +37,7 @@ export const pasosHome = ({ esTactil }) => [
         popover: {
             title: "Cada cuenta tiene dos lados",
             description: esTactil
-                ? "Toca el <b>nombre</b> para editar la cuenta y el <b>monto</b> para ajustar su saldo. <b>Mantén presionada</b> una cuenta y luego toca otra para pasar dinero entre ellas."
+                ? "Toca el <b>nombre</b> para editar la cuenta y el <b>monto</b> para ajustar su saldo. Con el botón <b>⇄</b> de Activos pasas dinero entre cuentas."
                 : "Haz clic en el <b>nombre</b> para editar la cuenta y en el <b>monto</b> para ajustar su saldo. Con <b>Shift + clic</b> en una cuenta y luego en otra pasas dinero entre ellas.",
         },
     },

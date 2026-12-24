@@ -49,6 +49,7 @@ export const describirPendiente = (propuesta) => {
       `transferencia de ${propuesta.monto}`,
       `de: ${propuesta.cuentaOrigen?.nombre || "sin elegir"}`,
       `a: ${propuesta.cuentaDestino?.nombre || "sin elegir"}`,
+      propuesta.fechaMovimiento ? `fecha: ${propuesta.fechaMovimiento}` : "",
       propuesta.nota ? `nota: ${propuesta.nota}` : "",
     ]);
   }

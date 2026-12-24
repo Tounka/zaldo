@@ -220,7 +220,7 @@ export const PanelLateral = () => {
             {recientes.map((movimiento, indice) => (
               <li key={`${segundos(movimiento)}-${indice}`}>
                 <b title={movimiento.nota || movimiento.nombreCuenta}>{movimiento.nota || movimiento.nombreCuenta || "Movimiento"}</b>
-                <strong style={{ color: Number(movimiento.monto) < 0 ? "#211b38" : "var(--colorVerde)" }}>{formato(movimiento.monto)}</strong>
+                <strong style={{ color: movimiento.cuentaDestino ? "var(--colorMorado)" : Number(movimiento.monto) < 0 ? "#211b38" : "var(--colorVerde)" }}>{formato(movimiento.cuentaDestino ? Math.abs(movimiento.monto) : movimiento.monto)}</strong>
                 <small>{fechaCortaLegible(fechaLocalISO(new Date(segundos(movimiento) * 1000)))}{movimiento.nota && movimiento.nombreCuenta ? ` · ${movimiento.nombreCuenta}` : ""}</small>
               </li>
             ))}

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { avisarError } from "../../funciones/utils/avisos";
 import { useAppStore } from "../../stores/useAppStore";
-import { editarMovimiento } from "../../funciones/firebase/movimientos";
-import { ajustarSaldoPorEdicionDeMovimiento } from "../../funciones/firebase/cuentas";
+import { corregirMovimiento } from "../../funciones/registrarMovimientos";
+import {
+  confirmarBorradoMovimiento, mensajeDeFallo, preguntarSiFueAMeses,
+} from "../../funciones/confirmarBorradoMovimiento";
 import { Field, Form, Formik } from "formik";
 import styled from "styled-components";
 import {
@@ -15,8 +17,9 @@ import {
   FaEdit,
   FaExclamationTriangle,
   FaEyeSlash,
+  FaTrashAlt,
 } from "react-icons/fa";
-import { convertirADatosFecha } from "../../funciones/utils/fechas";
+import { fechaLocalISO } from "../../funciones/utils/fechas";
 import { BadgeCategoria } from "../../funciones/utils/coloresCategorias";
 import { ContenedorFormularioGenerico, ModalEncabezado, RejillaCamposModal } from "./ModalGenerico";
 import { SelectorCategoriaVisual } from "../categorias/SelectorCategoriaVisual";
@@ -390,17 +393,50 @@ const esMovimientoInternoEstructural = (movimiento = {}) =>
       movimiento.esAjusteSaldo === true
   );
 
-const mismoMovimiento = (a, b) =>
-  Boolean(
-    a?.fechaMovimiento &&
-      b?.fechaMovimiento &&
-      Number(a.fechaMovimiento.seconds) === Number(b.fechaMovimiento.seconds) &&
-      Number(a.fechaMovimiento.nanoseconds || 0) ===
-        Number(b.fechaMovimiento.nanoseconds || 0)
-  );
+const CampoFecha = styled.label`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #211b38;
+  font-size: 13px;
+  font-weight: 600;
 
-export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) => {
-  const { usuario, setMovimientos, setCuentas } = useAppStore();
+  input {
+    height: 40px;
+    padding: 0 11px;
+    border: 1px solid #ddd6e6;
+    border-radius: 9px;
+    background: #fff;
+    color: #40374d;
+    font: inherit;
+
+    &:focus { outline: none; border-color: var(--colorMorado); box-shadow: 0 0 0 3px rgba(83, 59, 143, .1); }
+  }
+`;
+
+const BtnEliminar = styled.button`
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--colorRojo);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover { background: rgba(219, 43, 57, .07); }
+  &:disabled { opacity: .5; cursor: wait; }
+`;
+
+export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado, onEliminado }) => {
+  const usuario = useAppStore((state) => state.usuario);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [desplegadoCategorias, setDesplegadoCategorias] = useState(false);
   const movimientoInterno = esMovimientoInterno(movimiento);
@@ -413,6 +449,7 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) =>
     // normalizarlas las vaciaba y al guardar se perdía el tipo del movimiento.
     categoria: normalizarCategoriaCompra(movimiento.categoria || "") || movimiento.categoria || "",
     nota: movimiento.nota || "",
+    fechaMovimiento: fechaLocalISO(movimiento.fechaMovimiento.toDate()),
     esPersonal:
       !movimientoInterno &&
       Boolean(
@@ -428,62 +465,32 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) =>
     setIsSubmitting(true);
 
     try {
-      const movimientoEditado = await editarMovimiento(
-        movimiento,
-        values,
-        usuario.uid
-      );
+      const montoFirmado = Number(values.monto) * (values.tipoDeMovimiento === "gasto" ? -1 : 1);
+      const pagoAMeses = montoFirmado !== Number(movimiento.monto) ? await preguntarSiFueAMeses(movimiento) : null;
+      if (pagoAMeses === undefined) return;
 
-      if (movimientoEditado) {
-        if (onActualizado) {
-          onActualizado(movimientoEditado);
-        } else {
-          setMovimientos((prev) => {
-            const fecha = convertirADatosFecha(movimiento.fechaMovimiento.toDate());
-            const key = `${fecha.anio}${fecha.mes}`;
-
-            return {
-              ...prev,
-              [key]: (prev[key] || []).map((m) =>
-                mismoMovimiento(m, movimiento) ? movimientoEditado : m
-              ),
-            };
-          });
-        }
-
-        /*
-         * Corregir el monto ahora también corrige el saldo de la cuenta: se
-         * aplica solo la diferencia. Los movimientos internos (transferencias,
-         * pagos de tarjeta, ajustes) se quedan fuera porque tocan dos cuentas y
-         * su saldo se recalcula por otra vía.
-         */
-        const cuentaAsociada = movimiento?.cuentaAsociada;
-
-        if (!movimientoInternoEstructural && cuentaAsociada) {
-          const saldoActualizado = await ajustarSaldoPorEdicionDeMovimiento({
-            uid: usuario.uid,
-            cuentaId: cuentaAsociada,
-            montoAnterior: Number(movimiento.monto || 0),
-            montoNuevo: Number(movimientoEditado.monto || 0),
-            afectaMSI: movimiento?.pagoAMeses === "msi",
-          });
-
-          if (saldoActualizado) {
-            setCuentas((prev) => prev.map((cuenta) => (
-              cuenta.id === cuentaAsociada
-                ? { ...cuenta, ...saldoActualizado }
-                : cuenta
-            )));
-          }
-        }
+      const editado = await corregirMovimiento({ movimiento, valores: values, uid: usuario.uid, pagoAMeses });
+      if (!editado) {
+        avisarError("Ese movimiento ya no existe. Recarga para ver tu historial al día.");
+        return;
       }
-
+      onActualizado?.(movimiento, editado);
       onClose();
     } catch (error) {
-      avisarError("No se pudo guardar el cambio. Intenta de nuevo.", error);
+      avisarError(mensajeDeFallo(error), error);
+    } finally {
+      setIsSubmitting(false);
     }
+  };
 
+  const eliminar = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    const borrado = await confirmarBorradoMovimiento(movimiento, usuario.uid);
     setIsSubmitting(false);
+    if (!borrado) return;
+    onEliminado?.(movimiento);
+    onClose();
   };
 
   return (
@@ -545,13 +552,16 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) =>
                   <Field
                     name="monto"
                     type="number" inputMode="decimal"
-                    min="0"
+                    min="0.01"
                     step="0.01"
+                    required
                     placeholder="0.00"
                   />
                 </MontoHeroInputWrapper>
                 <AvisoMonto>
-                  El saldo de la cuenta se ajusta con la diferencia
+                  {movimiento.cuentaDestino
+                    ? "Se corrige el saldo de ambas cuentas"
+                    : "El saldo de la cuenta se ajusta con la diferencia"}
                 </AvisoMonto>
               </MontoHeroContainer>
 
@@ -561,6 +571,11 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) =>
                   <Field name="nota" type="text" placeholder="Nota o descripción" />
                 </InputNotaPrincipal>
               </CampoWrapper>
+
+              <CampoFecha>
+                Fecha
+                <Field name="fechaMovimiento" type="date" max={fechaLocalISO()} required />
+              </CampoFecha>
             </RejillaCamposPrincipales>
 
             <CampoWrapper>
@@ -657,9 +672,14 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado }) =>
             )}
 
             {!desplegadoCategorias && (
-              <BtnSubmitModerno type="submit" disabled={isSubmitting}>
-                <FaCheck /> {isSubmitting ? "Guardando..." : "Guardar cambios"}
-              </BtnSubmitModerno>
+              <>
+                <BtnSubmitModerno type="submit" disabled={isSubmitting}>
+                  <FaCheck /> {isSubmitting ? "Guardando..." : "Guardar cambios"}
+                </BtnSubmitModerno>
+                <BtnEliminar type="button" disabled={isSubmitting} onClick={eliminar}>
+                  <FaTrashAlt /> Eliminar movimiento
+                </BtnEliminar>
+              </>
             )}
           </FormularioStyled>
           );

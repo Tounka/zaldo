@@ -1,48 +1,62 @@
 import { useAppStore } from "../stores/useAppStore";
-import { agregarMovimiento, eliminarMovimiento, movimientoEntreCuentas } from "./firebase/movimientos";
 import {
-  ajustarSaldoPorEdicionDeMovimiento,
-  modificarCuentaDesdeMovimientoEntreCuentas,
-  modificarMontoDesdeMovimiento,
-} from "./firebase/cuentas";
+  cambiarMovimiento, construirEdicion, construirMovimiento, construirTransferencia, guardarMovimientos,
+} from "./firebase/movimientos";
 import { convertirADatosFecha } from "./utils/fechas";
+import { formatearMonedaSegunPreferencia } from "./utils/moneda";
 import { recordarUltimaCuentaUsada, registrarUsoCategoria } from "./utils/preferenciasCaptura";
+import { avisarError } from "./utils/avisos";
 import { festejarTopo } from "../stores/useTopoStore";
 import { eliminarMovimientoParejaSiSinCorte } from "./firebase/pareja";
+import { quitarMovimiento, reemplazarMovimiento } from "./movimientosCalculos";
 
 /*
- * Único camino para registrar un movimiento y mover el saldo de su cuenta.
- * Lo usan el modal de captura y el asistente de IA, así que cualquier regla
- * nueva sobre saldos va aquí y no en cada pantalla.
- *
- * Las funciones de Firebase ya avisan al usuario si fallan; aquí solo se corta
- * el flujo para no mover un saldo cuyo movimiento no quedó guardado.
+ * Único camino para crear, corregir o borrar un movimiento y mover los saldos
+ * de sus cuentas. Lo usan los modales y el asistente de IA, así que cualquier
+ * regla nueva sobre saldos va aquí y no en cada pantalla.
  */
 
-/*
- * La caché local se indexa por el mes del movimiento, no por el mes actual:
- * un gasto fechado en el mes pasado debe caer en el bloque que le toca.
- */
-const agregarACacheMovimientos = (movimiento) => {
-  const { movimientos, setMovimientos } = useAppStore.getState();
-  // Si aún no se cargó ningún mes, la pantalla de movimientos lo traerá completo.
-  if (Object.keys(movimientos).length === 0) return;
-
-  const fecha = movimiento?.fechaMovimiento?.toDate
-    ? convertirADatosFecha(movimiento.fechaMovimiento.toDate())
-    : convertirADatosFecha(new Date());
-  const key = `${fecha.anio}${fecha.mes}`;
-
-  setMovimientos((prev) => ({
-    ...prev,
-    [key]: [...(prev[key] || []), movimiento],
-  }));
+const claveDeMes = (movimiento) => {
+  const { anio, mes } = convertirADatosFecha(movimiento.fechaMovimiento.toDate());
+  return `${anio}${mes}`;
 };
 
+/*
+ * Solo se toca un mes que ya se leyó: crear aquí uno nuevo haría creer a la
+ * pantalla que ese único movimiento es el mes completo.
+ */
+const cambiarMesEnCache = (movimiento, cambiar) => {
+  const clave = claveDeMes(movimiento);
+  useAppStore.getState().setMovimientos((prev) => (
+    prev?.[clave] ? { ...prev, [clave]: cambiar(prev[clave]) } : prev
+  ));
+};
+
+export const agregarACacheMovimientos = (movimiento) => (
+  cambiarMesEnCache(movimiento, (lista) => [...lista, movimiento])
+);
+
 const actualizarCuentasEnStore = (cambiosPorId) => {
+  if (Object.keys(cambiosPorId).length === 0) return;
   useAppStore.getState().setCuentas((prev) => prev.map((cuenta) => (
     cambiosPorId[cuenta.id] ? { ...cuenta, ...cambiosPorId[cuenta.id] } : cuenta
   )));
+};
+
+const cuentaVigente = (cuenta) => (
+  useAppStore.getState().cuentas.find((actual) => actual.id === cuenta.id) || cuenta
+);
+
+const guardarYReflejar = async (datos) => {
+  try {
+    const resultado = await guardarMovimientos(datos);
+    resultado.movimientos.forEach(agregarACacheMovimientos);
+    actualizarCuentasEnStore(resultado.cambiosPorCuenta);
+    return resultado;
+  } catch (error) {
+    avisarError("No se pudo guardar el movimiento. Intenta de nuevo.", error);
+    return null;
+  }
 };
 
 /**
@@ -51,22 +65,16 @@ const actualizarCuentasEnStore = (cambiosPorId) => {
  * @param festejar false si quien llama festeja por su cuenta (p. ej. un abono).
  * @returns {{ movimiento, cuenta } | null} cuenta = cuenta con el saldo nuevo.
  */
-export const registrarMovimiento = async ({ valores, cuenta, uid, festejar = true }) => {
-  const values = {
-    ...valores,
-    cuentaAsociada: cuenta.id,
-    nombreCuenta: cuenta.nombre,
-    pagoAMeses: valores.tipoDeMovimiento === "gasto" ? valores.pagoAMeses ?? null : null,
-  };
+export const registrarMovimiento = async ({ valores, cuenta: cuentaElegida, uid, festejar = true }) => {
+  const cuenta = cuentaVigente(cuentaElegida);
+  const values = { ...valores, cuentaAsociada: cuenta.id, nombreCuenta: cuenta.nombre };
 
-  const movimiento = await agregarMovimiento(values, uid);
-  if (!movimiento) return null;
-
-  const cambiosCuenta = await modificarMontoDesdeMovimiento(values, uid, cuenta);
-  if (!cambiosCuenta) return null;
-
-  agregarACacheMovimientos(movimiento);
-  actualizarCuentasEnStore({ [cuenta.id]: cambiosCuenta });
+  const resultado = await guardarYReflejar({
+    uid,
+    movimientos: [construirMovimiento(values, cuenta)],
+    cuentas: { [cuenta.id]: cuenta },
+  });
+  if (!resultado) return null;
 
   // Atajos para la próxima captura: cuenta usada y frecuencia de categoría.
   recordarUltimaCuentaUsada(cuenta.id);
@@ -78,161 +86,174 @@ export const registrarMovimiento = async ({ valores, cuenta, uid, festejar = tru
       : ["feliz", "¡Gasto anotado!"]));
   }
 
-  return { movimiento, cuenta: { ...cuenta, ...cambiosCuenta } };
-};
-
-const quitarDeCacheMovimientos = (movimiento) => {
-  const { movimientos, setMovimientos } = useAppStore.getState();
-  const fecha = convertirADatosFecha(movimiento.fechaMovimiento.toDate());
-  const key = `${fecha.anio}${fecha.mes}`;
-  if (!movimientos[key]) return;
-
-  // La sincronización en vivo puede haber cambiado el objeto: se busca también por sus datos.
-  const esElMismo = (actual) => actual === movimiento || (
-    actual.fechaMovimiento?.seconds === movimiento.fechaMovimiento.seconds
-    && actual.fechaMovimiento?.nanoseconds === movimiento.fechaMovimiento.nanoseconds
-    && Number(actual.monto) === Number(movimiento.monto)
-    && (actual.nota || "") === (movimiento.nota || "")
-  );
-  setMovimientos((prev) => {
-    const indice = (prev[key] || []).findIndex(esElMismo);
-    return indice === -1 ? prev : { ...prev, [key]: prev[key].filter((_, posicion) => posicion !== indice) };
-  });
-};
-
-/*
- * Un ingreso en una tarjeta de crédito se reparte entre el saldo normal y el de
- * meses sin intereses, y ese reparto no se puede revertir con certeza.
- */
-export const puedeDeshacerse = ({ valores, cuenta }) => Boolean(cuenta)
-  && !(valores.tipoDeMovimiento === "ingreso" && cuenta.tipoDeCuenta === "credito");
-
-/**
- * Deshace un gasto o ingreso recién guardado con registrarMovimiento: borra el
- * movimiento y regresa su monto al saldo de la cuenta.
- * @param movimiento  El que devolvió registrarMovimiento.
- * @param valores     Los valores con que se guardó (tipo y pago a meses).
- * @returns {{ cuenta } | { sinSaldo: true } | null} null si no se borró nada;
- *          sinSaldo si se borró pero el saldo no se pudo ajustar.
- */
-export const deshacerMovimiento = async ({ movimiento, valores, cuenta, uid }) => {
-  if (!puedeDeshacerse({ valores, cuenta })) return null;
-  if (!(await eliminarMovimiento(movimiento, uid))) return null;
-
-  quitarDeCacheMovimientos(movimiento);
-
-  if (movimiento?.parejaId && movimiento?.parejaMovimientoId) {
-    eliminarMovimientoParejaSiSinCorte(movimiento.parejaId, movimiento.parejaMovimientoId);
-  }
-
-  const cambios = await ajustarSaldoPorEdicionDeMovimiento({
-    uid,
-    cuentaId: cuenta.id,
-    montoAnterior: movimiento.monto,
-    montoNuevo: 0,
-    afectaMSI: cuenta.tipoDeCuenta === "credito" && valores.pagoAMeses === "msi",
-  });
-  if (!cambios) return { sinSaldo: true };
-
-  actualizarCuentasEnStore({ [cuenta.id]: cambios });
-  return { cuenta: { ...cuenta, ...cambios } };
+  return {
+    movimiento: resultado.movimientos[0],
+    cuenta: { ...cuenta, ...resultado.cambiosPorCuenta[cuenta.id] },
+  };
 };
 
 /**
- * Transferencia o pago de tarjeta entre dos cuentas del usuario. La categoría
+ * Transferencia o pago de tarjeta entre dos cuentas de la persona. La categoría
  * se deduce del destino si no se indica: pagar un crédito es "pagoTarjeta".
- * @returns {{ cuentaOrigen, cuentaDestino, movimiento, reversa } | null} ambas cuentas con
- *          el saldo nuevo; `movimiento` y `reversa` son lo que pide deshacerMovimientoEntreCuentas.
+ * @param comision  Se guarda aparte, como gasto real de la cuenta de origen.
+ * @returns {{ cuentaOrigen, cuentaDestino, movimiento } | null}
  */
 export const registrarMovimientoEntreCuentas = async ({
-  cuentaOrigen,
-  cuentaDestino,
+  cuentaOrigen: origenElegido,
+  cuentaDestino: destinoElegido,
   monto,
   nota = "",
   categoria = null,
+  fechaMovimiento = "",
+  comision = 0,
   uid,
 }) => {
-  const resultado = await movimientoEntreCuentas(
+  const cuentaOrigen = cuentaVigente(origenElegido);
+  const cuentaDestino = cuentaVigente(destinoElegido);
+  if (cuentaOrigen.id === cuentaDestino.id) return null;
+  const esPago = cuentaDestino.tipoDeCuenta === "credito";
+
+  const movimientos = [construirTransferencia({
     cuentaOrigen,
     cuentaDestino,
-    {
-      monto: Number(monto),
+    monto,
+    nota,
+    fechaMovimiento,
+    categoria: categoria || (esPago ? "pagoTarjeta" : "transferencia"),
+  })];
+  if (Number(comision) > 0) {
+    movimientos.push(construirMovimiento({
       tipoDeMovimiento: "gasto",
-      categoria: categoria || (cuentaDestino.tipoDeCuenta === "credito" ? "pagoTarjeta" : "transferencia"),
-      nota,
-    },
+      monto: comision,
+      cuentaAsociada: cuentaOrigen.id,
+      nombreCuenta: cuentaOrigen.nombre,
+      categoria: "servicios",
+      nota: `Comisión · ${cuentaOrigen.nombre} a ${cuentaDestino.nombre}`,
+      fechaMovimiento,
+      esPersonal: true,
+    }, cuentaOrigen));
+  }
+
+  const resultado = await guardarYReflejar({
     uid,
-  );
+    movimientos,
+    cuentas: { [cuentaOrigen.id]: cuentaOrigen, [cuentaDestino.id]: cuentaDestino },
+  });
   if (!resultado) return null;
 
-  const [cambiosOrigen, cambiosDestino] = await Promise.all([
-    modificarCuentaDesdeMovimientoEntreCuentas(resultado.cuentaOrigen, uid, resultado.cuentaOrigen.id),
-    modificarCuentaDesdeMovimientoEntreCuentas(resultado.cuentaDestinoModificada, uid, resultado.cuentaDestinoModificada.id),
-  ]);
-  if (!cambiosOrigen || !cambiosDestino) return null;
+  festejarTopo(...(esPago ? ["celebrando", "¡Tarjeta pagada!"] : ["moneda", "Dinero movido"]));
 
-  actualizarCuentasEnStore({
-    [cuentaOrigen.id]: cambiosOrigen,
-    [cuentaDestino.id]: cambiosDestino,
-  });
-
-  festejarTopo(...(cuentaDestino.tipoDeCuenta === "credito"
-    ? ["celebrando", "¡Tarjeta pagada!"]
-    : ["moneda", "Dinero movido"]));
-
-  const destinoNuevo = resultado.cuentaDestinoModificada;
   return {
-    cuentaOrigen: { ...cuentaOrigen, ...cambiosOrigen },
-    cuentaDestino: { ...cuentaDestino, ...cambiosDestino },
-    movimiento: resultado.movimiento,
-    // Cuánto se movió cada saldo: al pagar una tarjeta el monto se reparte entre el saldo normal y el de MSI.
-    reversa: {
-      origenId: cuentaOrigen.id,
-      destinoId: cuentaDestino.id,
-      deltaOrigen: Number(resultado.cuentaOrigen.saldoALaFecha) - Number(cuentaOrigen.saldoALaFecha || 0),
-      deltaDestino: Number(destinoNuevo.saldoALaFecha) - Number(cuentaDestino.saldoALaFecha || 0),
-      deltaDestinoMSI: Number(destinoNuevo.saldoALaFechaMSI || 0) - Number(cuentaDestino.saldoALaFechaMSI || 0),
-      periodoPrevio: cuentaDestino.periodoPagoMarcado ?? "",
-      periodoPuesto: destinoNuevo.periodoPagoMarcado,
-    },
+    cuentaOrigen: { ...cuentaOrigen, ...resultado.cambiosPorCuenta[cuentaOrigen.id] },
+    cuentaDestino: { ...cuentaDestino, ...resultado.cambiosPorCuenta[cuentaDestino.id] },
+    movimiento: resultado.movimientos[0],
   };
 };
 
+/* Lleva una cuenta al saldo indicado y deja en el historial la diferencia. */
+export const registrarAjusteSaldo = async ({ cuenta: cuentaElegida, saldo, saldoMSI, uid }) => {
+  const cuenta = cuentaVigente(cuentaElegida);
+  const ajuste = (monto, categoria, nota) => (Math.abs(monto) >= 0.005
+    ? [construirMovimiento({ monto, cuentaAsociada: cuenta.id, nombreCuenta: cuenta.nombre, categoria, nota })]
+    : []);
+  const movimientos = [
+    ...ajuste(Number(saldo) - Number(cuenta.saldoALaFecha || 0), "ajusteDeSaldo", "Ajuste de saldo"),
+    ...ajuste(Number(saldoMSI) - Number(cuenta.saldoALaFechaMSI || 0), "ajusteDeSaldoMSI", "Ajuste de saldo MSI"),
+  ];
+  if (movimientos.length === 0) return true;
+  return Boolean(await guardarYReflejar({ uid, movimientos, cuentas: { [cuenta.id]: cuenta } }));
+};
+
 /**
- * Deshace una transferencia o pago de tarjeta recién guardado: borra el
- * movimiento y regresa a cada cuenta exactamente lo que se le movió.
- * @param movimiento, reversa  Los que devolvió registrarMovimientoEntreCuentas.
+ * Corrige un movimiento ya guardado y mueve la diferencia en sus cuentas.
+ * Lanza si no se pudo guardar.
+ * @param valores     Solo lo que cambia (monto, tipo, fecha, nota, marcas...).
+ * @param pagoAMeses  "msi" si es una compra vieja a meses que no lo tenía anotado.
+ * @returns el movimiento como quedó, o null si ya no existe.
+ */
+export const corregirMovimiento = async ({ movimiento, valores, uid, pagoAMeses = null }) => {
+  const resultado = await cambiarMovimiento({
+    uid, original: movimiento, construir: construirEdicion(valores), pagoAMeses,
+  });
+  if (!resultado) return null;
+
+  const nuevo = resultado.movimiento;
+  if (claveDeMes(nuevo) === claveDeMes(movimiento)) {
+    cambiarMesEnCache(movimiento, (lista) => reemplazarMovimiento(lista, movimiento, nuevo));
+  } else {
+    cambiarMesEnCache(movimiento, (lista) => quitarMovimiento(lista, movimiento));
+    agregarACacheMovimientos(nuevo);
+  }
+  actualizarCuentasEnStore(resultado.cambiosPorCuenta);
+  return nuevo;
+};
+
+/**
+ * Borra un movimiento y regresa a cada cuenta lo que se le movió. Lanza si no se pudo.
+ * @returns {{ cambiosPorCuenta, sinSaldo } | null} null si ya no existía;
+ *          sinSaldo si alguna de sus cuentas ya no está.
+ */
+export const borrarMovimiento = async ({ movimiento, uid, ajustarSaldo = true, pagoAMeses = null }) => {
+  const resultado = await cambiarMovimiento({ uid, original: movimiento, ajustarSaldo, pagoAMeses });
+  if (!resultado) return null;
+
+  cambiarMesEnCache(movimiento, (lista) => quitarMovimiento(lista, movimiento));
+  actualizarCuentasEnStore(resultado.cambiosPorCuenta);
+
+  const { parejaId, parejaMovimientoId } = resultado.anterior;
+  if (parejaId && parejaMovimientoId) eliminarMovimientoParejaSiSinCorte(parejaId, parejaMovimientoId);
+
+  return { cambiosPorCuenta: resultado.cambiosPorCuenta, sinSaldo: resultado.faltaCuenta };
+};
+
+const borrarSinLanzar = async (datos) => {
+  try {
+    return await borrarMovimiento(datos);
+  } catch (error) {
+    console.error("Error al deshacer el movimiento:", error);
+    return null;
+  }
+};
+
+export const puedeDeshacerse = ({ cuenta }) => Boolean(cuenta);
+
+/**
+ * Deshace un gasto o ingreso guardado con registrarMovimiento.
+ * @returns {{ cuenta } | { sinSaldo: true } | null} null si no se borró nada.
+ */
+export const deshacerMovimiento = async ({ movimiento, valores, cuenta, uid }) => {
+  if (!cuenta) return null;
+  const resultado = await borrarSinLanzar({ movimiento, uid, pagoAMeses: valores?.pagoAMeses || null });
+  if (!resultado) return null;
+  return resultado.sinSaldo ? { sinSaldo: true } : { cuenta: cuentaVigente(cuenta) };
+};
+
+/**
+ * Deshace una transferencia o pago guardado con registrarMovimientoEntreCuentas.
  * @returns {{ cuentaOrigen, cuentaDestino } | { sinSaldo: true } | null} null si no se borró nada.
  */
-export const deshacerMovimientoEntreCuentas = async ({ movimiento, reversa, uid }) => {
-  const cuentas = useAppStore.getState().cuentas;
-  const origen = cuentas.find((cuenta) => cuenta.id === reversa.origenId);
-  const destino = cuentas.find((cuenta) => cuenta.id === reversa.destinoId);
-  if (!origen || !destino) return null;
-  if (!(await eliminarMovimiento(movimiento, uid))) return null;
-  quitarDeCacheMovimientos(movimiento);
-
-  const esCredito = destino.tipoDeCuenta === "credito";
-  const destinoRestaurado = {
-    saldoALaFecha: Number(destino.saldoALaFecha || 0) - reversa.deltaDestino,
-    ...(esCredito ? { saldoALaFechaMSI: Number(destino.saldoALaFechaMSI || 0) - reversa.deltaDestinoMSI } : {}),
-    // El pago marcó el periodo como pagado: se desmarca solo si nadie lo cambió después.
-    ...(esCredito && destino.periodoPagoMarcado === reversa.periodoPuesto ? { periodoPagoMarcado: reversa.periodoPrevio } : {}),
-  };
-
-  const [cambiosOrigen, cambiosDestino] = await Promise.all([
-    modificarCuentaDesdeMovimientoEntreCuentas(
-      { saldoALaFecha: Number(origen.saldoALaFecha || 0) - reversa.deltaOrigen },
-      uid,
-      origen.id,
-    ),
-    modificarCuentaDesdeMovimientoEntreCuentas(destinoRestaurado, uid, destino.id),
-  ]);
-  if (!cambiosOrigen || !cambiosDestino) return { sinSaldo: true };
-
-  actualizarCuentasEnStore({ [origen.id]: cambiosOrigen, [destino.id]: cambiosDestino });
+export const deshacerMovimientoEntreCuentas = async ({ movimiento, uid }) => {
+  const resultado = await borrarSinLanzar({ movimiento, uid });
+  if (!resultado) return null;
+  if (resultado.sinSaldo) return { sinSaldo: true };
   return {
-    cuentaOrigen: { ...origen, ...cambiosOrigen },
-    cuentaDestino: { ...destino, ...cambiosDestino },
+    cuentaOrigen: cuentaVigente({ id: movimiento.cuentaAsociada }),
+    cuentaDestino: cuentaVigente({ id: movimiento.cuentaDestino }),
   };
+};
+
+/* Avisos previos a mover dinero; no impiden guardar. */
+export const advertenciaTransferencia = ({ cuentaOrigen, monto }) => {
+  if (!cuentaOrigen || !(Number(monto) > 0)) return "";
+  const saldo = Number(cuentaOrigen.saldoALaFecha || 0);
+  if (cuentaOrigen.tipoDeCuenta !== "credito") {
+    return saldo < Number(monto)
+      ? `${cuentaOrigen.nombre} tiene ${formatearMonedaSegunPreferencia(saldo)}: quedará en negativo.`
+      : "";
+  }
+  const limite = Number(cuentaOrigen.limiteDeCredito || 0);
+  const usado = -(saldo + Number(cuentaOrigen.saldoALaFechaMSI || 0));
+  return limite > 0 && usado + Number(monto) > limite
+    ? `Pasa del límite de ${cuentaOrigen.nombre} (${formatearMonedaSegunPreferencia(limite)}).`
+    : "";
 };

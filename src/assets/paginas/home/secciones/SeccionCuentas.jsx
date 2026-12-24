@@ -1,11 +1,12 @@
 import styled from "styled-components";
-import { FaPlus } from "react-icons/fa";
+import { FaExchangeAlt, FaPlus } from "react-icons/fa";
 import { CardCuenta } from "../../../componentes/cards/CardCuenta";
 import { useAppStore } from "../../../stores/useAppStore";
 import { useModalStore } from "../../../stores/useModalStore";
 import { TxtGenerico } from "../../../componentes/genericos/titulos";
 import { obtenerFondoTarjeta } from "../../../funciones/fondosTarjetas";
 import { obtenerEsLiquida } from "../../../funciones/utils/cuentas";
+import { useEsEscritorio } from "../../../componentes/genericos/useEsEscritorio";
 import { ResponsiveContainer, Treemap } from "recharts";
 import { MarcoMadriguera, TopoAsomadoMadriguera, IlustracionMadriguera, SeparadorMadriguera } from "../../../componentes/topo/Madriguera";
 
@@ -74,6 +75,15 @@ const BtnNuevoMovimientoSeccion = styled.button`
         cursor: not-allowed;
         transform: none;
     }
+`;
+
+const BtnMoverDinero = styled(BtnNuevoMovimientoSeccion)`
+    margin-left: auto;
+    border: 1px solid rgba(83, 59, 143, 0.35);
+    background: #fff;
+    color: var(--colorPrincipal);
+
+    &:hover { transform: none; border-color: var(--colorPrincipal); }
 `;
 
 const ContenedorSeccionCuenta = styled.div`
@@ -316,7 +326,8 @@ const CuentaEnCard = ({ cuenta, esPasivo }) => {
 };
 
 const SeccionCuenta = ({ titulo, cuentas }) => {
-    const { abrirAgregarMovimiento } = useModalStore();
+    const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas } = useModalStore();
+    const esEscritorio = useEsEscritorio();
     const esPasivo = titulo === "Pasivos";
     const totalSeccion = cuentas.reduce(
         (total, cuenta) => total + Math.abs(obtenerSaldoTotal(cuenta)),
@@ -359,6 +370,16 @@ const SeccionCuenta = ({ titulo, cuentas }) => {
                     {titulo}
                 </TxtGenerico>
 
+                {titulo === "Activos" && !esEscritorio && (
+                    <BtnMoverDinero
+                        type="button"
+                        onClick={() => abrirMovimientoEntreCuentas()}
+                        title="Mover dinero entre cuentas"
+                        aria-label="Mover dinero entre cuentas"
+                    >
+                        <FaExchangeAlt aria-hidden="true" />
+                    </BtnMoverDinero>
+                )}
                 <BtnNuevoMovimientoSeccion
                     type="button"
                     $esPasivo={esPasivo}

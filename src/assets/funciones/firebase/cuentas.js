@@ -1,8 +1,18 @@
-import { collection, getDocs, getDoc, query, doc, addDoc, Timestamp, where, updateDoc, onSnapshot } from "firebase/firestore";
+import { collection, getDocs, query, doc, addDoc, Timestamp, where, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "./dbFirebase";
 import { obtenerPeriodoActual } from "../utils/tarjetasCredito";
 import Swal from "sweetalert2";
 import { convertirValorLiquidez } from "../utils/cuentas";
+import { aCentavos } from "../movimientosCalculos";
+
+// increment() suma en binario y deja residuos (0.30000000000000004) que harían ver deuda en una cuenta en ceros.
+const leerCuenta = (item) => {
+  const cuenta = { id: item.id, ...item.data() };
+  ["saldoALaFecha", "saldoALaFechaMSI"].forEach((campo) => {
+    if (typeof cuenta[campo] === "number") cuenta[campo] = aCentavos(cuenta[campo]);
+  });
+  return cuenta;
+};
 
 export const altaDeCuenta = async (values, uid) => {
   const ref = collection(db, "usuarios", uid, "cuentas");
@@ -58,10 +68,7 @@ export const obtenerCuentas = async (uid) => {
     const q = query(ref, where("activo", "==", true));
     const querySnapshot = await getDocs(q);
 
-    const cuentas = querySnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    }));
+    const cuentas = querySnapshot.docs.map(leerCuenta);
 
     return cuentas;
 
@@ -87,114 +94,10 @@ export const escucharCuentas = (uid, alCambiar) => {
     q,
     (snap) => {
       if (snap.metadata.hasPendingWrites) return;
-      alCambiar(snap.docs.map((item) => ({ id: item.id, ...item.data() })));
+      alCambiar(snap.docs.map(leerCuenta));
     },
     (error) => console.error("Error al escuchar cuentas:", error),
   );
-};
-
-export const modificarCuentaDesdeMovimientoEntreCuentas = async (
-  cuenta,
-  uid,
-  cuentaId
-) => {
-  const ref = doc(db, "usuarios", uid, "cuentas", cuentaId);
-  const fechaActual = Timestamp.now();
-
-  const dataActualizada = {
-    saldoALaFecha: Number(cuenta.saldoALaFecha),
-    fechaDeModificacion: fechaActual,
-  };
-
-  if (cuenta.saldoALaFechaMSI !== undefined) {
-    dataActualizada.saldoALaFechaMSI = Number(cuenta.saldoALaFechaMSI);
-  }
-
-  if (cuenta.periodoPagoMarcado !== undefined) {
-    dataActualizada.periodoPagoMarcado = cuenta.periodoPagoMarcado;
-  }
-
-  try {
-    await updateDoc(ref, dataActualizada);
-    return dataActualizada;
-  } catch (error) {
-    console.error("Error al actualizar la cuenta:", error);
-    Swal.fire({ icon: "error", title: "Error", text: "Ha sucedido un error al actualizar." });
-    return false;
-  }
-};
-
-
-export const modificarCuenta = async (values, uid, cuentaId) => {
-  const ref = doc(db, "usuarios", uid, "cuentas", cuentaId);
-  const fechaActual = Timestamp.now();
-
-  const dataActualizada = {
-    fechaDeModificacion: fechaActual,
-  };
-
-  if (values.esLiquida !== undefined) {
-    dataActualizada.esLiquida = convertirValorLiquidez(values.esLiquida);
-  }
-
-  if (values.saldoALaFecha !== undefined) {
-    dataActualizada.saldoALaFecha = Number(values.saldoALaFecha);
-  }
-
-  if (values.saldoALaFechaMSI !== undefined) {
-    dataActualizada.saldoALaFechaMSI = Number(values.saldoALaFechaMSI);
-  }
-
-  try {
-    await updateDoc(ref, dataActualizada);
-    return dataActualizada;
-  } catch (error) {
-    console.error("Error al actualizar la cuenta:", error);
-    return false;
-  }
-};
-
-
-/*
- * Aplica al saldo la diferencia entre el monto viejo y el nuevo de un movimiento
- * ya registrado. Se usa al editar: antes, corregir un error de dedo dejaba la
- * cuenta descuadrada y había que ajustarla aparte.
- *
- * Solo mueve la diferencia, no recalcula el saldo entero, así que no depende de
- * que la cuenta en memoria esté fresca. El signo ya viene incluido en los montos
- * (los gastos son negativos), por eso basta con sumar la diferencia.
- */
-export const ajustarSaldoPorEdicionDeMovimiento = async ({
-  uid,
-  cuentaId,
-  montoAnterior,
-  montoNuevo,
-  afectaMSI = false,
-}) => {
-  const diferencia = Number(montoNuevo) - Number(montoAnterior);
-  if (!cuentaId || !Number.isFinite(diferencia) || diferencia === 0) return null;
-
-  const ref = doc(db, "usuarios", uid, "cuentas", cuentaId);
-
-  try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) return null;
-
-    const cuenta = snap.data();
-    const campo = afectaMSI ? "saldoALaFechaMSI" : "saldoALaFecha";
-    const saldoActualizado = Number(cuenta[campo] || 0) + diferencia;
-
-    const dataActualizada = {
-      [campo]: saldoActualizado,
-      fechaDeModificacion: Timestamp.now(),
-    };
-
-    await updateDoc(ref, dataActualizada);
-    return dataActualizada;
-  } catch (error) {
-    console.error("Error al ajustar el saldo tras editar el movimiento:", error);
-    return null;
-  }
 };
 
 export const modificarInformacionCuenta = async (values, uid, cuentaId) => {
@@ -287,85 +190,6 @@ export const modificarInformacionCuenta = async (values, uid, cuentaId) => {
   } catch (error) {
     console.error("Error al actualizar la cuenta:", error);
     Swal.fire({ icon: "error", title: "Error", text: "Ha sucedido un error al actualizar." });
-    return false;
-  }
-};
-
-
-export const modificarMontoDesdeMovimiento = async (
-  movimiento,
-  uid,
-  cuenta
-) => {
-  const ref = doc(db, "usuarios", uid, "cuentas", movimiento.cuentaAsociada);
-  const fechaActual = Timestamp.now();
-
-  const monto = Number(movimiento.monto);
-  const esCredito = cuenta.tipoDeCuenta === "credito";
-  const esGasto = movimiento.tipoDeMovimiento === "gasto";
-  const esIngreso = movimiento.tipoDeMovimiento === "ingreso";
-  const esMSI = movimiento.pagoAMeses === "msi";
-
-  let saldoNormal = Number(cuenta.saldoALaFecha || 0);
-  let saldoMSI = Number(cuenta.saldoALaFechaMSI || 0);
-
-  /* =======================
-     GASTOS
-     ======================= */
-  if (esGasto) {
-    if (esCredito && esMSI) {
-      saldoMSI -= monto;
-    } else {
-      saldoNormal -= monto;
-    }
-  }
-
-  /* =======================
-     INGRESOS (CRÉDITO)
-     Prioridad:
-     1. saldoNormal
-     2. saldoMSI
-     3. excedente
-     ======================= */
-  if (esIngreso && esCredito) {
-    let restante = monto;
-
-    if (saldoNormal < 0) {
-      const pago = Math.min(restante, Math.abs(saldoNormal));
-      saldoNormal += pago;
-      restante -= pago;
-    }
-
-    if (restante > 0 && saldoMSI < 0) {
-      const pago = Math.min(restante, Math.abs(saldoMSI));
-      saldoMSI += pago;
-      restante -= pago;
-    }
-
-    if (restante > 0) {
-      saldoNormal += restante;
-    }
-  }
-
-  /* =======================
-     INGRESOS NO CRÉDITO
-     ======================= */
-  if (esIngreso && !esCredito) {
-    saldoNormal += monto;
-  }
-
-  const dataActualizada = {
-    saldoALaFecha: saldoNormal,
-    saldoALaFechaMSI: saldoMSI,
-    fechaDeModificacion: fechaActual,
-  };
-
-  try {
-    await updateDoc(ref, dataActualizada);
-    return { ...dataActualizada, id: cuenta.id };
-  } catch (error) {
-    console.error("Error al actualizar cuenta:", error);
-    Swal.fire({ icon: "error", title: "Error", text: "Error al actualizar la información." });
     return false;
   }
 };

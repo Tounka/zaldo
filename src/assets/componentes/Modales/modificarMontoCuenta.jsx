@@ -8,10 +8,8 @@ import { useModalStore } from "../../stores/useModalStore";
 import { Form, Formik } from "formik";
 import { BtnSubmit, FieldForm } from "../genericos/formulariosV1";
 import { validarCampoNumerico } from "../../funciones/validaciones";
-import { modificarCuenta } from "../../funciones/firebase/cuentas";
 import { manejarTarjetas } from "../../funciones/comportamientoTarjetas";
-import { agregarMovimiento } from "../../funciones/firebase/movimientos";
-import { convertirADatosFecha } from "../../funciones/utils/fechas";
+import { registrarAjusteSaldo } from "../../funciones/registrarMovimientos";
 
 /* ================== STYLES ================== */
 
@@ -33,9 +31,6 @@ export const ModalModificarMontoCuenta = () => {
     const {
         usuario,
         cuentaSeleccionada,
-        setCuentas,
-        movimientos,
-        setMovimientos,
     } = useAppStore();
 
     const {
@@ -61,28 +56,6 @@ export const ModalModificarMontoCuenta = () => {
     };
 
     const cuentaManejada = manejarTarjetas(cuentaSeleccionada);
-
-    /* ================== HELPERS ================== */
-
-    const handleActualizarCuentaLocal = (dataActualizada) => {
-        setCuentas((prev) =>
-            prev.map((cuenta) =>
-                cuenta.id === cuentaSeleccionada.id
-                    ? { ...cuenta, ...dataActualizada }
-                    : cuenta
-            )
-        );
-    };
-
-    const handleActualizarMovimientos = (nuevoMovimiento) => {
-        const fecha = convertirADatosFecha(new Date());
-        const key = `${fecha.anio}${fecha.mes}`;
-
-        setMovimientos((prev) => ({
-            ...prev,
-            [key]: [...(prev[key] || []), nuevoMovimiento],
-        }));
-    };
 
     /* ================== FORM ================== */
 
@@ -117,58 +90,13 @@ export const ModalModificarMontoCuenta = () => {
                 nuevoSaldoMSI *= -1;
             }
 
-            const diferenciaSaldoNormal =
-                nuevoSaldo - cuentaSeleccionada.saldoALaFecha;
-
-            const diferenciaSaldoMSI =
-                nuevoSaldoMSI -
-                (cuentaSeleccionada.saldoALaFechaMSI ?? 0);
-
-            const movimientosACrear = [];
-
-            if (diferenciaSaldoNormal !== 0) {
-                movimientosACrear.push({
-                    monto: diferenciaSaldoNormal,
-                    cuentaAsociada: cuentaSeleccionada.id,
-                    nombreCuenta: cuentaSeleccionada.nombre,
-                    categoria: "ajusteDeSaldo",
-                    nota: "Ajuste de saldo",
-                });
-            }
-
-            if (diferenciaSaldoMSI !== 0) {
-                movimientosACrear.push({
-                    monto: diferenciaSaldoMSI,
-                    cuentaAsociada: cuentaSeleccionada.id,
-                    nombreCuenta: cuentaSeleccionada.nombre,
-                    categoria: "ajusteDeSaldoMSI",
-                    nota: "Ajuste de saldo MSI",
-                });
-            }
-
-            const valoresCuenta = {
-                saldoALaFecha: nuevoSaldo,
-                saldoALaFechaMSI: nuevoSaldoMSI,
-            };
-
-            const dataActualizada = await modificarCuenta(
-                valoresCuenta,
-                usuario.uid,
-                cuentaSeleccionada.id
-            );
-
-            handleActualizarCuentaLocal(dataActualizada);
-
-            for (const movimiento of movimientosACrear) {
-                const movimientoAgregado = await agregarMovimiento(
-                    movimiento,
-                    usuario.uid
-                );
-
-                if (Object.keys(movimientos).length !== 0) {
-                    handleActualizarMovimientos(movimientoAgregado);
-                }
-            }
+            const guardado = await registrarAjusteSaldo({
+                cuenta: cuentaSeleccionada,
+                saldo: nuevoSaldo,
+                saldoMSI: nuevoSaldoMSI,
+                uid: usuario.uid,
+            });
+            if (!guardado) return;
 
             resetForm();
             onClose();

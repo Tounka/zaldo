@@ -60,7 +60,7 @@ export const pasosMovimientos = ({ esTactil }) => [
         icono: FiList,
         popover: {
             title: "Corrige lo que haga falta",
-            description: `${esTactil ? "Toca" : "Haz clic en"} un movimiento para editarlo: monto, categoría, fecha o si fue personal o extraordinario.`,
+            description: `${esTactil ? "Toca" : "Haz clic en"} un movimiento para editarlo: monto, categoría, fecha o si fue personal o extraordinario. Ahí mismo puedes eliminarlo.`,
             side: "top",
         },
     },

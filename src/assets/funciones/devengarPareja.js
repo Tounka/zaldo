@@ -1,52 +1,17 @@
 import { useAppStore } from "../stores/useAppStore";
 import { festejarTopo } from "../stores/useTopoStore";
-import { registrarMovimiento, deshacerMovimiento } from "./registrarMovimientos";
-import { agregarMovimiento, eliminarMovimiento } from "./firebase/movimientos";
+import {
+  agregarACacheMovimientos, borrarMovimiento, deshacerMovimiento, registrarMovimiento,
+} from "./registrarMovimientos";
+import { agregarMovimiento } from "./firebase/movimientos";
 import { actualizarDevengoEnCorte, actualizarPerfilMiembroPareja } from "./firebase/pareja";
 import { construirMovimientosDevengo, redondearCentavos } from "./parejaCalculos";
 import { CONFIG_CATEGORIAS } from "./utils/coloresCategorias";
-import { convertirADatosFecha, fechaLocalISO } from "./utils/fechas";
+import { fechaLocalISO } from "./utils/fechas";
 
 const etiquetasCategoriasMap = Object.fromEntries(
   Object.entries(CONFIG_CATEGORIAS).map(([clave, cfg]) => [clave, cfg.label]),
 );
-
-const agregarSoloACacheMovimientos = (movimiento) => {
-  const { movimientos, setMovimientos } = useAppStore.getState();
-  if (Object.keys(movimientos).length === 0) return;
-
-  const fecha = movimiento?.fechaMovimiento?.toDate
-    ? convertirADatosFecha(movimiento.fechaMovimiento.toDate())
-    : convertirADatosFecha(new Date());
-  const key = `${fecha.anio}${fecha.mes}`;
-
-  setMovimientos((prev) => ({
-    ...prev,
-    [key]: [...(prev[key] || []), movimiento],
-  }));
-};
-
-const quitarDeCacheMovimientosLocal = (movimiento) => {
-  const { movimientos, setMovimientos } = useAppStore.getState();
-  const fecha = movimiento?.fechaMovimiento?.toDate
-    ? convertirADatosFecha(movimiento.fechaMovimiento.toDate())
-    : null;
-  if (!fecha) return;
-  const key = `${fecha.anio}${fecha.mes}`;
-  if (!movimientos[key]) return;
-
-  setMovimientos((prev) => {
-    const lista = prev[key] || [];
-    const idx = lista.findIndex((actual) => (
-      Number(actual.fechaMovimiento?.seconds) === Number(movimiento.fechaMovimiento?.seconds)
-      && Number(actual.fechaMovimiento?.nanoseconds || 0) === Number(movimiento.fechaMovimiento?.nanoseconds || 0)
-      && Number(actual.monto) === Number(movimiento.monto)
-      && (actual.nota || "") === (movimiento.nota || "")
-    ));
-    if (idx === -1) return prev;
-    return { ...prev, [key]: lista.filter((_, i) => i !== idx) };
-  });
-};
 
 /**
  * Devenga los gastos de un corte mensual en la cuenta/tarjeta personal del
@@ -107,6 +72,7 @@ export const devengarCorteEnCuentaPersonal = async ({
       }
       cuentaActual = resultado.cuenta;
       movimientosGenerados.push({
+        movId: resultado.movimiento.movId,
         fechaMovimiento: resultado.movimiento.fechaMovimiento,
         monto: resultado.movimiento.monto,
         cuentaAsociada: resultado.movimiento.cuentaAsociada,
@@ -126,8 +92,9 @@ export const devengarCorteEnCuentaPersonal = async ({
       if (!movimiento) {
         throw new Error("Ocurrió un error al guardar uno de los movimientos del corte.");
       }
-      agregarSoloACacheMovimientos(movimiento);
+      agregarACacheMovimientos(movimiento);
       movimientosGenerados.push({
+        movId: movimiento.movId,
         fechaMovimiento: movimiento.fechaMovimiento,
         monto: movimiento.monto,
         cuentaAsociada: movimiento.cuentaAsociada,
@@ -189,8 +156,7 @@ export const revertirDevengoCorte = async ({ parejaId, corte, uid }) => {
       });
       if (res?.cuenta) cuentaActual = res.cuenta;
     } else {
-      await eliminarMovimiento(mov, uid);
-      quitarDeCacheMovimientosLocal(mov);
+      await borrarMovimiento({ movimiento: mov, uid, ajustarSaldo: false });
     }
   }
 

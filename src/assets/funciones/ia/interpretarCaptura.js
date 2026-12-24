@@ -173,7 +173,7 @@ const construirMovimiento = (captura, monto, cuentas, hoyISO, advertencias) => {
   return { accion: "movimiento", cuenta, valores, personalIndicado: esGasto && typeof captura.esPersonal === "boolean" };
 };
 
-const construirTransferencia = (captura, monto, cuentas, advertencias) => {
+const construirTransferencia = (captura, monto, cuentas, advertencias, hoyISO) => {
   const cuentaOrigen = resolverCuenta(captura.cuentaId, cuentas);
   let cuentaDestino = resolverCuenta(captura.cuentaDestinoId, cuentas);
 
@@ -190,6 +190,7 @@ const construirTransferencia = (captura, monto, cuentas, advertencias) => {
     cuentaOrigen,
     cuentaDestino,
     monto,
+    fechaMovimiento: resolverFecha(captura.fecha, hoyISO, advertencias),
     nota: limpiarTexto(captura.nota, LIMITE_NOTA_CAPTURA),
   };
 };
