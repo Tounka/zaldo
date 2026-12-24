@@ -18,7 +18,11 @@ REVIEW = SOURCE / 'revision'
 for directory in (SOURCE, PUBLIC, REVIEW):
     directory.mkdir(parents=True, exist_ok=True)
 production = json.loads((Path(__file__).parent / 'produccion.json').read_text(encoding='utf-8-sig'))
-neutral = Image.open(production['references'][1]).convert('RGBA')
+
+def resolve_path(path):
+    return WORK / Path(path).expanduser()
+
+neutral = Image.open(resolve_path(production['references'][1])).convert('RGBA')
 
 def nose_center(image):
     # Buscar la isla rosa central superior: excluye casco dorado, tierra y pies.
@@ -68,7 +72,7 @@ def preserve_region(image, region):
 records = []
 by_id = {}
 for item in production['assets']:
-    image = Image.open(item['path']).convert('RGBA')
+    image = Image.open(resolve_path(item['path'])).convert('RGBA')
     # Normalizar el lienzo entregado por el generador. Después solo se traslada.
     image = image.resize((1024,1024), Image.Resampling.LANCZOS)
     center = nose_center(image)
