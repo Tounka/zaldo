@@ -128,7 +128,7 @@ const ToggleSwitch = styled.button`
   color: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#777")};
   padding: 4px 8px;
   border-radius: 8px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.06);

@@ -60,7 +60,7 @@ const BotonFechaRapida = styled.button`
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);
@@ -80,7 +80,7 @@ const BotonFlecha = styled.button`
   justify-content: center;
   cursor: pointer;
   font-size: 11px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.08);
@@ -295,7 +295,7 @@ const CardConstanteRapida = styled.div`
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   box-shadow: 0 1px 3px rgba(83, 59, 143, 0.04);
 
   &:hover {
@@ -375,7 +375,7 @@ const CardAgregarConstante = styled.button`
   gap: 8px;
   color: var(--colorMorado);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   span {
     font-size: 11.5px;
@@ -405,7 +405,7 @@ const BotonAnotarComida = styled.button`
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(83, 59, 143, 0.25);
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoOscuro, #533b8f);
@@ -454,7 +454,7 @@ const TarjetaComidaItem = styled.div`
   justify-content: space-between;
   gap: 12px;
   box-shadow: 0 1px 3px rgba(83, 59, 143, 0.03);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: rgba(83, 59, 143, 0.3);
@@ -523,7 +523,7 @@ const TarjetaComidaItem = styled.div`
       justify-content: center;
       cursor: pointer;
       font-size: 11px;
-      transition: all 0.15s ease;
+      transition: 0.15s ease; transition-property: var(--animables);
 
       &:hover {
         background: #dc3545;
@@ -591,7 +591,7 @@ const FilaDiaHistorial = styled.div`
   background: ${({ $activo }) => ($activo ? "rgba(83, 59, 143, 0.09)" : "#f9f9fd")};
   border: 1px solid ${({ $activo }) => ($activo ? "var(--colorMorado)" : "rgba(83, 59, 143, 0.08)")};
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.08);

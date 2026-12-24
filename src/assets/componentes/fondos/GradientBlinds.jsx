@@ -299,7 +299,8 @@ const GradientBlinds = ({
   driftSpeed,
   driftRange = 1,
   ignoreReducedMotion = true,
-  shadow = 1
+  shadow = 1,
+  maxFps = 0
 }) => {
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
@@ -338,6 +339,7 @@ const GradientBlinds = ({
     driftRange: clamp(driftRange, 0, 2.2),
     ignoreReducedMotion,
     shadow: clamp(shadow, 0, 2),
+    maxFps,
     dpr
   };
   const settingsRef = useRef(settings);
@@ -487,6 +489,11 @@ const GradientBlinds = ({
       raf = 0;
       if (!visible || document.hidden) return;
       const s = settingsRef.current;
+      // Zaldo: tope de cuadros para fondos pequeños; el margen evita saltarse uno de más.
+      if (s.maxFps && last && now - last < 1000 / s.maxFps - 4) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = last ? clamp((now - last) / 1000, 0.001, 1 / 20) : 1 / 60;
       last = now;
       if (s.paused) return;

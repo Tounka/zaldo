@@ -240,7 +240,7 @@ const BtnAdmin = styled.button`
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: .15s ease; transition-property: var(--animables);
 
   &:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(83, 59, 143, 0.14); }
   &:disabled { opacity: .45; cursor: not-allowed; }

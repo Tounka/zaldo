@@ -50,7 +50,7 @@ const TarjetaTemporal = styled.label`
   background: ${({ $activa }) => ($activa ? "#fffbeb" : "#fbf9ff")};
   color: ${({ $activa }) => ($activa ? "#92400e" : "#2f2147")};
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: 0.16s ease; transition-property: var(--animables);
 
   input {
     width: 16px;

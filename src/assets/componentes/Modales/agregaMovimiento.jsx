@@ -530,7 +530,7 @@ const BotonTipo = styled.button`
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1); transition-property: var(--animables);
 
   ${({ $activo, $tipo }) =>
     $activo
@@ -571,7 +571,7 @@ const MontoHeroInputWrapper = styled.div`
   border: 2px solid ${({ $error }) => ($error ? "#ef4444" : "#cbd5e1")};
   border-radius: 14px;
   background: #ffffff;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   scroll-margin-top: 20px;
   scroll-margin-bottom: 60px;
 
@@ -647,7 +647,7 @@ const ChipFecha = styled.button`
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover { border-color: #533b8f; }
 `;
@@ -683,7 +683,7 @@ const InputConIcono = styled.div`
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: #533b8f;
@@ -761,7 +761,7 @@ const TarjetaGastoPersonal = styled.label`
   border: 1.5px solid ${({ $checked }) => ($checked ? "#a78bfa" : "#e2e8f0")};
   background: ${({ $checked }) => ($checked ? "#f5f3ff" : "#ffffff")};
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   flex: 1;
   min-height: 48px;
 
@@ -903,7 +903,7 @@ const PillOrigenPareja = styled.button`
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: #be185d;
@@ -1024,7 +1024,7 @@ const PillMSI = styled.button`
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: #533b8f;
@@ -1046,7 +1046,7 @@ const BtnSubmitModerno = styled.button`
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(83, 59, 143, 0.35);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   margin-top: 4px;
 
   &:hover {

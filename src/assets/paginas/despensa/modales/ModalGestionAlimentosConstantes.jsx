@@ -38,7 +38,7 @@ const TarjetaAlimento = styled.div`
   background: #ffffff;
   border: 1.5px solid rgba(83, 59, 143, 0.12);
   border-radius: 12px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);
@@ -110,7 +110,7 @@ const BotonIcono = styled.button`
   justify-content: center;
   cursor: pointer;
   font-size: 12px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: ${({ $peligro }) => ($peligro ? "#dc3545" : "var(--colorMorado)")};
@@ -352,7 +352,7 @@ const BotonPrincipal = styled.button`
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover:not(:disabled) {
     background: var(--colorMoradoOscuro, #533b8f);

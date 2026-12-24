@@ -162,7 +162,7 @@ const BotonCopiar = styled.button`
   justify-content: center;
   gap: 8px;
   box-shadow: 0 2px 8px ${({ $copiado }) => ($copiado ? "rgba(47, 125, 84, 0.25)" : "rgba(108, 92, 231, 0.25)")};
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1); transition-property: var(--animables);
 
   &:hover {
     transform: translateY(-1px);
@@ -366,7 +366,7 @@ const BotonImportar = styled.button`
   justify-content: center;
   gap: 8px;
   box-shadow: 0 4px 14px rgba(108, 92, 231, 0.25);
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:disabled {
     opacity: 0.5;

@@ -52,7 +52,7 @@ const InputWrapper = styled.div`
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: #533b8f;
@@ -101,7 +101,7 @@ const BtnSubmitModerno = styled.button`
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(83, 59, 143, 0.35);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     transform: translateY(-1px);

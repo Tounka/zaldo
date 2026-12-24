@@ -40,7 +40,7 @@ const AvatarBoton = styled.button`
   padding: 0;
   overflow: hidden;
   flex-shrink: 0;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado, #6c5ce7);
@@ -153,7 +153,7 @@ const Pill = styled.button`
   border: 1px solid ${({ $color, $activo }) => ($activo ? $color : "#e2e0f0")};
   background: ${({ $color, $activo }) => ($activo ? $color : "#ffffff")};
   color: ${({ $activo }) => ($activo ? "#ffffff" : "#6b6484")};
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: ${({ $color }) => $color};
@@ -203,7 +203,7 @@ const BotonAgregarPres = styled.button`
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMorado, #6c5ce7);
@@ -257,7 +257,7 @@ const FilaToggleNecesario = styled.div`
   border: 1px solid ${({ $activo }) => ($activo ? "#f39c12" : "#e2e0f0")};
   border-radius: 12px;
   padding: 12px 14px;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   cursor: pointer;
 
   div.info {
@@ -317,7 +317,7 @@ const BtnSeTerminoPres = styled.button`
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #c0392b;
@@ -343,7 +343,7 @@ const BtnGastarUnoPres = styled.button`
   align-items: center;
   justify-content: center;
   gap: 4px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado, #6c5ce7);
@@ -362,7 +362,7 @@ const BotonBorrarPres = styled.button`
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #c0392b;
@@ -391,7 +391,7 @@ const BotonGuardar = styled.button`
   gap: 8px;
   box-shadow: 0 4px 12px rgba(108, 92, 231, 0.25);
   margin-top: 6px;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     transform: translateY(-2px);

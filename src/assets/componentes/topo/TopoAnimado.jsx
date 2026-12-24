@@ -52,8 +52,8 @@ export const TopoAnimado = ({
       ultimo = ahora;
       const resultado = cuadroEnTiempo(transcurrido, ficha, opciones);
       const volvio = cuadroPrevio !== null && (reversa ? resultado.cuadro > cuadroPrevio : resultado.cuadro < cuadroPrevio);
+      if (resultado.cuadro !== cuadroPrevio) pintar(resultado.cuadro);
       cuadroPrevio = resultado.cuadro;
-      pintar(resultado.cuadro);
       if (volvio) callbacks.current.alCiclo?.();
       if (resultado.terminado) {
         terminado = true;

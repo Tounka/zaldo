@@ -132,7 +132,7 @@ const BtnAccion = styled.button`
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     opacity: 0.9;
@@ -166,7 +166,7 @@ const BtnSelectorVista = styled.button`
   font-weight: 700;
   border: none;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   background: ${({ $activo }) => ($activo ? "white" : "transparent")};
   color: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#666")};
   box-shadow: ${({ $activo }) => ($activo ? "0 2px 6px rgba(0, 0, 0, 0.08)" : "none")};
@@ -223,7 +223,7 @@ const BtnMesNav = styled.button`
   justify-content: center;
   cursor: pointer;
   color: var(--colorMorado);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover:not(:disabled) {
     background: var(--colorMorado);
@@ -281,7 +281,7 @@ const CeldaDia = styled.div`
   flex-direction: column;
   gap: 4px;
   position: relative;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   cursor: pointer;
 
   &:hover {
@@ -500,7 +500,7 @@ const BadgeEstado = styled.span`
   background: ${({ $estado }) => ($estado === "Pagado" ? "rgba(40, 167, 69, 0.12)" : $estado === "Liquidado" ? "rgba(111, 66, 193, 0.12)" : "rgba(255, 193, 7, 0.18)")};
   color: ${({ $estado }) => ($estado === "Pagado" ? "#1e7e34" : $estado === "Liquidado" ? "#6f42c1" : "#856404")};
   border: 1px solid ${({ $estado }) => ($estado === "Pagado" ? "rgba(40, 167, 69, 0.3)" : $estado === "Liquidado" ? "rgba(111, 66, 193, 0.3)" : "rgba(255, 193, 7, 0.4)")};
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     transform: scale(1.04);

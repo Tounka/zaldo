@@ -1,8 +1,8 @@
-import styled from "styled-components";
+import styled, { keyframes } from "styled-components";
 import { AyudaCorta } from "../genericos/ayudaCorta";
 import { IoArrowBack, IoClose } from "react-icons/io5";
 import { createPortal } from "react-dom";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { COLORES_FONDO_ZALDO, FondoZaldo } from "../fondos/FondoZaldo";
 
 /*
@@ -327,6 +327,7 @@ export const ModalEncabezado = ({
         <FondoZaldo
           colores={COLORES_FONDO_BANNER[finalTone] || COLORES_FONDO_BANNER.primary}
           dpr={1}
+          maxFps={30}
           spotlightRadius={0.75}
           shadow={0.35}
           glow={0.7}
@@ -374,6 +375,10 @@ export const ModalEncabezado = ({
   );
 };
 
+const aparecer = keyframes`from { opacity: 0; }`;
+const crecer = keyframes`from { opacity: 0; transform: translateY(10px) scale(0.97); }`;
+const subir = keyframes`from { transform: translateY(48px); }`;
+
 export const Overlay = styled.div`
   position: fixed;
   inset: 0;
@@ -389,6 +394,7 @@ export const Overlay = styled.div`
   overscroll-behavior: contain;
   padding: 20px;
   box-sizing: border-box;
+  animation: ${aparecer} var(--rapido) ease-out;
 
   @media (max-width: 640px) {
     padding: 0;
@@ -412,8 +418,10 @@ const ModalContainer = styled.div`
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  animation: ${crecer} var(--medio) var(--curva);
 
   @media (max-width: 640px) {
+    animation-name: ${subir};
     width: 100%;
     max-width: 100%;
     max-height: calc(100dvh - 16px);
@@ -531,6 +539,26 @@ const SELECTOR_ENFOCABLES = [
 const pilaModales = [];
 
 /*
+ * React quita el modal de golpe. Su nodo vuelve un instante, ya sin eventos ni
+ * foco, solo para desvanecerse; así ninguna pantalla cambia cómo lo cierra.
+ */
+const despedir = (capa) => {
+  if (capa.isConnected || document.hidden || !capa.animate) return;
+  const quitar = () => capa.remove();
+  capa.classList.add("modal-saliendo");
+  capa.setAttribute("aria-hidden", "true");
+  capa.inert = true;
+  document.body.appendChild(capa);
+  const enCelular = window.matchMedia("(max-width: 640px)").matches;
+  const opciones = { duration: 150, easing: "ease-in", fill: "forwards" };
+  capa.firstElementChild?.animate(
+    [{ transform: "none" }, { transform: enCelular ? "translateY(40px)" : "translateY(6px) scale(0.98)" }],
+    opciones,
+  );
+  capa.animate([{ opacity: 1 }, { opacity: 0 }], opciones).finished.then(quitar, quitar);
+};
+
+/*
  * Para capas que no son ModalGenerico (el visor de tarjetas): así no le roban
  * Escape ni las flechas a un modal abierto encima.
  */
@@ -548,6 +576,7 @@ export const ModalGenerico = ({
 }) => {
   const visible = Boolean(isOpen ?? abierto);
   const contenedorRef = useRef(null);
+  const capaRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -623,10 +652,17 @@ export const ModalGenerico = ({
     };
   }, [visible]);
 
+  useLayoutEffect(() => {
+    const capa = capaRef.current;
+    if (!visible || !capa) return undefined;
+    // En microtarea: React ya quitó el nodo y el navegador todavía no pinta.
+    return () => queueMicrotask(() => despedir(capa));
+  }, [visible]);
+
   if (!visible || typeof document === "undefined") return null;
 
   return createPortal((
-    <Overlay isOpen={visible} onClick={onClose}>
+    <Overlay ref={capaRef} isOpen={visible} onClick={onClose}>
       <ModalContainer
         ref={contenedorRef}
         tabIndex={-1}

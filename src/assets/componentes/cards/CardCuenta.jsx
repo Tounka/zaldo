@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { useAppStore } from "../../stores/useAppStore";
 import { useCampos } from "../../stores/useCampos";
+import { CifraViva } from "../genericos/CifraViva";
 import { useModalStore } from "../../stores/useModalStore";
 import {
   esCuentaTemporal,
@@ -180,7 +181,7 @@ const BotonToggleNotas = styled.button`
   font-size: 9.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   z-index: 3;
 
   .texto-btn-notas {
@@ -786,7 +787,7 @@ export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
           {mostrarResaltado && (
             <IndicadorEnlaceCuenta $rol={esOrigenDelEnlace ? "origen" : "destino"} />
           )}
-          <MontoCuenta>{formatearMoneda(Math.abs(saldoTotal))}</MontoCuenta>
+          <MontoCuenta><CifraViva valor={Math.abs(saldoTotal)} formato={formatearMoneda} /></MontoCuenta>
         </ContenedorDerecho>
       </ContenedorCardCuenta>
 

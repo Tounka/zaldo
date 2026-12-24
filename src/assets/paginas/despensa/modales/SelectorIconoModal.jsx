@@ -43,7 +43,7 @@ const InputBuscador = styled.input`
   font-size: 14px;
   color: #211b38;
   box-sizing: border-box;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus {
     outline: none;
@@ -82,7 +82,7 @@ const ChipCategoria = styled.button`
   border: 1.5px solid ${({ $activo }) => ($activo ? "var(--colorMorado, #7c3aed)" : "rgba(83, 59, 143, 0.18)")};
   background: ${({ $activo }) => ($activo ? "var(--colorMorado, #7c3aed)" : "#ffffff")};
   color: ${({ $activo }) => ($activo ? "#ffffff" : "#4b4058")};
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado, #7c3aed);

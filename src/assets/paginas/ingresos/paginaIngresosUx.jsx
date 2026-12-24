@@ -102,7 +102,7 @@ const BtnNuevoMobile = styled.button`
   cursor: pointer;
   flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoSecundario);
@@ -187,7 +187,7 @@ const BtnPrincipal = styled.button`
   align-items: center;
   gap: 8px;
   box-shadow: 0 4px 12px rgba(83, 59, 143, 0.2);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoSecundario);
@@ -207,7 +207,7 @@ const BtnSecundario = styled.button`
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.06);
@@ -283,7 +283,7 @@ const BotonAccionBanner = styled.button`
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoSecundario);
@@ -319,7 +319,7 @@ const ContenedorToggleAnalitica = styled.div`
   border-radius: 12px;
   cursor: pointer;
   user-select: none;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.02);
@@ -377,7 +377,7 @@ const TabBoton = styled.button`
   align-items: center;
   gap: 8px;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     color: ${({ $color }) => $color || "var(--colorMorado)"};
@@ -415,7 +415,7 @@ const BtnNuevaEmpresaTab = styled.button`
   flex-shrink: 0;
   align-self: center;
   margin: 0;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.06);
@@ -448,7 +448,7 @@ const EmpresaTab = styled.div`
   opacity: ${({ $dragging }) => ($dragging ? 0.4 : 1)};
   outline: ${({ $over }) => ($over ? "2px dashed var(--colorMorado)" : "none")};
   outline-offset: -2px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     color: ${({ $color }) => $color || "var(--colorMorado)"};
@@ -517,7 +517,7 @@ const BotonMenuEmpresa = styled.button`
   align-items: center;
   justify-content: center;
   font-size: 11px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover, &:focus-visible {
     outline: none;

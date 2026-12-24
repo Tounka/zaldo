@@ -107,8 +107,10 @@ const IndicadorLongPress = styled.div`
     height: 3px;
     background: var(--colorMoradoSecundario);
     border-radius: 0 2px 0 0;
-    width: ${({ $progreso }) => $progreso}%;
-    transition: width 0.05s linear;
+    width: 100%;
+    transform: scaleX(var(--progreso, 0));
+    transform-origin: left;
+    transition: transform 0.05s linear;
     pointer-events: none;
 `;
 
@@ -181,7 +183,7 @@ const BarraSuperior = () => {
                 >
                     {saludoSegunHora()} {primerNombre(usuario)}
                 </ContenedorTitulo>
-                <IndicadorLongPress $progreso={progreso} />
+                <IndicadorLongPress style={{ "--progreso": progreso / 100 }} />
                 {hayTutorial && (
                     <BtnAyuda
                         type="button"

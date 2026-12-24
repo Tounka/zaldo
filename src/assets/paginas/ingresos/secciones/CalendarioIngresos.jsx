@@ -465,7 +465,7 @@ const Interruptor = styled.button`
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);

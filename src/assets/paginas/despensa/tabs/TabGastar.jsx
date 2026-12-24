@@ -55,7 +55,7 @@ const InputBuscador = styled.input`
   font-size: 14px;
   color: #1a1a2e;
   box-sizing: border-box;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:focus {
     outline: none;
@@ -124,7 +124,7 @@ const TarjetaSeleccionable = styled.div`
   gap: 8px;
   cursor: pointer;
   box-shadow: ${({ $seleccionado }) => ($seleccionado ? "0 4px 14px rgba(83, 59, 143, 0.15)" : "0 1px 3px rgba(83, 59, 143, 0.03)")};
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   user-select: none;
 
   &:hover {
@@ -216,7 +216,7 @@ const BotonContinuar = styled.button`
   gap: 8px;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   @media (max-width: 480px) {
     padding: 0 14px;
@@ -307,7 +307,7 @@ const BotonStep = styled.button`
   justify-content: center;
   cursor: pointer;
   font-size: 11px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMorado);

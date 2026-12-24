@@ -51,7 +51,7 @@ const MontoHeroInputWrapper = styled.div`
   border: 2px solid #cbd5e1;
   border-radius: 12px;
   background: #ffffff;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: #533b8f;
@@ -98,7 +98,7 @@ const InputConIcono = styled.div`
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: #533b8f;
@@ -239,7 +239,7 @@ const TarjetaGastoPersonal = styled.label`
   border: 1.5px solid ${({ $checked }) => ($checked ? "#a78bfa" : "#e2e8f0")};
   background: ${({ $checked }) => ($checked ? "#f5f3ff" : "#ffffff")};
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   flex: 1;
   min-height: 48px;
 
@@ -356,7 +356,7 @@ const BtnSubmitModerno = styled.button`
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(83, 59, 143, 0.35);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   margin-top: 4px;
 
   &:hover {

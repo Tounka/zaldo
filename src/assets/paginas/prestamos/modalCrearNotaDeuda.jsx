@@ -58,7 +58,7 @@ const Input = styled.input`
   font-weight: 600;
   color: #1a1a2e;
   background: #fdfdfd;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   /* Evita el zoom automático de iOS al enfocar. */
   @media (max-width: 600px) {
@@ -124,7 +124,7 @@ const PillRecurrencia = styled.button`
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);
@@ -208,7 +208,7 @@ const BtnGuardar = styled.button`
   align-items: center;
   gap: 6px;
   box-shadow: 0 4px 12px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoSecundario);

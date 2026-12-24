@@ -32,6 +32,12 @@
   --anchoMenuLatera: 20%;
   --anchoRiel: 0px;
 
+  /* Movimiento: mismas curvas y tiempos en toda la app. */
+  --curva: cubic-bezier(0.16, 1, 0.3, 1);
+  --rapido: 160ms;
+  --medio: 240ms;
+  --animables: color, background-color, border-color, box-shadow, transform, scale, opacity, filter, fill, stroke;
+
   --fontXs: 12px;
   --fontSm: 16px;
   --fontMd: 21px;
@@ -51,4 +57,27 @@
     --alturaTopMenu: 0px;
     --anchoRiel: 92px;
   }
+}
+
+/* Todo botón se hunde un poco al tocarlo. */
+:where(button:not(:disabled)):active {
+  scale: 0.97;
+}
+
+/* Modal cerrándose (ModalGenerico): solo se anima la capa, no lo de adentro. */
+.modal-saliendo {
+  pointer-events: none;
+}
+.modal-saliendo,
+.modal-saliendo * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Lo que acaba de llegar con la pantalla abierta (useRecienLlegados). */
+.recien-llegado {
+  animation: recien-llegado 2.2s ease-out;
+}
+@keyframes recien-llegado {
+  0%, 25% { background-color: rgba(180, 148, 241, 0.34); }
 }

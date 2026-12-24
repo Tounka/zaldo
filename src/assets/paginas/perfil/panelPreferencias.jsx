@@ -13,6 +13,7 @@ import {
     FaRobot,
 } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { centrarPestana } from "../../funciones/utils/desplazar";
 import { useCampos } from "../../stores/useCampos";
 import { ALCANCES_GASTOS_ASISTENTE, DESTINOS_BOTON_PRINCIPAL, guardarPreferencias, reiniciarTutoriales } from "../../funciones/firebase/preferencias";
 import { CATEGORIAS_COMPRA, obtenerImagenCategoriaCompra } from "../../funciones/categoriasCompra";
@@ -793,7 +794,7 @@ export const PanelPreferencias = () => {
                             $activo={activo}
                             onClick={(evento) => {
                                 setPestana(id);
-                                evento.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+                                centrarPestana(evento.currentTarget);
                             }}
                         >
                             <Icono /> {nombre}

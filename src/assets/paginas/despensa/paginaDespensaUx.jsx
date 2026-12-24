@@ -32,6 +32,7 @@ import {
     revertirConsumoDespensa,
 } from "../../funciones/firebase/despensa";
 import { precargarSonidos, sonar } from "../../funciones/sonidos";
+import { centrarPestana } from "../../funciones/utils/desplazar";
 import { avisarBreve, avisarError, avisarExito } from "../../funciones/utils/avisos";
 import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
 import { MEDIA_MOVIL, MEDIA_RIEL } from "../../componentes/genericos/responsivoEstilos";
@@ -88,7 +89,7 @@ const BtnPrimario = styled.button`
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(83, 59, 143, 0.2);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoOscuro, #533b8f);
@@ -177,7 +178,7 @@ const TabBoton = styled.button`
   white-space: nowrap;
   flex-shrink: 0;
   box-shadow: ${({ $activo }) => ($activo ? "0 2px 8px rgba(0, 0, 0, 0.12)" : "none")};
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: 0.2s cubic-bezier(0.16, 1, 0.3, 1); transition-property: var(--animables);
 
   &:hover {
     background: ${({ $activo, $colorArea }) => ($activo ? ($colorArea || "var(--colorMorado)") : "rgba(83, 59, 143, 0.06)")};
@@ -559,7 +560,7 @@ export const PaginaDespensaUx = () => {
                         aria-current={tabActivo === id ? "page" : undefined}
                         onClick={(evento) => {
                             setTabActivo(id);
-                            evento.currentTarget.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+                            centrarPestana(evento.currentTarget);
                         }}
                     >
                         {icono} {nombre}

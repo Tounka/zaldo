@@ -166,7 +166,7 @@ const ItemMes = styled.div`
   background: white;
   border-radius: 8px;
   border: 1px solid rgba(83, 59, 143, 0.08);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   border-left: ${({ $esCorte }) => $esCorte ? "3px solid var(--colorMorado)" : "1px solid rgba(83, 59, 143, 0.08)"};
   
   &:hover {
@@ -393,7 +393,7 @@ const ControlIncremento = styled.input`
   color: #322a42;
   font: inherit;
   font-size: 12px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:focus {
     outline: none;
@@ -437,7 +437,7 @@ const BtnIconoIncremento = styled.button`
   background: #fff1f2;
   color: #dc2626;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   flex-shrink: 0;
 
   &:hover:not(:disabled) {
@@ -590,7 +590,7 @@ const BotonVista = styled.button`
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .15s ease;
+  transition: .15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);
@@ -746,7 +746,7 @@ const CardTopDia = styled.div`
   background: #ffffff;
   border: 1px solid rgba(83, 59, 143, 0.12);
   border-radius: 10px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);

@@ -108,7 +108,7 @@ const Input = styled.input`
   font: inherit;
   font-size: 13px;
   outline: none;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus {
     border-color: var(--colorMorado);
@@ -135,7 +135,7 @@ const Select = styled(SelectVisual)`
     font-size: 13px;
     outline: none;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: 0.2s ease; transition-property: var(--animables);
 
     &:hover:not(:disabled) {
       border-color: var(--colorMorado);
@@ -183,7 +183,7 @@ const BtnPrimario = styled.button`
   cursor: pointer;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     transform: translateY(-1px);
@@ -266,7 +266,7 @@ const Estado = styled.button`
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     transform: scale(1.03);
@@ -296,7 +296,7 @@ const BtnIcono = styled.button`
   cursor: pointer;
   white-space: nowrap;
   flex: 0 0 auto;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: ${({ $danger }) => ($danger ? "#ef4444" : "var(--colorMorado)")};

@@ -3,6 +3,7 @@ import styled, { css, keyframes } from "styled-components";
 import { AnimatePresence, motion as Motion } from "framer-motion";
 import { FiCamera, FiCheck, FiChevronDown, FiChevronUp, FiCreditCard, FiInfo, FiMic, FiRotateCcw, FiSend, FiSquare, FiX } from "react-icons/fi";
 import { AvatarAsistente } from "./AvatarAsistente";
+import { deslizarAlFinal } from "../../funciones/utils/desplazar";
 import { useConversacionCaptura } from "./useConversacionCaptura";
 import { BienvenidaAsistente } from "./BienvenidaAsistente";
 import { TarjetaReporte } from "./TarjetaReporte";
@@ -138,7 +139,7 @@ export const AsistenteFlotante = () => {
     totalMensajesRef.current = mensajes.length;
     if (nuevos.length === 0) return;
 
-    listaRef.current?.scrollTo({ top: listaRef.current.scrollHeight, behavior: "smooth" });
+    deslizarAlFinal(listaRef.current);
 
     if (abierto) return;
 

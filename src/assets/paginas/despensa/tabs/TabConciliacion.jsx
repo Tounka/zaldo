@@ -77,7 +77,7 @@ const InputBuscador = styled.input`
   font-size: 14px;
   color: #1a1a2e;
   box-sizing: border-box;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:focus {
     outline: none;
@@ -101,7 +101,7 @@ const FilaAuditoria = styled.div`
   align-items: center;
   gap: 12px;
   box-shadow: 0 1px 3px rgba(83, 59, 143, 0.03);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: rgba(83, 59, 143, 0.25);
@@ -157,7 +157,7 @@ const InputConteo = styled.input`
   font-family: 'SF Mono', 'Fira Code', monospace;
   color: #1a1a2e;
   text-align: center;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:focus {
     outline: none;
@@ -213,7 +213,7 @@ const BotonAplicar = styled.button`
   align-items: center;
   gap: 8px;
   box-shadow: 0 2px 8px rgba(47, 125, 84, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover:not(:disabled) {
     background: #256644;

@@ -1,5 +1,5 @@
 import styled from "styled-components"
-import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
+import { CifraViva } from "../genericos/CifraViva";
 import { ContenedorCentradoGenerico } from "../genericos/Contenedores";
 import { useState } from "react";
 import { FaQuestion } from "react-icons/fa";
@@ -143,8 +143,6 @@ const AyudaContenido = styled.div`
     }
 `;
 
-const formatearMoneda = formatearMonedaSegunPreferencia;
-
 export const CardResumenCuenta = ({
     titulo = "Nombre Resumen",
     cantidad = "20",
@@ -172,7 +170,7 @@ export const CardResumenCuenta = ({
                     </BotonAyuda>
                 )}
             </ContenedorTop>
-            <ContenedorBottom>{formatearMoneda(cantidad)}</ContenedorBottom>
+            <ContenedorBottom><CifraViva valor={cantidad} /></ContenedorBottom>
             {tieneDetalle && (
                 <ContenedorDetalle>
                     {tituloMobileEfectivo ? (
@@ -183,7 +181,7 @@ export const CardResumenCuenta = ({
                     ) : (
                         <span>{detalleTitulo}</span>
                     )}
-                    <strong aria-label={detalleTitulo}>{formatearMoneda(detalleCantidad)}</strong>
+                    <strong aria-label={detalleTitulo}><CifraViva valor={detalleCantidad} /></strong>
                 </ContenedorDetalle>
             )}
             {mostrarAyuda && (

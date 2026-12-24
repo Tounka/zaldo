@@ -40,7 +40,7 @@ const TabBtn = styled.button`
   cursor: pointer;
   background: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "rgba(83, 59, 143, 0.06)")};
   color: ${({ $activo }) => ($activo ? "white" : "var(--colorMorado)")};
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   white-space: nowrap;
   flex-shrink: 0;
 

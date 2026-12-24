@@ -164,7 +164,7 @@ const ConfiguracionCard = styled.label`
           : "#166534"
       : "#2f2147"};
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: 0.18s ease; transition-property: var(--animables);
 
   input {
     width: 16px;
@@ -475,7 +475,7 @@ const IndicadorCambiar = styled.span`
   font-size: 9px;
   font-weight: 800;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   svg {
     font-size: 8px;
@@ -551,7 +551,7 @@ const BotonCerrarX = styled(motion.button)`
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #000000;

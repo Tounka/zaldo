@@ -217,7 +217,7 @@ const BtnDescargar = styled.button`
   justify-content: center;
   gap: 8px;
   box-shadow: 0 4px 12px rgba(83, 59, 143, 0.2);
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoSecundario);
@@ -241,7 +241,7 @@ const BtnWhatsApp = styled.button`
   justify-content: center;
   gap: 8px;
   box-shadow: 0 4px 12px rgba(37, 211, 102, 0.25);
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     background: #20ba5a;

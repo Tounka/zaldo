@@ -224,7 +224,7 @@ const BtnConfirmar = styled.button`
   align-items: center;
   gap: 6px;
   box-shadow: 0 4px 12px rgba(40, 167, 69, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #218838;

@@ -81,7 +81,7 @@ const InputBuscador = styled.input`
   font-size: 14px;
   color: #1a1a2e;
   box-sizing: border-box;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:focus {
     outline: none;
@@ -118,7 +118,7 @@ const ChipArea = styled.button`
   background: ${({ $color, $activo }) => ($activo ? $color : "#ffffff")};
   color: ${({ $activo }) => ($activo ? "#ffffff" : "#211b38")};
   box-shadow: ${({ $activo }) => ($activo ? "0 3px 10px rgba(0, 0, 0, 0.12)" : "none")};
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     background: ${({ $color, $activo }) => ($activo ? $color : "rgba(83, 59, 143, 0.05)")};
@@ -146,7 +146,7 @@ const BtnToggleAcordeones = styled.button`
   color: ${({ $activo }) => ($activo ? "#ffffff" : "var(--colorMorado, #6c5ce7)")};
   cursor: pointer;
   box-shadow: 0 1px 3px rgba(83, 59, 143, 0.04);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: ${({ $activo }) => ($activo ? "var(--colorMorado, #6c5ce7)" : "rgba(83, 59, 143, 0.08)")};
@@ -179,7 +179,7 @@ const TarjetaProducto = styled.div`
   text-align: center;
   gap: 8px;
   box-shadow: 0 1px 4px rgba(83, 59, 143, 0.04);
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   min-width: 0;
   box-sizing: border-box;
 
@@ -258,7 +258,7 @@ const BotonCampana = styled.button`
   justify-content: center;
   cursor: pointer;
   font-size: 12px;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     color: #f39c12;
@@ -290,7 +290,7 @@ const BotonMini = styled.button`
   gap: 4px;
   background: ${({ $primario }) => ($primario ? "var(--colorMorado)" : "#ffffff")};
   color: ${({ $primario }) => ($primario ? "#ffffff" : "var(--colorMorado)")};
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover:not(:disabled) {
     background: ${({ $primario }) => ($primario ? "var(--colorMoradoOscuro, #533b8f)" : "rgba(83, 59, 143, 0.06)")};

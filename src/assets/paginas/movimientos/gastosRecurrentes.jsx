@@ -71,7 +71,7 @@ const Entrada = styled.input`
   font: inherit;
   font-size: 13px;
   outline: none;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus {
     border-color: var(--colorMorado);
@@ -191,7 +191,7 @@ const BtnIcono = styled.button`
   background: #ffffff;
   color: ${({ $peligro }) => ($peligro ? "var(--colorRojo)" : "#666")};
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: ${({ $peligro }) => ($peligro ? "var(--colorRojo)" : "var(--colorMorado)")};

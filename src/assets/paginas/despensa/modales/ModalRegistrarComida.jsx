@@ -43,7 +43,7 @@ const ChipConstante = styled.button`
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);
@@ -85,7 +85,7 @@ const BotonMomento = styled.button`
   font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   span.icono {
     font-size: 16px;
@@ -170,7 +170,7 @@ const FilaDescuento = styled.label`
   border: 1.5px solid ${({ $activo }) => ($activo ? "#2f7d54" : "rgba(83, 59, 143, 0.15)")};
   border-radius: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   .texto-descuento {
     display: flex;
@@ -213,7 +213,7 @@ const BotonPrincipal = styled.button`
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover:not(:disabled) {
     background: var(--colorMoradoOscuro, #533b8f);

@@ -638,7 +638,7 @@ export const ChipFechaPareja = styled.button`
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: #533b8f;
@@ -690,7 +690,7 @@ export const PillOpcionPareja = styled.button`
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: #533b8f;
@@ -706,7 +706,7 @@ export const InputConIconoPareja = styled.div`
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #f8fafc;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: #533b8f;

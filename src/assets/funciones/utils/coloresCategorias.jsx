@@ -198,7 +198,7 @@ const BadgeContainer = styled.span`
   letter-spacing: 0.02em;
   white-space: nowrap;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   svg {
     font-size: ${({ $size }) => ($size === "sm" ? "9px" : $size === "lg" ? "12px" : "11px")};

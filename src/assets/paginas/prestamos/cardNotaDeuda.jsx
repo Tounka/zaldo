@@ -35,7 +35,7 @@ const CardContainer = styled.div`
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 4px 16px rgba(83, 59, 143, 0.05);
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   animation: ${fadeIn} 0.3s ease;
   display: flex;
   flex-direction: column;
@@ -224,7 +224,7 @@ const BtnAbonar = styled.button`
   justify-content: center;
   gap: 6px;
   box-shadow: 0 3px 8px rgba(40, 167, 69, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #218838;

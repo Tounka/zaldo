@@ -30,7 +30,7 @@ const Tab = styled.button`
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   box-shadow: ${({ $activo }) => ($activo ? "0 2px 8px rgba(0,0,0,0.08)" : "none")};
 
   &:hover {

@@ -31,6 +31,7 @@ import { useModalStore } from "../../stores/useModalStore";
 import { fechaLocalISO } from "../../funciones/utils/fechas";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import { useCampos } from "../../stores/useCampos";
+import { useRecienLlegados } from "../../funciones/utils/useRecienLlegados";
 import { useMovimientosEnVivo } from "../../stores/useEscuchas";
 import { corregirMovimiento } from "../../funciones/registrarMovimientos";
 import { confirmarBorradoMovimiento, mensajeDeFallo } from "../../funciones/confirmarBorradoMovimiento";
@@ -240,7 +241,7 @@ const Tab = styled.button`
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   @media (max-width: 680px) {
     min-height: 32px;
@@ -274,7 +275,7 @@ const BtnNuevo = styled.button`
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(83, 59, 143, 0.2);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   white-space: nowrap;
 
   &:hover {
@@ -387,7 +388,7 @@ const BtnNavMes = styled.button`
   color: var(--colorMorado);
   font-size: 15px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.08);
@@ -405,7 +406,7 @@ const Buscador = styled.label`
   border-radius: 12px;
   background: white;
   color: var(--colorMorado);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   @media (max-width: 680px) {
     width: 100%;
@@ -473,7 +474,7 @@ const Filtro = styled.button`
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   @media (max-width: 520px) {
     height: 32px;
@@ -515,7 +516,7 @@ const SwitchExtraordinarios = styled.button`
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
   white-space: nowrap;
 
   @media (max-width: 520px) {
@@ -946,7 +947,7 @@ const FiltroTabDia = styled.button`
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: rgba(83, 59, 143, 0.06);
@@ -1054,7 +1055,7 @@ const BotonEditarMini = styled.button`
   justify-content: center;
   color: #7c7485;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     color: var(--colorMorado);
@@ -1230,7 +1231,7 @@ const BtnPersonal = styled.button`
   place-items: center;
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   ${({ $personal }) =>
     $personal
@@ -1262,7 +1263,7 @@ const BtnEditar = styled.button`
   background: #ffffff;
   color: #777;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: var(--colorMorado);
@@ -1734,6 +1735,8 @@ export const PaginaMovimientosUx = () => {
   const delMes = movimientos[claveMes];
   const loading = !delMes;
   const filas = useMemo(() => formatearFilas(delMes), [delMes]);
+
+  const recienLlegados = useRecienLlegados(delMes && filas, claveMes);
 
   const loadingAnalisis = clavesAnio.some((clave) => !movimientos[clave]);
   const movimientosAnio = useMemo(
@@ -2571,7 +2574,7 @@ export const PaginaMovimientosUx = () => {
                       const extraordinario = movimientoEsExtraordinario(fila);
                       const monto = Number(fila.monto || 0);
                       return (
-                        <FilaMovil key={fila.id}>
+                        <FilaMovil key={fila.id} className={recienLlegados.has(fila.id) ? "recien-llegado" : undefined}>
                           <ImagenCategoriaMovil
                             type="button"
                             title="Cambiar categoría"
@@ -2640,6 +2643,7 @@ export const PaginaMovimientosUx = () => {
                     loading={loading}
                     autoHeight
                     disableRowSelectionOnClick
+                    getRowClassName={({ id }) => (recienLlegados.has(id) ? "recien-llegado" : "")}
                     pageSizeOptions={[10, 25, 50]}
                     initialState={{
                       pagination: { paginationModel: { pageSize: 10, page: 0 } },

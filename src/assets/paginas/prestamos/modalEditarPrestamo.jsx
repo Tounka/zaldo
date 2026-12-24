@@ -74,7 +74,7 @@ const BtnPeligro = styled.button`
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     background: #dc3545;
@@ -94,7 +94,7 @@ const BtnReactivar = styled.button`
   display: flex;
   align-items: center;
   gap: 6px;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:hover {
     background: #28a745;

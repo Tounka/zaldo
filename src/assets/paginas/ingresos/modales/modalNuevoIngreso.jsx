@@ -93,7 +93,7 @@ const InputWrapper = styled.div`
   background: white;
   border: 1px solid rgba(83, 59, 143, 0.2);
   border-radius: 10px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: var(--colorMorado);
@@ -269,7 +269,7 @@ const PillEstado = styled.button`
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   border: 1px solid ${({ $activo }) => ($activo ? "var(--colorMorado)" : "rgba(83, 59, 143, 0.2)")};
   background: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "white")};
   color: ${({ $activo }) => ($activo ? "white" : "#666")};
@@ -336,7 +336,7 @@ const BtnCancelar = styled.button`
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #f5f5f5;
@@ -356,7 +356,7 @@ const BtnGuardar = styled.button`
   align-items: center;
   gap: 8px;
   box-shadow: 0 4px 12px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: var(--colorMoradoSecundario);

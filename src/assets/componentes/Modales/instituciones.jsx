@@ -59,7 +59,7 @@ const BuscadorWrapper = styled.div`
   border-radius: 10px;
   background: #f8fafc;
   color: #94a3b8;
-  transition: all 0.2s ease;
+  transition: 0.2s ease; transition-property: var(--animables);
 
   &:focus-within {
     border-color: #533b8f;
@@ -97,7 +97,7 @@ const BtnAgregarToggle = styled.button`
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(83, 59, 143, 0.25);
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   white-space: nowrap;
 
   @media (max-width: 480px) {
@@ -221,7 +221,7 @@ const TarjetaInstitucion = styled.div`
   border-radius: 16px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     border-color: #cbd5e1;
@@ -315,7 +315,7 @@ const BtnEliminar = styled.button`
   background: #fef2f2;
   color: #ef4444;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
   flex-shrink: 0;
 
   &:hover {
@@ -341,7 +341,7 @@ const BtnEditarInstitucion = styled.button`
   background: #f5f3ff;
   color: #7c3aed;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: 0.15s ease; transition-property: var(--animables);
 
   &:hover {
     background: #7c3aed;
