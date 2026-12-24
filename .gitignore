@@ -50,3 +50,6 @@ scripts/presentaciones/prompts/*.local.md
 
 # Diagnóstico local del módulo de ahorros (no se versiona)
 /README-AHORROS.local.md
+
+# Auditoría visual generada (capturas y recortes, ~25 MB)
+/diseno/auditoria-ui/
