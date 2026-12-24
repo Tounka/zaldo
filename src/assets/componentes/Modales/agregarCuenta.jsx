@@ -9,6 +9,7 @@ import {
 } from "./ModalGenerico";
 import { useEffect, useState } from "react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { Form, Formik, useFormikContext } from "formik";
 import { BtnSubmit, FieldForm, SelectForm } from "../genericos/formulariosV1";
@@ -112,12 +113,15 @@ const PuntoColorPreview = styled.span`
 const OPCIONES_CLASIFICACION = CLASIFICACIONES_CUENTA.map(({ label, value }) => ({ label, value }));
 
 export const ModalAgregarCuenta = () => {
-  const { usuario, instituciones, setCuentas } = useAppStore();
+  const { usuario, instituciones, setCuentas } = useCampos(useAppStore, "usuario", "instituciones", "setCuentas");
   const {
     isOpenAgregarCuenta,
     agregarCuentaComoTemporal,
     setIsOpenAgregarCuenta,
-  } = useModalStore();
+  } = useCampos(
+    useModalStore,
+    "isOpenAgregarCuenta", "agregarCuentaComoTemporal", "setIsOpenAgregarCuenta",
+  );
   const [institucionesLabel, setInstitucionesLabel] = useState([]);
 
   useEffect(() => {

@@ -9,6 +9,7 @@ import {
 } from "./ModalGenerico";
 import { useState, useRef, useEffect } from "react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { Form, Formik, useFormikContext } from "formik";
 import { BtnSubmit, FieldForm, SelectForm } from "../genericos/formulariosV1";
@@ -934,8 +935,8 @@ const SelectorLiquidez = () => (
 );
 
 export const ModalModificarTarjeta = () => {
-  const { cuentaSeleccionada } = useAppStore();
-  const { isOpenModificarTarjeta, setIsOpenModificarTarjeta } = useModalStore();
+  const cuentaSeleccionada = useAppStore((state) => state.cuentaSeleccionada);
+  const { isOpenModificarTarjeta, setIsOpenModificarTarjeta } = useCampos(useModalStore, "isOpenModificarTarjeta", "setIsOpenModificarTarjeta");
   const onClose = () => setIsOpenModificarTarjeta(false);
 
   return (
@@ -950,12 +951,15 @@ export const ModalModificarTarjeta = () => {
  * siempre y el panel derecho del visor de tarjetas (/cuentas).
  */
 export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, onCerradaTemporal, conEncabezado = true }) => {
-  const { usuario, setCuentas } = useAppStore();
+  const { usuario, setCuentas } = useCampos(useAppStore, "usuario", "setCuentas");
   const {
     abrirAgregarMovimiento,
     abrirMovimientoEntreCuentas,
     setIsOpenModificarTarjeta,
-  } = useModalStore();
+  } = useCampos(
+    useModalStore,
+    "abrirAgregarMovimiento", "abrirMovimientoEntreCuentas", "setIsOpenModificarTarjeta",
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleActualizarData = (values) => {

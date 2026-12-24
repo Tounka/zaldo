@@ -1,22 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useOutlet } from "react-router-dom";
 import { AnimatePresence, motion as Motion } from "framer-motion";
 import styled from "styled-components";
 import { MenuTop } from "../menuTop";
-import { ModalModificarTarjeta } from "../Modales/modificarInformacionTarjeta";
-import { ModalModificarMontoCuenta } from "../Modales/modificarMontoCuenta";
-import { ModalAgregarMovimiento } from "../Modales/agregaMovimiento";
-import { ModalGastosRecurrentesPendientes } from "../Modales/gastosRecurrentesPendientes";
-
-import { ModalAgregarCuenta } from "../Modales/agregarCuenta";
-import { ModalHistoricoTemporales } from "../Modales/historicoTemporales";
-import { ModalAgregarMovimientoEntreCuentas } from "../Modales/movimientoEntreCuentas";
-import { LienzoEnlaceCuentas } from "../enlaceCuentas/LienzoEnlaceCuentas";
-import { ModalInstituciones } from "../Modales/instituciones";
-import { ModalAgregarIntituciones } from "../Modales/AgregarInstitucion";
-import { AsistenteFlotante } from "../asistenteIA/AsistenteFlotante";
-import { GestorTutoriales } from "../tutoriales/GestorTutoriales";
+import { ModalesGlobales } from "../Modales/ModalesGlobales";
 import { TopoFestejo } from "../topo/TopoFestejo";
+import { AlAbrir, CapaDiferida, EnReposo, PantallaDiferida } from "./CargaDiferida";
+import { diferido, precargarPartes } from "../../funciones/cargaDiferida";
+import { useEnlaceCuentasStore } from "../../stores/useEnlaceCuentasStore";
+
+const AsistenteFlotante = diferido(() => import("../asistenteIA/AsistenteFlotante"), "AsistenteFlotante");
+const GestorTutoriales = diferido(() => import("../tutoriales/GestorTutoriales"), "GestorTutoriales");
+const ModalGastosRecurrentesPendientes = diferido(() => import("../Modales/gastosRecurrentesPendientes"), "ModalGastosRecurrentesPendientes");
+const LienzoEnlaceCuentas = diferido(() => import("../enlaceCuentas/LienzoEnlaceCuentas"), "LienzoEnlaceCuentas");
 
 export const Contenedor100vdh = styled.div`
     width: 100dvw;
@@ -75,11 +71,14 @@ const ContenedorRutas = styled.div`
 const OutletCongelado = () => {
     const outlet = useOutlet();
     const [congelado] = useState(outlet);
-    return congelado;
+    return <PantallaDiferida>{congelado}</PantallaDiferida>;
 };
 
 export const LayoutConMenu = () => {
     const location = useLocation();
+    const enlazando = useEnlaceCuentasStore((state) => Boolean(state.cuentaOrigen));
+
+    useEffect(() => precargarPartes(), []);
 
     return (
         <ContenedorApp>
@@ -100,19 +99,12 @@ export const LayoutConMenu = () => {
             </ContenedorRutas>
 
 
-
-            <ModalModificarTarjeta />
-            <ModalModificarMontoCuenta />
-            <ModalAgregarMovimiento />
-            <ModalInstituciones />
-            <ModalAgregarIntituciones />
-            <ModalAgregarCuenta />
-            <ModalHistoricoTemporales />
-            <ModalAgregarMovimientoEntreCuentas />
-            <ModalGastosRecurrentesPendientes />
-            <LienzoEnlaceCuentas />
-            <AsistenteFlotante />
-            <GestorTutoriales />
+            <ModalesGlobales />
+            <AlAbrir abierto={enlazando}><LienzoEnlaceCuentas /></AlAbrir>
+            <EnReposo><AsistenteFlotante /></EnReposo>
+            {/* Sin esperar al reposo: si la pregunta llega tarde se encima a lo que ya se abrió. */}
+            <CapaDiferida><ModalGastosRecurrentesPendientes /></CapaDiferida>
+            <EnReposo><GestorTutoriales /></EnReposo>
             <TopoFestejo />
         </ContenedorApp>
     )

@@ -31,7 +31,7 @@ const ContenedorLoginUx = styled.div`
 
 export const Login = () => {
     const [userAuth, setUserAuth] = useState(null);
-    const { setUsuario } = useAppStore();
+    const setUsuario = useAppStore((state) => state.setUsuario);
     const [seccionLoginSeleccionada, setSeccionLoginSeleccionada] = useState("login");
     const [loading, setLoading] = useState(true);
     const [loadingAction, setLoadingAction] = useState("");

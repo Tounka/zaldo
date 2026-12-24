@@ -283,8 +283,8 @@ const BtnMenu = ({ handleClick = () => { }, txt = "NuevoBtn", icono: Icono, acti
 );
 
 export const MenuSecundario = ({ isOpen, setIsOpenMenuLateral }) => {
-  const { usuario } = useAppStore();
-  const { setIsOpenAgregarCuenta } = useModalStore();
+  const usuario = useAppStore((state) => state.usuario);
+  const setIsOpenAgregarCuenta = useModalStore((state) => state.setIsOpenAgregarCuenta);
   const navigate = useNavigate();
   const location = useLocation();
 

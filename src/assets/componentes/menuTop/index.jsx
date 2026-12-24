@@ -158,8 +158,8 @@ const BtnAyuda = styled.button`
 `;
 
 const BarraSuperior = () => {
-    const { usuario } = useAppStore();
-    const { setIsOpenAgregarMovimiento } = useModalStore();
+    const usuario = useAppStore((state) => state.usuario);
+    const setIsOpenAgregarMovimiento = useModalStore((state) => state.setIsOpenAgregarMovimiento);
     const pedirTutorial = useTutorialStore((state) => state.pedirTutorial);
     const [isOpenMenuLateral, setIsOpenMenuLateral] = useState(false);
     const { progreso, eventos } = useGestoSaludo();

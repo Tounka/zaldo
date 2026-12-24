@@ -1,6 +1,7 @@
 import styled from "styled-components";
 import { useRef, useState, useCallback, useEffect } from "react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import {
   esCuentaTemporal,
@@ -388,12 +389,15 @@ const MontoCuenta = styled.span`
 `;
 
 export const CardCuenta = ({ cuenta, esPasivo = false, esLiquida }) => {
-  const { usuario, setCuentaSeleccionada } = useAppStore();
+  const { usuario, setCuentaSeleccionada } = useCampos(useAppStore, "usuario", "setCuentaSeleccionada");
   const {
     setIsOpenModificarMontoCuenta,
     setIsOpenModificarTarjeta,
     abrirMovimientoEntreCuentas,
-  } = useModalStore();
+  } = useCampos(
+    useModalStore,
+    "setIsOpenModificarMontoCuenta", "setIsOpenModificarTarjeta", "abrirMovimientoEntreCuentas",
+  );
   const formatearMoneda = useFormatoMoneda();
 
   const armado = useEnlaceCuentasStore((estado) => estado.armado);

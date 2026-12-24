@@ -246,7 +246,7 @@ la carpeta `dist/`. El archivo `public/_redirects` envía todas las rutas a
 ## 📐 Convenciones del Proyecto
 
 - **Páginas**: cada sección tiene un `index.jsx` que exporta el componente de ruta, y un `*Ux.jsx` que contiene el layout visual.
-- **Modales**: todos los modales están registrados de forma global en `LayoutConMenu` y se controlan mediante booleanos en `ContextoModales`.
+- **Modales**: los modales globales se registran en `ModalesGlobales.jsx`, se descargan al abrirse y se controlan con booleanos en `useModalStore`.
 - **Funciones Firebase**: organizadas por entidad (`cuentas.js`, `movimientos.js`, `prestamos.js`, `instituciones.js`, `usuario.js`).
 - **Estilos**: `styled-components` para componentes propios, CSS variables globales en `index.css` para el design system (`--colorMorado`, `--fontMd`, etc.).
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org/es/) en español, un cambio por commit y título de hasta 72 caracteres (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`).

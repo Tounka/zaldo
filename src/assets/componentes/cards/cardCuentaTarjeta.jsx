@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEnlaceCuentasStore } from "../../stores/useEnlaceCuentasStore";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import { markdownATextoPlano } from "../../funciones/utils/markdown";
@@ -191,8 +192,8 @@ export const resumenTarjeta = (cuenta) => {
  * hueco sin pintarla mientras su copia vive en el visor.
  */
 export const CardCuentaTarjeta = ({ cuenta, onAbrir, oculta = false }) => {
-  const { setCuentaSeleccionada } = useAppStore();
-  const { setIsOpenModificarTarjeta, abrirMovimientoEntreCuentas } = useModalStore();
+  const setCuentaSeleccionada = useAppStore((state) => state.setCuentaSeleccionada);
+  const { setIsOpenModificarTarjeta, abrirMovimientoEntreCuentas } = useCampos(useModalStore, "setIsOpenModificarTarjeta", "abrirMovimientoEntreCuentas");
 
   const armado = useEnlaceCuentasStore((estado) => estado.armado);
   const cuentaOrigenEnlace = useEnlaceCuentasStore((estado) => estado.cuentaOrigen);

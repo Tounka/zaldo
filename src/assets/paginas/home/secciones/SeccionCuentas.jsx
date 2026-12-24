@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { FaExchangeAlt, FaHistory, FaHourglassHalf, FaPlus } from "react-icons/fa";
 import { CardCuenta } from "../../../componentes/cards/CardCuenta";
 import { useAppStore } from "../../../stores/useAppStore";
+import { useCampos } from "../../../stores/useCampos";
 import { useModalStore } from "../../../stores/useModalStore";
 import { TxtGenerico } from "../../../componentes/genericos/titulos";
 import { obtenerFondoTarjeta } from "../../../funciones/fondosTarjetas";
@@ -471,7 +472,7 @@ const CuentaEnCard = ({ cuenta, esPasivo }) => {
 };
 
 const SeccionCuenta = ({ titulo, cuentas }) => {
-    const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas } = useModalStore();
+    const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas } = useCampos(useModalStore, "abrirAgregarMovimiento", "abrirMovimientoEntreCuentas");
     const esEscritorio = useEsEscritorio();
     const formatoMoneda = useFormatoMoneda();
     const esPasivo = titulo === "Pasivos";
@@ -637,7 +638,7 @@ const SeccionCuenta = ({ titulo, cuentas }) => {
 };
 
 export const SeccionCuentas = () => {
-    const { cuentas } = useAppStore();
+    const cuentas = useAppStore((state) => state.cuentas);
     const abrirAgregarCuenta = useModalStore((state) => state.abrirAgregarCuenta);
     const setIsOpenHistoricoTemporales = useModalStore((state) => state.setIsOpenHistoricoTemporales);
 

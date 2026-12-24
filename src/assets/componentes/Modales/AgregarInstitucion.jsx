@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { ModalEncabezado, ModalGenerico } from "./ModalGenerico";
 import { useState } from "react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { Form, Formik } from "formik";
 import { validarCampoRequerido } from "../../funciones/validaciones";
@@ -115,8 +116,8 @@ const BtnSubmitModerno = styled.button`
 `;
 
 export const ModalAgregarIntituciones = () => {
-  const { usuario, setInstituciones } = useAppStore();
-  const { isOpenAgregarInstituciones, setIsOpenAgregarInstituciones } = useModalStore();
+  const { usuario, setInstituciones } = useCampos(useAppStore, "usuario", "setInstituciones");
+  const { isOpenAgregarInstituciones, setIsOpenAgregarInstituciones } = useCampos(useModalStore, "isOpenAgregarInstituciones", "setIsOpenAgregarInstituciones");
 
   const onClose = () => setIsOpenAgregarInstituciones(false);
 

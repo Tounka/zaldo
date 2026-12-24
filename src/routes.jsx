@@ -1,15 +1,20 @@
-import { ResumenCuentas } from "./assets/paginas/cuentas";
-import { Home } from "./assets/paginas/home";
-import { Login } from "./assets/paginas/login";
-import { PaginaMovimientos } from "./assets/paginas/movimientos";
-import { PaginaPlanearCompras } from "./assets/paginas/compras";
-import { PaginaPrestamos, PaginaCobranza } from "./assets/paginas/prestamos";
-import { PaginaAhorros, PaginaAhorrosAnual } from "./assets/paginas/ahorros";
-import { PaginaDespensa } from "./assets/paginas/despensa";
-import { PaginaIngresos } from "./assets/paginas/ingresos";
-import { PaginaPerfil } from "./assets/paginas/perfil";
-import { PaginaSuperAdmin } from "./assets/paginas/superadmin";
-import { PaginaPareja } from "./assets/paginas/pareja";
+import { PantallaDiferida } from "./assets/componentes/genericos/CargaDiferida";
+import { diferido } from "./assets/funciones/cargaDiferida";
+
+const ResumenCuentas = diferido(() => import("./assets/paginas/cuentas"), "ResumenCuentas");
+const Home = diferido(() => import("./assets/paginas/home"), "Home");
+const Login = diferido(() => import("./assets/paginas/login"), "Login", { adelantar: false });
+const PaginaMovimientos = diferido(() => import("./assets/paginas/movimientos"), "PaginaMovimientos");
+const PaginaPlanearCompras = diferido(() => import("./assets/paginas/compras"), "PaginaPlanearCompras");
+const PaginaPrestamos = diferido(() => import("./assets/paginas/prestamos"), "PaginaPrestamos");
+const PaginaCobranza = diferido(() => import("./assets/paginas/prestamos"), "PaginaCobranza");
+const PaginaAhorros = diferido(() => import("./assets/paginas/ahorros"), "PaginaAhorros");
+const PaginaAhorrosAnual = diferido(() => import("./assets/paginas/ahorros"), "PaginaAhorrosAnual");
+const PaginaDespensa = diferido(() => import("./assets/paginas/despensa"), "PaginaDespensa");
+const PaginaIngresos = diferido(() => import("./assets/paginas/ingresos"), "PaginaIngresos");
+const PaginaPerfil = diferido(() => import("./assets/paginas/perfil"), "PaginaPerfil");
+const PaginaSuperAdmin = diferido(() => import("./assets/paginas/superadmin"), "PaginaSuperAdmin", { adelantar: false });
+const PaginaPareja = diferido(() => import("./assets/paginas/pareja"), "PaginaPareja");
 
 export const rutasConMenu = [
   {
@@ -83,7 +88,7 @@ export const rutasConMenu = [
 export const rutasSinMenu = [
   {
     path: '/',
-    element: <Login />,
+    element: <PantallaDiferida><Login /></PantallaDiferida>,
     name: 'login'
   }
 ];

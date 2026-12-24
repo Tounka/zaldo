@@ -3,6 +3,7 @@ import { SelectVisual } from "../genericos/SelectVisual";
 import { avisarError } from "../../funciones/utils/avisos";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { Field, Form, Formik, useFormikContext } from "formik";
 import { validarCampoRequerido } from "../../funciones/validaciones";
@@ -1099,7 +1100,7 @@ const GRUPOS_CUENTA = [
 ======================= */
 
 export const ModalAgregarMovimiento = () => {
-  const { usuario, cuentas, preferencias, parejaActiva } = useAppStore();
+  const { usuario, cuentas, preferencias, parejaActiva } = useCampos(useAppStore, "usuario", "cuentas", "preferencias", "parejaActiva");
   const {
     isOpenAgregarMovimiento,
     cuentasParaMovimiento,
@@ -1107,7 +1108,10 @@ export const ModalAgregarMovimiento = () => {
     valoresParaMovimiento,
     alGuardarMovimiento,
     cerrarAgregarMovimiento,
-  } = useModalStore();
+  } = useCampos(
+    useModalStore,
+    "isOpenAgregarMovimiento", "cuentasParaMovimiento", "cuentaParaMovimiento", "valoresParaMovimiento", "alGuardarMovimiento", "cerrarAgregarMovimiento",
+  );
 
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState(null);
   const [soloParejaSinCuenta, setSoloParejaSinCuenta] = useState(false);
@@ -1468,8 +1472,8 @@ const SeleccionarCuenta = ({
   permitirSoloPareja,
   onElegirSoloPareja,
 }) => {
-  const { cuentas } = useAppStore();
-  const { setIsOpenAgregarCuenta, setIsOpenInstituciones, abrirMovimientoEntreCuentas } = useModalStore();
+  const cuentas = useAppStore((state) => state.cuentas);
+  const { setIsOpenAgregarCuenta, setIsOpenInstituciones, abrirMovimientoEntreCuentas } = useCampos(useModalStore, "setIsOpenAgregarCuenta", "setIsOpenInstituciones", "abrirMovimientoEntreCuentas");
   const navigate = useNavigate();
   const [busqueda, setBusqueda] = useState("");
 

@@ -53,7 +53,7 @@ const ContenedorInputs = styled.div`
 `;
 
 export const CrearUsuarioUx = ({ userAuth }) => {
-    const { setUsuario } = useAppStore();
+    const setUsuario = useAppStore((state) => state.setUsuario);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState(null);
     const navigate = useNavigate();

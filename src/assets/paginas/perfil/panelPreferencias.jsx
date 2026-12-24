@@ -13,6 +13,7 @@ import {
     FaRobot,
 } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { ALCANCES_GASTOS_ASISTENTE, DESTINOS_BOTON_PRINCIPAL, guardarPreferencias, reiniciarTutoriales } from "../../funciones/firebase/preferencias";
 import { CATEGORIAS_COMPRA, obtenerImagenCategoriaCompra } from "../../funciones/categoriasCompra";
 import { avisarBreve, avisarError } from "../../funciones/utils/avisos";
@@ -447,7 +448,7 @@ const AYUDA_PERMISO = {
 };
 
 export const PanelPreferencias = () => {
-    const { usuario, preferencias, setPreferencias } = useAppStore();
+    const { usuario, preferencias, setPreferencias } = useCampos(useAppStore, "usuario", "preferencias", "setPreferencias");
     const [guardado, setGuardado] = useState(false);
     const [activandoPermiso, setActivandoPermiso] = useState("");
     const [pestana, setPestana] = useState(PESTANAS[0].id);

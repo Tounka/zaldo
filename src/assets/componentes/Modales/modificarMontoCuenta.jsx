@@ -4,6 +4,7 @@ import { FaDollarSign, FaPlus } from "react-icons/fa";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico, RejillaCamposModal } from "./ModalGenerico";
 import { useState } from "react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { Form, Formik } from "formik";
 import { BtnSubmit, FieldForm } from "../genericos/formulariosV1";
@@ -31,13 +32,19 @@ export const ModalModificarMontoCuenta = () => {
     const {
         usuario,
         cuentaSeleccionada,
-    } = useAppStore();
+    } = useCampos(
+        useAppStore,
+        "usuario", "cuentaSeleccionada",
+    );
 
     const {
         isOpenModificarMontoCuenta,
         setIsOpenModificarMontoCuenta,
         abrirAgregarMovimiento,
-    } = useModalStore();
+    } = useCampos(
+        useModalStore,
+        "isOpenModificarMontoCuenta", "setIsOpenModificarMontoCuenta", "abrirAgregarMovimiento",
+    );
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 

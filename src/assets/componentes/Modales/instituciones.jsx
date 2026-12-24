@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import styled from "styled-components";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import {
   actualizarInstitucion,
@@ -414,8 +415,8 @@ const obtenerIniciales = (nombre = "") => {
 };
 
 export const ModalInstituciones = () => {
-  const { instituciones, setInstituciones, cuentas, usuario } = useAppStore();
-  const { isOpenInstituciones, setIsOpenInstituciones } = useModalStore();
+  const { instituciones, setInstituciones, cuentas, usuario } = useCampos(useAppStore, "instituciones", "setInstituciones", "cuentas", "usuario");
+  const { isOpenInstituciones, setIsOpenInstituciones } = useCampos(useModalStore, "isOpenInstituciones", "setIsOpenInstituciones");
 
   const [busqueda, setBusqueda] = useState("");
   const [mostrarAgregar, setMostrarAgregar] = useState(false);

@@ -164,7 +164,7 @@ const CuentasPorTipo = ({ tipoDeCuenta, titulo, icono, inicialAbierto, onAbrir, 
 }
 
 export const ResumenCuentasUx = () => {
-    const { cuentas } = useAppStore();
+    const cuentas = useAppStore((state) => state.cuentas);
     const setIsOpenAgregarCuenta = useModalStore((state) => state.setIsOpenAgregarCuenta);
     const abrirAgregarCuenta = useModalStore((state) => state.abrirAgregarCuenta);
     const setIsOpenHistoricoTemporales = useModalStore((state) => state.setIsOpenHistoricoTemporales);

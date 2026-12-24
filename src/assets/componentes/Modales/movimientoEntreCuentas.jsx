@@ -2,6 +2,7 @@ import styled from "styled-components";
 import { useEffect, useMemo, useState } from "react";
 import { FaArrowRight, FaCheck, FaExchangeAlt, FaExclamationTriangle } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "./ModalGenerico";
 import { categoriasEsqueleto } from "../../funciones/utils/esqueletos";
@@ -151,14 +152,17 @@ const ordenarCuentasPorPreferencia = (cuentas = []) => [...cuentas].sort((a, b) 
 ));
 
 export const ModalAgregarMovimientoEntreCuentas = () => {
-  const { cuentas, usuario } = useAppStore();
+  const { cuentas, usuario } = useCampos(useAppStore, "cuentas", "usuario");
   const {
     isOpenMovimientoEntreCuentas,
     cuentaOrigenMovimiento,
     cuentaDestinoMovimiento,
     valoresMovimientoEntreCuentas,
     cerrarMovimientoEntreCuentas,
-  } = useModalStore();
+  } = useCampos(
+    useModalStore,
+    "isOpenMovimientoEntreCuentas", "cuentaOrigenMovimiento", "cuentaDestinoMovimiento", "valoresMovimientoEntreCuentas", "cerrarMovimientoEntreCuentas",
+  );
   const formatoMoneda = useFormatoMoneda();
   const [cuentaOrigen, setCuentaOrigen] = useState(null);
   const [cuentaDestino, setCuentaDestino] = useState(null);

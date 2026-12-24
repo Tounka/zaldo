@@ -63,7 +63,7 @@ const ContenedorSeccionResumenes = styled.div`
 `;
 
 export const SeccionResumenes = () => {
-    const { cuentas } = useAppStore();
+    const cuentas = useAppStore((state) => state.cuentas);
 
     const resumenes = useMemo(() => {
         const resumen = {

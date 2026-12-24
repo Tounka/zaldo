@@ -24,6 +24,7 @@ import {
   FaArchive,
 } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import { adaptadorTxtLabel } from "../../funciones/utils/adaptadorTxtLabel";
@@ -660,8 +661,8 @@ const useInclinacionPuntero = (activa) => {
 /* ── Panel derecho ── */
 
 const PanelCuenta = ({ cuenta, editando, setEditando, onCerradaTemporal }) => {
-  const { usuario, setCuentaSeleccionada } = useAppStore();
-  const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas, setIsOpenModificarMontoCuenta } = useModalStore();
+  const { usuario, setCuentaSeleccionada } = useCampos(useAppStore, "usuario", "setCuentaSeleccionada");
+  const { abrirAgregarMovimiento, abrirMovimientoEntreCuentas, setIsOpenModificarMontoCuenta } = useCampos(useModalStore, "abrirAgregarMovimiento", "abrirMovimientoEntreCuentas", "setIsOpenModificarMontoCuenta");
   const resumen = resumenTarjeta(cuenta);
   const { datos, uso } = datosPorTipo(cuenta, resumen);
   const esTemporal = esCuentaTemporal(cuenta);

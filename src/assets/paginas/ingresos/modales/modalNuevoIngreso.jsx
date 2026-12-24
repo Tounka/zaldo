@@ -537,7 +537,7 @@ export const ModalNuevoIngreso = ({
     dataIngresos,
     onGuardado,
 }) => {
-    const { cuentas } = useAppStore();
+    const cuentas = useAppStore((state) => state.cuentas);
     const [cargando, setCargando] = useState(false);
 
     // Empresa inicial seleccionada

@@ -4,6 +4,7 @@ import styled, { keyframes } from "styled-components";
 import Swal from "sweetalert2";
 import { FaPiggyBank, FaFileImport, FaDownload, FaChartArea, FaSyncAlt, FaChevronLeft, FaChevronRight } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { BotonDatos, ModalDatos } from "../../componentes/Modales/ModalDatos";
 import {
     obtenerOAInicializarAnio,
@@ -261,7 +262,10 @@ export const PaginaAhorrosUx = () => {
         ahorrosPerfilActivo,
         setAhorrosPerfilActivo,
         limpiarAhorrosPerfil,
-    } = useAppStore();
+    } = useCampos(
+        useAppStore,
+        "usuario", "setAhorrosAnio", "ahorrosPerfiles", "setAhorrosPerfiles", "ahorrosPerfilActivo", "setAhorrosPerfilActivo", "limpiarAhorrosPerfil",
+    );
     const perfilId = normalizarPerfilId(ahorrosPerfilActivo);
     const perfilKey = clavePerfilAhorros(perfilId);
     const perfilActivo = useMemo(
