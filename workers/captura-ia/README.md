@@ -8,14 +8,14 @@ Dos rutas con OpenAI, ninguna escribe en Firestore:
   `src/assets/funciones/ia/interpretarCaptura.js`; las capturas se confirman
   en el chat y las consultas se responden en el navegador con
   `responderConsulta.js` (la IA nunca ve movimientos ni saldos). Esfuerzo
-  `OPENAI_ESFUERZO` (medium).
+  `OPENAI_ESFUERZO` (low).
 - **`POST /analisis`** recibe las métricas agregadas de un tema (gastos,
   ingresos o ahorros) que la app calculó, y devuelve una presentación con el
   formato de `src/assets/funciones/ia/analisis/esquema.js`. Esfuerzo
-  `OPENAI_ESFUERZO_ANALISIS` (high). Ver [Análisis](#análisis).
+  `OPENAI_ESFUERZO_ANALISIS` (low). Ver [Análisis](#análisis).
 - **`POST /reporte`** recibe las métricas agregadas de uno de los 8 reportes
   con diseño fijo que pide el asistente y devuelve solo textos (títulos,
-  puntos y recomendaciones). Esfuerzo `OPENAI_ESFUERZO_REPORTE` (medium). Ver
+  puntos y recomendaciones). Esfuerzo `OPENAI_ESFUERZO_REPORTE` (low). Ver
   [Reportes](#reportes).
 - **`POST /acceso`** no llama a OpenAI: responde 200 si el usuario tiene
   acceso a la IA y 403 si no. La app lo usa para decidir si el asistente
@@ -168,9 +168,9 @@ Consideraciones:
 - **Solo viajan agregados** (unos 3 KB por tema). Con "Ocultar nombres de
   cuentas familiares" la app cambia los nombres `D-…` por "Cuenta familiar N"
   antes de enviar.
-- **Tarda**: con esfuerzo `high` una presentación suele tomar de 1 a 3 minutos.
-  El Worker corta a los 240 s y la app a los 250 s. Si se vuelve lento o caro,
-  baja `OPENAI_ESFUERZO_ANALISIS` a `medium` en `wrangler.toml`.
+- **Tarda**: una presentación completa es la llamada más larga.
+  El Worker corta a los 240 s y la app a los 250 s. Si le falta profundidad,
+  sube `OPENAI_ESFUERZO_ANALISIS` a `medium` en `wrangler.toml`.
 - **Costo**: cada análisis consume muchos más tokens que una captura (hasta
   40,000 de salida, razonamiento incluido). Por eso tiene su propio límite.
 - El contexto que escribe el usuario se trata como información, no como

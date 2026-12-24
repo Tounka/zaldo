@@ -18,31 +18,31 @@ FIREBASE_PROJECT_ID = "zaldo-desarrollo"
 ORIGENES_PERMITIDOS = "https://zaldo-desarrollo.netlify.app,http://localhost:5173,http://127.0.0.1:5173"
 
 # Modelo con soporte para Structured Outputs (response_format json_schema).
-OPENAI_MODELO = "gpt-6-luna"
+OPENAI_MODELO = "gpt-6.1-terra"
 
 # Esfuerzo de razonamiento: none | low | medium | high | xhigh | max.
-# La captura interpreta mensajes coloquiales con su contexto: high entiende mejor.
-OPENAI_ESFUERZO = "high"
+# Todas las rutas van en low; cada una se puede subir por separado.
+OPENAI_ESFUERZO = "low"
 
-# El análisis redacta una presentación completa a partir de métricas: high.
-OPENAI_ESFUERZO_ANALISIS = "high"
+# El análisis redacta una presentación completa a partir de métricas.
+OPENAI_ESFUERZO_ANALISIS = "low"
 
-# Un reporte solo pide títulos, puntos y recomendaciones cortas: medium.
-OPENAI_ESFUERZO_REPORTE = "medium"
+# Un reporte solo pide títulos, puntos y recomendaciones cortas.
+OPENAI_ESFUERZO_REPORTE = "low"
 
 # Respuesta amplia: razona y saca conclusiones sobre todos los módulos.
-OPENAI_ESFUERZO_RESPUESTA = "high"
+OPENAI_ESFUERZO_RESPUESTA = "low"
 
 # Tarifas del modelo en USD por millón de tokens, para el costo estimado del
 # consumo (src/consumo.js). Vacías = se cuentan los tokens pero el costo queda
 # en 0. La caché vacía cobra como entrada normal. Al cambiar de modelo o de
 # precio, actualízalas: el costo se calcula al momento de cada llamada.
-# gpt-6-luna (developers.openai.com/api/docs/models/gpt-6-luna, oct 2026).
+# gpt-6.1-terra (developers.openai.com/api/docs/models/gpt-6.1-terra, dic 2026).
 # No incluye las escrituras de caché (1.25x la entrada): el costo real queda
 # un poco por encima del estimado.
-PRECIO_ENTRADA_USD_MTOK = "0.10"
-PRECIO_CACHE_USD_MTOK = "0.01"
-PRECIO_SALIDA_USD_MTOK = "0.50"
+PRECIO_ENTRADA_USD_MTOK = "1"
+PRECIO_CACHE_USD_MTOK = "0.05"
+PRECIO_SALIDA_USD_MTOK = "5"
 
 # Secretos (NUNCA aquí; se cargan con `npx wrangler secret put <NOMBRE>`):
 #   OPENAI_API_KEY   → key de OpenAI, idealmente de un proyecto solo para esto
