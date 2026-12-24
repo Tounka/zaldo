@@ -1,11 +1,10 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import styled from "styled-components";
 import { FaArrowRight } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../../../stores/useAppStore";
 import { MarcoMadriguera } from "../../../componentes/topo/Madriguera";
-import { obtenerMovimientosPorAnioMes } from "../../../funciones/firebase/movimientos";
-import { obtenerTodosPrestamos } from "../../../funciones/firebase/prestamos";
+import { useMovimientosEnVivo, usePrestamosEnVivo } from "../../../stores/useEscuchas";
 import { calcularSaldoPrestamo, construirRecordatoriosCobro } from "../../../funciones/prestamosPresentacion";
 import { useFormatoMoneda } from "../../../funciones/utils/moneda";
 import { describirDias, fechaCortaLegible, fechaLocalISO } from "../../../funciones/utils/fechas";
@@ -140,31 +139,14 @@ const segundos = (movimiento) => Number(movimiento?.fechaMovimiento?.seconds || 
 export const PanelLateral = () => {
   const navigate = useNavigate();
   const formato = useFormatoMoneda();
-  const usuario = useAppStore((state) => state.usuario);
+  const uid = useAppStore((state) => state.usuario?.uid);
   const cuentas = useAppStore((state) => state.cuentas);
-  const movimientos = useAppStore((state) => state.movimientos);
-  const setMovimientos = useAppStore((state) => state.setMovimientos);
-  const prestamos = useAppStore((state) => state.prestamosPorUsuario[`${usuario?.uid}_false`]);
-  const setPrestamosCache = useAppStore((state) => state.setPrestamosCache);
-
-  const uid = usuario?.uid;
   const clave = claveMesActual();
-  const delMes = movimientos?.[clave];
+  const delMes = useAppStore((state) => state.movimientos[clave]);
+  const prestamos = useAppStore((state) => state.prestamosPorUsuario[`${uid}_false`]);
 
-  // Las mismas cachés que usan Movimientos y Préstamos: si ya están, no se lee nada.
-  useEffect(() => {
-    if (!uid || delMes) return;
-    obtenerMovimientosPorAnioMes(uid, clave).then((datos) => {
-      setMovimientos((prev) => (prev?.[clave] ? prev : { ...prev, [clave]: datos?.movimientos || [] }));
-    });
-  }, [uid, clave, delMes, setMovimientos]);
-
-  useEffect(() => {
-    if (!uid || prestamos) return;
-    obtenerTodosPrestamos(uid, false, usuario)
-      .then((datos) => setPrestamosCache(uid, false, datos))
-      .catch((error) => console.warn("No se pudieron leer los préstamos para Inicio:", error));
-  }, [uid, usuario, prestamos, setPrestamosCache]);
+  useMovimientosEnVivo(uid, [clave]);
+  usePrestamosEnVivo(uid);
 
   const pagos = useMemo(() => cuentas
     .map((cuenta) => ({ cuenta, pago: obtenerProximoPagoTarjeta(cuenta) }))

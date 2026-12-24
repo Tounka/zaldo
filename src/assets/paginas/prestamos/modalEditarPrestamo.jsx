@@ -118,7 +118,6 @@ export const ModalEditarPrestamo = ({
     onClose,
     prestamo,
     uid,
-    onPrestamoActualizado,
     esAdmin = false,
 }) => {
     const [cargando, setCargando] = useState(false);
@@ -189,7 +188,6 @@ export const ModalEditarPrestamo = ({
             }
 
             await modificarPrestamo(uid, prestamo.id, dataActualizada);
-            onPrestamoActualizado?.({ ...prestamo, ...dataActualizada });
             Swal.fire({
                 icon: "success",
                 title: "Préstamo actualizado",
@@ -225,7 +223,6 @@ export const ModalEditarPrestamo = ({
             setCargando(true);
             const ok = await softDeletePrestamo(uid, prestamo.id);
             if (ok) {
-                onPrestamoActualizado?.({ ...prestamo, activo: false });
                 Swal.fire("Ocultado", "El préstamo ha sido desactivado.", "success");
                 onClose();
             } else {
@@ -239,7 +236,6 @@ export const ModalEditarPrestamo = ({
         setCargando(true);
         const ok = await reactivarPrestamo(uid, prestamo.id);
         if (ok) {
-            onPrestamoActualizado?.({ ...prestamo, activo: true });
             Swal.fire("Reactivado", "El préstamo vuelve a estar activo.", "success");
             onClose();
         } else {

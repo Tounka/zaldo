@@ -1,8 +1,9 @@
 import styled from "styled-components";
 import { useEffect, useMemo, useState } from "react";
 import { FaCoins } from "react-icons/fa";
-import { claveMes, obtenerConsumoDelMes } from "../../funciones/firebase/consumoIA";
+import { claveMes, escucharConsumoDelMes } from "../../funciones/firebase/consumoIA";
 import { avisarError } from "../../funciones/utils/avisos";
+import { useEnVivo } from "../../stores/useEnVivo";
 
 /*
  * Consumo de tokens de la IA por persona en un mes (consumoIA). El costo es
@@ -169,21 +170,21 @@ const detalleLlamadas = (llamadas) => Object.entries(llamadas)
   .map(([tipo, n]) => `${n} ${NOMBRES_LLAMADA[tipo] || tipo}`)
   .join(" · ");
 
+const SIN_CONSUMO = [];
+
 export const PanelConsumoIA = ({ personas = [] }) => {
   const [desplazamiento, setDesplazamiento] = useState(0);
-  const [consumo, setConsumo] = useState([]);
-  const [cargando, setCargando] = useState(true);
   const mes = claveMes(desplazamiento);
 
+  const { datos, cargando, error } = useEnVivo(
+    `consumoIA/${mes}`,
+    (alCambiar, alError) => escucharConsumoDelMes(mes, alCambiar, alError),
+  );
+  const consumo = datos || SIN_CONSUMO;
+
   useEffect(() => {
-    let vigente = true;
-    setCargando(true);
-    obtenerConsumoDelMes(mes)
-      .then((lista) => { if (vigente) setConsumo(lista); })
-      .catch((error) => avisarError("No se pudo cargar el consumo de la IA.", error))
-      .finally(() => { if (vigente) setCargando(false); });
-    return () => { vigente = false; };
-  }, [mes]);
+    if (error) avisarError("No se pudo cargar el consumo de la IA.", error);
+  }, [error]);
 
   const porUid = useMemo(() => Object.fromEntries(personas.map((persona) => [persona.uid, persona])), [personas]);
   const conCosto = consumo.some((fila) => fila.costoUSD > 0);

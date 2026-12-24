@@ -1,4 +1,4 @@
-import { collection, getDoc, getDocs, query, doc, addDoc, Timestamp, where, updateDoc, onSnapshot } from "firebase/firestore";
+import { collection, getDoc, query, doc, addDoc, Timestamp, where, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "./dbFirebase";
 import { obtenerPeriodoActual } from "../utils/tarjetasCredito";
 import Swal from "sweetalert2";
@@ -79,43 +79,19 @@ export const altaDeCuenta = async (values, uid) => {
 
 
 
-export const obtenerCuentas = async (uid) => {
-  if (!uid) return [];
-  const ref = collection(db, "usuarios", uid, "cuentas");
-
-  try {
-    const q = query(ref, where("activo", "==", true));
-    const querySnapshot = await getDocs(q);
-
-    const cuentas = querySnapshot.docs.map(leerCuenta);
-
-    return cuentas;
-
-  } catch (error) {
-    console.error("Error al obtener cuentas:", error);
-    if (error?.code !== "permission-denied") {
-      Swal.fire({ icon: "error", title: "Error", text: "Error al obtener cuentas." });
-    }
-    return [];
-  }
-};
-
-
 /**
- * Escucha las cuentas activas: un saldo que cambia en otro dispositivo (o una
- * cuenta nueva) llega solo. Ignora los ecos locales pendientes de subir, que
- * la pantalla ya aplicó por su cuenta.
+ * Escucha las cuentas activas. Las escrituras locales entran al instante y las de
+ * otro dispositivo llegan solas; sin red responde con la copia guardada.
  */
-export const escucharCuentas = (uid, alCambiar) => {
-  if (!uid) return () => {};
+export const escucharCuentas = (uid, alCambiar, alError) => {
   const q = query(collection(db, "usuarios", uid, "cuentas"), where("activo", "==", true));
   return onSnapshot(
     q,
-    (snap) => {
-      if (snap.metadata.hasPendingWrites) return;
-      alCambiar(snap.docs.map(leerCuenta));
+    (snap) => alCambiar(snap.docs.map(leerCuenta)),
+    (error) => {
+      console.error("Error al escuchar cuentas:", error);
+      alError?.(error);
     },
-    (error) => console.error("Error al escuchar cuentas:", error),
   );
 };
 
@@ -232,31 +208,21 @@ export const modificarInformacionCuenta = async (values, uid, cuentaId) => {
 };
 
 /*
- * Consulta las cuentas temporales archivadas (activo === false) sin necesitar
+ * Escucha las cuentas temporales archivadas (activo === false) sin necesitar
  * índice compuesto en Firestore: se filtra por un solo campo y se ordena aquí.
  */
-export const obtenerCuentasTemporalesHistorico = async (uid) => {
-  if (!uid) return [];
-  const ref = collection(db, "usuarios", uid, "cuentas");
-
-  try {
-    const q = query(ref, where("activo", "==", false));
-    const snap = await getDocs(q);
-    return snap.docs
+export const escucharCuentasTemporalesHistorico = (uid, alCambiar, alError) => {
+  const cierre = (cuenta) => (
+    fechaDeTimestampSeguro(cuenta.fechaCierre || cuenta.fechaDeModificacion)?.getTime() || 0
+  );
+  return onSnapshot(
+    query(collection(db, "usuarios", uid, "cuentas"), where("activo", "==", false)),
+    (snap) => alCambiar(snap.docs
       .map(leerCuenta)
       .filter((cuenta) => esCuentaTemporal(cuenta))
-      .sort((a, b) => {
-        const finA = fechaDeTimestampSeguro(a.fechaCierre || a.fechaDeModificacion)?.getTime() || 0;
-        const finB = fechaDeTimestampSeguro(b.fechaCierre || b.fechaDeModificacion)?.getTime() || 0;
-        return finB - finA;
-      });
-  } catch (error) {
-    console.error("Error al obtener histórico de cuentas temporales:", error);
-    if (error?.code !== "permission-denied") {
-      Swal.fire({ icon: "error", title: "Error", text: "No se pudo cargar el histórico de cuentas temporales." });
-    }
-    return [];
-  }
+      .sort((a, b) => cierre(b) - cierre(a))),
+    alError,
+  );
 };
 
 /**

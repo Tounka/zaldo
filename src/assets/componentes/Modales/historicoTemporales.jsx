@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import {
   FaArchive,
@@ -15,10 +15,13 @@ import {
   FaUndo,
 } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { useModalStore } from "../../stores/useModalStore";
 import { ModalEncabezado, ModalGenerico } from "./ModalGenerico";
-import { obtenerCuentasTemporalesHistorico } from "../../funciones/firebase/cuentas";
-import { obtenerMovimientosPorAnioMes } from "../../funciones/firebase/movimientos";
+import { useEnVivo } from "../../stores/useEnVivo";
+import { useMovimientosEnVivo } from "../../stores/useEscuchas";
+import { escucharCuentasTemporalesHistorico } from "../../funciones/firebase/cuentas";
+import { avisarError } from "../../funciones/utils/avisos";
 import {
   calcularDiasVigenciaCuenta,
   esCuentaTemporal,
@@ -448,101 +451,80 @@ const normalizarTexto = (texto) => String(texto || "")
   .replace(/[\u0300-\u036f]/g, "")
   .toLowerCase();
 
+const SIN_CUENTAS = [];
+
 export const ModalHistoricoTemporales = () => {
-  const { usuario, cuentas, movimientos, setMovimientos } = useAppStore();
+  const { usuario, cuentas, movimientos } = useCampos(useAppStore, "usuario", "cuentas", "movimientos");
+  const uid = usuario?.uid;
   const {
     isOpenHistoricoTemporales,
     setIsOpenHistoricoTemporales,
     abrirAgregarCuenta,
     abrirAgregarMovimiento,
     abrirMovimientoEntreCuentas,
-  } = useModalStore();
+  } = useCampos(
+    useModalStore,
+    "isOpenHistoricoTemporales", "setIsOpenHistoricoTemporales", "abrirAgregarCuenta", "abrirAgregarMovimiento", "abrirMovimientoEntreCuentas",
+  );
   const formatoMoneda = useFormatoMoneda();
 
   const [tab, setTab] = useState("archivadas");
   const [busqueda, setBusqueda] = useState("");
-  const [archivadas, setArchivadas] = useState([]);
-  const [cargando, setCargando] = useState(false);
   const [expandidaMovs, setExpandidaMovs] = useState({});
   const [expandidaNotas, setExpandidaNotas] = useState({});
-  const [movsPorCuenta, setMovsPorCuenta] = useState({});
-  const [cargandoMovs, setCargandoMovs] = useState({});
+
+  const historico = useEnVivo(
+    isOpenHistoricoTemporales && uid && `temporales/${uid}`,
+    (alCambiar, alError) => escucharCuentasTemporalesHistorico(uid, alCambiar, alError),
+  );
+  const archivadas = historico.datos || SIN_CUENTAS;
+  const cargando = historico.cargando;
+  useEffect(() => {
+    if (historico.error) avisarError("No se pudo cargar el histórico de cuentas temporales.", historico.error);
+  }, [historico.error]);
 
   const activas = useMemo(
     () => (cuentas || []).filter((cuenta) => esCuentaTemporal(cuenta)),
     [cuentas]
   );
 
-  const cargarHistorico = useCallback(async () => {
-    if (!usuario?.uid) return;
-    setCargando(true);
-    const lista = await obtenerCuentasTemporalesHistorico(usuario.uid);
-    setArchivadas(lista);
-    setCargando(false);
-  }, [usuario?.uid]);
-
   useEffect(() => {
-    if (!isOpenHistoricoTemporales) return;
-    setBusqueda("");
-    cargarHistorico();
-  }, [isOpenHistoricoTemporales, cargarHistorico]);
+    if (isOpenHistoricoTemporales) setBusqueda("");
+  }, [isOpenHistoricoTemporales]);
 
   const onClose = () => setIsOpenHistoricoTemporales(false);
 
-  const toggleMovimientos = async (cuenta) => {
-    const id = cuenta.id;
-    const seAbre = !expandidaMovs[id];
-    setExpandidaMovs((prev) => ({ ...prev, [id]: seAbre }));
-    if (!seAbre || movsPorCuenta[id] || !usuario?.uid) return;
+  // Meses de cada cuenta desplegada; quedan a la escucha mientras se ve.
+  const mesesPorCuenta = useMemo(() => Object.fromEntries(
+    (isOpenHistoricoTemporales ? [...archivadas, ...activas] : [])
+      .filter((cuenta) => expandidaMovs[cuenta.id])
+      .map((cuenta) => [
+        cuenta.id,
+        generarClavesMesEntreFechas(cuenta.fechaDeCreacion, cuenta.fechaCierre || new Date(), 24),
+      ])
+  ), [isOpenHistoricoTemporales, archivadas, activas, expandidaMovs]);
+  useMovimientosEnVivo(uid, [...new Set(Object.values(mesesPorCuenta).flat())].sort());
 
-    setCargandoMovs((prev) => ({ ...prev, [id]: true }));
-    try {
-      const claves = generarClavesMesEntreFechas(
-        cuenta.fechaDeCreacion,
-        cuenta.fechaCierre || new Date(),
-        24
-      );
-      const cache = movimientos || {};
-      const faltantes = claves.filter((clave) => !Array.isArray(cache[clave]));
+  const movsPorCuenta = useMemo(() => {
+    const instante = (movimiento) => fechaDeTimestampSeguro(movimiento.fechaMovimiento)?.getTime() || 0;
+    return Object.fromEntries(Object.entries(mesesPorCuenta)
+      .filter(([, claves]) => claves.every((clave) => movimientos[clave]))
+      .map(([id, claves]) => [
+        id,
+        filtrarMovimientosDeCuenta(claves.flatMap((clave) => movimientos[clave]), id)
+          .sort((a, b) => instante(b) - instante(a)),
+      ]));
+  }, [mesesPorCuenta, movimientos]);
 
-      const leidos = {};
-      if (faltantes.length > 0) {
-        const resultados = await Promise.all(
-          faltantes.map(async (clave) => {
-            const data = await obtenerMovimientosPorAnioMes(usuario.uid, clave);
-            return [clave, data?.movimientos || []];
-          })
-        );
-        resultados.forEach(([clave, lista]) => {
-          leidos[clave] = lista;
-        });
-        setMovimientos((prev) => ({ ...(prev || {}), ...leidos }));
-      }
-
-      const combinados = claves.flatMap((clave) => cache[clave] || leidos[clave] || []);
-      const propios = filtrarMovimientosDeCuenta(combinados, id).sort((a, b) => {
-        const tA = fechaDeTimestampSeguro(a.fechaMovimiento)?.getTime() || 0;
-        const tB = fechaDeTimestampSeguro(b.fechaMovimiento)?.getTime() || 0;
-        return tB - tA;
-      });
-      setMovsPorCuenta((prev) => ({ ...prev, [id]: propios }));
-    } finally {
-      setCargandoMovs((prev) => ({ ...prev, [id]: false }));
-    }
-  };
+  const toggleMovimientos = ({ id }) => setExpandidaMovs((prev) => ({ ...prev, [id]: !prev[id] }));
 
   const handleCerrarActiva = async (cuenta) => {
     const archivada = await confirmarCierreCuentaTemporal(cuenta, usuario?.uid);
     if (!archivada) return;
-    setArchivadas((prev) => [archivada, ...prev.filter((item) => item.id !== archivada.id)]);
     setTab("archivadas");
   };
 
-  const handleReabrir = async (cuenta) => {
-    const reabierta = await confirmarReaperturaCuentaTemporal(cuenta, usuario?.uid);
-    if (!reabierta) return;
-    setArchivadas((prev) => prev.filter((item) => item.id !== cuenta.id));
-  };
+  const handleReabrir = (cuenta) => confirmarReaperturaCuentaTemporal(cuenta, uid);
 
   const handleMoverSaldo = (cuenta) => {
     const saldo = obtenerSaldoTotalCuenta(cuenta);
@@ -822,7 +804,7 @@ export const ModalHistoricoTemporales = () => {
 
                   {abiertaMovs && (
                     <PanelMovimientos>
-                      {cargandoMovs[cuenta.id] ? (
+                      {!movs ? (
                         <span style={{ fontSize: "12px", color: "#675d7d" }}>
                           Consultando movimientos…
                         </span>

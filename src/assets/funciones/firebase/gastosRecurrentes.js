@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  onSnapshot,
   updateDoc,
 } from "firebase/firestore";
 import { db } from "./dbFirebase";
@@ -36,12 +37,19 @@ const normalizar = (recurrente = {}) => ({
   ultimoMesConfirmado: recurrente.ultimoMesConfirmado || "",
 });
 
-export const obtenerGastosRecurrentes = async (uid) => {
-  const snapshot = await getDocs(recurrentesRef(uid));
-  return snapshot.docs
-    .map((item) => normalizar({ id: item.id, ...item.data() }))
-    .sort((a, b) => a.diaDelMes - b.diaDelMes);
-};
+const leerRecurrentes = (snapshot) => snapshot.docs
+  .map((item) => normalizar({ id: item.id, ...item.data() }))
+  .sort((a, b) => a.diaDelMes - b.diaDelMes);
+
+export const obtenerGastosRecurrentes = async (uid) => leerRecurrentes(await getDocs(recurrentesRef(uid)));
+
+/* `confirmado` es false mientras solo se tenga la copia local. */
+export const escucharGastosRecurrentes = (uid, alCambiar, alError) => onSnapshot(
+  recurrentesRef(uid),
+  { includeMetadataChanges: true },
+  (snap) => alCambiar(leerRecurrentes(snap), { confirmado: !snap.metadata.fromCache || !navigator.onLine }),
+  alError,
+);
 
 export const crearGastoRecurrente = async (uid, datos) => {
   const aGuardar = {

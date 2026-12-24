@@ -1,4 +1,4 @@
-import { collection, getDocs, query, doc, addDoc, where, updateDoc } from "firebase/firestore";
+import { collection, query, doc, addDoc, where, updateDoc, onSnapshot } from "firebase/firestore";
 import { db } from "./dbFirebase";
 import Swal from "sweetalert2";
 
@@ -48,22 +48,14 @@ export const actualizarInstitucion = async (uid, institucionId, values) => {
   }
 };
 
-export const obtenerInstituciones = async (uid) => {
-  const ref = collection(db, "usuarios", uid, "instituciones");
-
-  try {
-    const q = query(ref, where("activo", "==", true));
-    const querySnapshot = await getDocs(q);
-
-    const instituciones = querySnapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    }));
-
-    return instituciones;
-
-  } catch {
-    Swal.fire({ icon: "error", title: "Error", text: "Error al obtener instituciones." });
-    return [];
-  }
+export const escucharInstituciones = (uid, alCambiar, alError) => {
+  const q = query(collection(db, "usuarios", uid, "instituciones"), where("activo", "==", true));
+  return onSnapshot(
+    q,
+    (snap) => alCambiar(snap.docs.map((item) => ({ id: item.id, ...item.data() }))),
+    (error) => {
+      console.error("Error al escuchar instituciones:", error);
+      alError?.(error);
+    },
+  );
 };

@@ -37,6 +37,7 @@ import { descargarRespaldo, restaurarRespaldo } from "../../funciones/firebase/r
 import { BotonDatos, ModalDatos } from "../../componentes/Modales/ModalDatos";
 import { sincronizarPerfilConAuth } from "../../funciones/firebase/usuario";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 
 const ESCRITORIO = "(min-width: 960px)";
 
@@ -609,7 +610,7 @@ const obtenerSnapshotAuth = (usuario) => usuario ? ({
 }) : null;
 
 export const PaginaPerfilUx = () => {
-    const { usuario, setUsuario, cargarDatos } = useAppStore();
+    const { usuario, setUsuario } = useCampos(useAppStore, "usuario", "setUsuario");
     const [cuenta, setCuenta] = useState(() => obtenerSnapshotAuth(auth.currentUser));
     const [cuentaCargada, setCuentaCargada] = useState(false);
     const [modalDatosAbierto, setModalDatosAbierto] = useState(false);
@@ -890,11 +891,9 @@ export const PaginaPerfilUx = () => {
 
         await ejecutar("cargarRespaldo", async () => {
             const resultado = await restaurarRespaldo(datosJson, uid);
-            useAppStore.getState().limpiarAhorros?.();
-            useAppStore.getState().limpiarDespensa?.(uid);
-            useAppStore.getState().limpiarPrestamos?.();
-            useAppStore.getState().setMovimientos({});
-            await cargarDatos(uid);
+            // Lo demás está a la escucha y se actualiza solo.
+            useAppStore.getState().limpiarAhorros();
+            await useAppStore.getState().precargarAhorros(uid);
 
             if (resultado.errores?.length) {
                 setAviso({

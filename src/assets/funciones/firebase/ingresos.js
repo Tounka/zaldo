@@ -117,17 +117,21 @@ export const obtenerOAInicializarIngresosAnio = async (uid, year) => {
 
 /**
  * Escucha el año en vivo: cualquier cambio hecho en otro dispositivo (o desde
- * el asistente) llega a la pantalla sin recargar. Mientras el documento no
- * exista no se llama a `alCambiar`: la página usa la estructura base.
+ * el asistente) llega a la pantalla sin recargar. Si el año no tiene documento
+ * se avisa con `alFaltar`: la página usa la estructura base.
  */
-export const escucharIngresosAnio = (uid, year, alCambiar) => {
+export const escucharIngresosAnio = (uid, year, alCambiar, alFaltar) => {
     if (!uid || !year) return () => {};
     return onSnapshot(
         getDocRef(uid, year),
         (snap) => {
             if (snap.exists()) alCambiar({ id: snap.id, ...snap.data() });
+            else alFaltar?.();
         },
-        (error) => console.error(`Error al escuchar ingresos ${year}:`, error),
+        (error) => {
+            console.error(`Error al escuchar ingresos ${year}:`, error);
+            alFaltar?.();
+        },
     );
 };
 

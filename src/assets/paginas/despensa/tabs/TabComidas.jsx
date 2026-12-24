@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
 import styled from "styled-components";
 import Swal from "sweetalert2";
+import { useEnVivo } from "../../../stores/useEnVivo";
 import {
     FaUtensils,
     FaPlus,
@@ -14,7 +15,7 @@ import {
     FaCheck,
 } from "react-icons/fa";
 import { fechaDiaMes } from "../../../funciones/utils/fechas";
-import { toFechaKey, obtenerMesKey } from "../../../funciones/firebase/despensa";
+import { escucharComidasMesDespensa, toFechaKey, obtenerMesKey } from "../../../funciones/firebase/despensa";
 import { ModalRegistrarComida } from "../modales/ModalRegistrarComida";
 import { ModalGestionAlimentosConstantes } from "../modales/ModalGestionAlimentosConstantes";
 
@@ -622,18 +623,18 @@ const FilaDiaHistorial = styled.div`
 
 const formatMoney = (n) => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 
+const SIN_COMIDAS = [];
+
 export const TabComidas = ({
     catalogo,
     onRegistrarComida,
     onEliminarComida,
     onGuardarAlimentoConstante,
     onEliminarAlimentoConstante,
-    onCargarComidasMes,
+    uid,
 }) => {
     const hoyKey = useMemo(() => toFechaKey(new Date()), []);
     const [fechaSeleccionada, setFechaSeleccionada] = useState(hoyKey);
-    const [comidasDelMes, setComidasDelMes] = useState([]);
-    const [cargandoComidas, setCargandoComidas] = useState(false);
 
     // Modales
     const [modalComidaAbierto, setModalComidaAbierto] = useState(false);
@@ -647,23 +648,12 @@ export const TabComidas = ({
         return `${partes[0]}${partes[1]}`;
     }, [fechaSeleccionada]);
 
-    // Cargar comidas del mes actual
-    const cargarComidas = useCallback(async () => {
-        if (!onCargarComidasMes) return;
-        setCargandoComidas(true);
-        try {
-            const data = await onCargarComidasMes(mesKeySeleccionado);
-            setComidasDelMes(data || []);
-        } catch (error) {
-            console.error("Error al cargar comidas:", error);
-        } finally {
-            setCargandoComidas(false);
-        }
-    }, [mesKeySeleccionado, onCargarComidasMes]);
-
-    useEffect(() => {
-        cargarComidas();
-    }, [cargarComidas]);
+    const comidasEnVivo = useEnVivo(
+        uid && `comidas/${uid}/${mesKeySeleccionado}`,
+        (alCambiar, alError) => escucharComidasMesDespensa(uid, mesKeySeleccionado, alCambiar, alError),
+    );
+    const comidasDelMes = comidasEnVivo.datos || SIN_COMIDAS;
+    const cargandoComidas = comidasEnVivo.cargando;
 
     // Comidas filtradas para el día seleccionado
     const comidasDelDia = useMemo(() => {
@@ -737,7 +727,6 @@ export const TabComidas = ({
 
     const handleGuardarComidaFinal = async (datos) => {
         await onRegistrarComida(datos);
-        await cargarComidas();
     };
 
     const handleEliminarComida = async (comida) => {
@@ -763,7 +752,6 @@ export const TabComidas = ({
             mesKey: mesKeySeleccionado,
             revertirInventario: revertir,
         });
-        await cargarComidas();
     };
 
     // Formato amigable de fecha seleccionada

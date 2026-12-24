@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import styled, { keyframes } from "styled-components";
 import {
     FaWarehouse,
@@ -7,17 +7,17 @@ import {
     FaClipboardCheck,
     FaChartLine,
     FaPlus,
-    FaSyncAlt,
     FaRobot,
     FaFileCsv,
     FaBoxes,
 } from "react-icons/fa";
 import { AREAS_DESPENSA, colorArea } from "./areasYCategorias";
 import { useAppStore } from "../../stores/useAppStore";
+import { useEnVivo } from "../../stores/useEnVivo";
+import { useDespensaEnVivo } from "../../stores/useEscuchas";
 import {
-    obtenerDespensa,
-    obtenerHistorialComprasDespensa,
-    obtenerHistorialMovimientosDespensa,
+    escucharHistorialComprasDespensa,
+    escucharHistorialMovimientosDespensa,
     obtenerMesKey,
     marcarNecesarioDespensa,
     registrarEntradaRapidaDespensa,
@@ -27,7 +27,6 @@ import {
     guardarEdicionProductoCompleto,
     guardarAlimentoConstanteDespensa,
     eliminarAlimentoConstanteDespensa,
-    obtenerComidasMesDespensa,
     registrarComidaDiariaDespensa,
     eliminarComidaDiariaDespensa,
     revertirConsumoDespensa,
@@ -218,11 +217,16 @@ const VISTAS_DESPENSA = [
     { id: "metricas", nombre: "Métricas", icono: <FaChartLine aria-hidden="true" /> },
 ];
 
+const SIN_HISTORIAL = [];
+
 export const PaginaDespensaUx = () => {
-    const { usuario, setDespensaUsuario } = useAppStore();
-    const [catalogo, setCatalogo] = useState(null);
-    const [inventario, setInventario] = useState(null);
-    const [cargando, setCargando] = useState(true);
+    const usuario = useAppStore((state) => state.usuario);
+    const uid = usuario?.uid;
+    useDespensaEnVivo(uid);
+    const despensa = useAppStore((state) => state.despensaPorUsuario[uid]);
+    const cargando = !despensa;
+    const catalogo = despensa?.catalogo || null;
+    const inventario = despensa?.inventario || null;
 
     // Pestaña activa persistida en memoria
     const [tabActivo, setTabActivoState] = useState(() => {
@@ -274,67 +278,22 @@ export const PaginaDespensaUx = () => {
     const [modalDatosAbierto, setModalDatosAbierto] = useState(false);
 
     // Historial para pestaña de métricas
-    const [historialCompras, setHistorialCompras] = useState([]);
-    const [historialMovimientos, setHistorialMovimientos] = useState([]);
-    const [cargandoMovimientos, setCargandoMovimientos] = useState(false);
-
-    const cargarDatos = useCallback(async (forzarFirebase = false) => {
-        if (!usuario?.uid) return;
-
-        // Intentar primero desde caché local para 0 lecturas inmediatas
-        const dataCache = useAppStore.getState().despensaPorUsuario[usuario.uid];
-        if (dataCache && !forzarFirebase) {
-            setCatalogo(dataCache.catalogo || null);
-            setInventario(dataCache.inventario || null);
-            setCargando(false);
-            return;
-        }
-
-        setCargando(true);
-        try {
-            const data = await obtenerDespensa(usuario.uid);
-            setCatalogo(data.catalogo);
-            setInventario(data.inventario);
-            setDespensaUsuario(usuario.uid, { catalogo: data.catalogo, inventario: data.inventario });
-        } catch (error) {
-            console.error("Error al cargar despensa:", error);
-            avisarError("No se pudo cargar la despensa");
-        } finally {
-            setCargando(false);
-        }
-    }, [usuario?.uid, setDespensaUsuario]);
-
-    useEffect(() => {
-        cargarDatos();
-    }, [cargarDatos]);
+    const enMetricas = tabActivo === "metricas" && uid;
+    const anioActual = new Date().getFullYear();
+    const mesActual = obtenerMesKey(new Date());
+    const comprasEnVivo = useEnVivo(
+        enMetricas && `despensaCompras/${uid}/${anioActual}`,
+        (alCambiar, alError) => escucharHistorialComprasDespensa(uid, anioActual, alCambiar, alError),
+    );
+    const movimientosEnVivo = useEnVivo(
+        enMetricas && `despensaMovimientos/${uid}/${mesActual}`,
+        (alCambiar, alError) => escucharHistorialMovimientosDespensa(uid, mesActual, alCambiar, alError),
+    );
 
     // Los sonidos se sintetizan una vez; así el primer toque no suena tarde.
     useEffect(() => {
         precargarSonidos(["consumir", "agregarCarrito", "quitarCarrito", "compra", "deshacer", "cambioVista"]);
     }, []);
-
-    // Cargar historial si entra a la pestaña métricas
-    useEffect(() => {
-        if (tabActivo === "metricas" && usuario?.uid) {
-            const cargarHistoricos = async () => {
-                setCargandoMovimientos(true);
-                try {
-                    const mesKey = obtenerMesKey(new Date());
-                    const [compras, movs] = await Promise.all([
-                        obtenerHistorialComprasDespensa(usuario.uid, new Date().getFullYear()),
-                        obtenerHistorialMovimientosDespensa(usuario.uid, mesKey),
-                    ]);
-                    setHistorialCompras(compras);
-                    setHistorialMovimientos(movs);
-                } catch (error) {
-                    console.error("Error al cargar históricos:", error);
-                } finally {
-                    setCargandoMovimientos(false);
-                }
-            };
-            cargarHistoricos();
-        }
-    }, [tabActivo, usuario?.uid]);
 
     // Handlers de acciones principales
     const handleAbrirEntrada = (producto = null) => {
@@ -350,14 +309,11 @@ export const PaginaDespensaUx = () => {
     const handleGuardarEdicionProducto = async (productoId, datos) => {
         if (!usuario?.uid) return;
         try {
-            const res = await guardarEdicionProductoCompleto(usuario.uid, {
+            await guardarEdicionProductoCompleto(usuario.uid, {
                 productoId,
                 datos,
                 catalogo,
             });
-            setCatalogo(res.catalogo);
-            setInventario(res.inventario);
-            setDespensaUsuario(usuario.uid, res);
             avisarExito("¡Producto actualizado exitosamente!");
         } catch (error) {
             console.error("Error al guardar edición de producto:", error);
@@ -369,13 +325,10 @@ export const PaginaDespensaUx = () => {
     const handleGuardarEntradaRapida = async (datos) => {
         if (!usuario?.uid) return;
         try {
-            const res = await registrarEntradaRapidaDespensa(usuario.uid, {
+            await registrarEntradaRapidaDespensa(usuario.uid, {
                 ...datos,
                 catalogo,
             });
-            setCatalogo(res.catalogo);
-            setInventario(res.inventario);
-            setDespensaUsuario(usuario.uid, res);
             avisarExito("¡Producto ingresado a la despensa!", { sonido: "compra" });
         } catch (error) {
             console.error("Error al guardar entrada:", error);
@@ -387,13 +340,10 @@ export const PaginaDespensaUx = () => {
     const handleImportarIA = async (datos) => {
         if (!usuario?.uid) return;
         try {
-            const res = await registrarEntradaLoteIADespensa(usuario.uid, {
+            await registrarEntradaLoteIADespensa(usuario.uid, {
                 ...datos,
                 catalogo,
             });
-            setCatalogo(res.catalogo);
-            setInventario(res.inventario);
-            setDespensaUsuario(usuario.uid, res);
             avisarExito(`¡Se importaron ${datos.items.length} productos a tu despensa!`, { sonido: "compra" });
         } catch (error) {
             console.error("Error al importar ticket IA:", error);
@@ -405,14 +355,11 @@ export const PaginaDespensaUx = () => {
     const handleConfirmarGasto = async (consumos, motivo) => {
         if (!usuario?.uid) return;
         try {
-            const res = await registrarConsumoLoteDespensa(usuario.uid, {
+            await registrarConsumoLoteDespensa(usuario.uid, {
                 consumos,
                 motivo,
                 catalogo,
             });
-            setCatalogo(res.catalogo);
-            setInventario(res.inventario);
-            setDespensaUsuario(usuario.uid, res);
             avisarExito("¡Consumo registrado exitosamente!", { sonido: "consumir" });
             setTabActivo("inventario");
         } catch (error) {
@@ -424,30 +371,18 @@ export const PaginaDespensaUx = () => {
 
     /*
      * "Usé 1" desde la tarjeta del inventario. Los toques se encadenan y cada uno
-     * parte del catálogo que dejó el anterior: si dos corrían con el mismo
-     * catálogo, el segundo resultado borraba en pantalla el descuento del primero.
+     * parte del catálogo que dejó el anterior, para no descontar de más.
      */
-    const catalogoRef = useRef(catalogo);
-    useEffect(() => {
-        catalogoRef.current = catalogo;
-    }, [catalogo]);
+    const catalogoVigente = () => useAppStore.getState().despensaPorUsuario[uid]?.catalogo;
     const colaConsumoRef = useRef(Promise.resolve());
-
-    const aplicarResultadoEncolado = (res) => {
-        catalogoRef.current = res.catalogo;
-        setCatalogo(res.catalogo);
-        setInventario(res.inventario);
-        setDespensaUsuario(usuario.uid, res);
-    };
 
     /* Va a la misma cola que "Usé 1" para partir siempre del catálogo más nuevo. */
     const handleDeshacerConsumo = (movimientos) => {
         const tarea = colaConsumoRef.current.then(async () => {
-            const res = await revertirConsumoDespensa(usuario.uid, {
+            await revertirConsumoDespensa(usuario.uid, {
                 movimientos,
-                catalogo: catalogoRef.current,
+                catalogo: catalogoVigente(),
             });
-            aplicarResultadoEncolado(res);
         });
         colaConsumoRef.current = tarea.catch(() => {});
         return tarea.catch((error) => {
@@ -459,7 +394,7 @@ export const PaginaDespensaUx = () => {
     const handleConsumoRapido = (productoId, presentacionId) => {
         if (!usuario?.uid) return;
         const tarea = colaConsumoRef.current.then(async () => {
-            const catalogoActual = catalogoRef.current;
+            const catalogoActual = catalogoVigente();
             const producto = catalogoActual?.productos?.[productoId];
             const presentacion = producto?.presentaciones?.[presentacionId];
             const stock = Number(presentacion?.stockActual || 0);
@@ -472,7 +407,6 @@ export const PaginaDespensaUx = () => {
                 motivo: "Consumo rápido",
                 catalogo: catalogoActual,
             });
-            aplicarResultadoEncolado(res);
             avisarBreve(`−${cantidad} ${presentacion.nombre} · ${producto.nombre}`, {
                 sonido: "consumir",
                 deshacer: () => handleDeshacerConsumo(res.movimientos),
@@ -490,7 +424,7 @@ export const PaginaDespensaUx = () => {
         try {
             // Un solo ticket y una sola escritura: antes era una compra por
             // producto y, si una fallaba, las anteriores ya se habían guardado.
-            const res = await registrarEntradaLoteIADespensa(usuario.uid, {
+            await registrarEntradaLoteIADespensa(usuario.uid, {
                 items: compras.map((item) => ({
                     producto: item.nombre,
                     productoId: item.productoId,
@@ -508,9 +442,6 @@ export const PaginaDespensaUx = () => {
                 metodoCaptura: "super",
                 catalogo,
             });
-            setCatalogo(res.catalogo);
-            setInventario(res.inventario);
-            setDespensaUsuario(usuario.uid, res);
             avisarExito(`¡Se registraron ${compras.length} compras en tu despensa!`, { sonido: "compra" });
             setTabActivo("inventario");
         } catch (error) {
@@ -528,9 +459,6 @@ export const PaginaDespensaUx = () => {
                 catalogo,
             });
             if (res) {
-                setCatalogo(res.catalogo);
-                setInventario(res.inventario);
-                setDespensaUsuario(usuario.uid, res);
                 avisarExito("¡Despensa conciliada correctamente!", { sonido: "conciliar" });
             }
         } catch (error) {
@@ -545,20 +473,6 @@ export const PaginaDespensaUx = () => {
         try {
             if (nuevoEstado) sonar("necesario");
             await marcarNecesarioDespensa(usuario.uid, productoId, nuevoEstado, catalogo);
-            if (!catalogo?.productos?.[productoId]) return;
-            const catalogoActualizado = {
-                ...catalogo,
-                productos: {
-                    ...catalogo.productos,
-                    [productoId]: {
-                        ...catalogo.productos[productoId],
-                        necesario: nuevoEstado,
-                    },
-                },
-            };
-            setCatalogo(catalogoActualizado);
-            // La despensa se sirve desde caché: sin esto, al volver se veía el valor anterior.
-            setDespensaUsuario(usuario.uid, { catalogo: catalogoActualizado, inventario });
         } catch (error) {
             console.error("Error al alternar necesario:", error);
             avisarError("No se pudo actualizar el producto");
@@ -568,15 +482,10 @@ export const PaginaDespensaUx = () => {
     const handleRegistrarComida = async (datosComida) => {
         if (!usuario?.uid) return;
         try {
-            const res = await registrarComidaDiariaDespensa(usuario.uid, {
+            await registrarComidaDiariaDespensa(usuario.uid, {
                 comida: datosComida,
                 catalogo,
             });
-            if (res.catalogo) {
-                setCatalogo(res.catalogo);
-                setInventario(res.inventario);
-                setDespensaUsuario(usuario.uid, res);
-            }
             avisarExito("¡Comida registrada exitosamente!", { sonido: "comida" });
         } catch (error) {
             console.error("Error al registrar comida:", error);
@@ -588,17 +497,12 @@ export const PaginaDespensaUx = () => {
     const handleEliminarComida = async ({ comidaId, mesKey, revertirInventario }) => {
         if (!usuario?.uid) return;
         try {
-            const res = await eliminarComidaDiariaDespensa(usuario.uid, {
+            await eliminarComidaDiariaDespensa(usuario.uid, {
                 comidaId,
                 mesKey,
                 revertirInventario,
                 catalogo,
             });
-            if (res.catalogo) {
-                setCatalogo(res.catalogo);
-                setInventario(res.inventario);
-                setDespensaUsuario(usuario.uid, res);
-            }
             avisarExito("Comida eliminada del historial");
         } catch (error) {
             console.error("Error al eliminar comida:", error);
@@ -610,12 +514,7 @@ export const PaginaDespensaUx = () => {
     const handleGuardarAlimentoConstante = async (alimento) => {
         if (!usuario?.uid) return;
         try {
-            const res = await guardarAlimentoConstanteDespensa(usuario.uid, alimento, catalogo);
-            if (res.catalogo) {
-                setCatalogo(res.catalogo);
-                setInventario(res.inventario);
-                setDespensaUsuario(usuario.uid, res);
-            }
+            await guardarAlimentoConstanteDespensa(usuario.uid, alimento, catalogo);
             avisarExito("¡Alimento frecuente guardado!");
         } catch (error) {
             console.error("Error al guardar alimento frecuente:", error);
@@ -627,12 +526,7 @@ export const PaginaDespensaUx = () => {
     const handleEliminarAlimentoConstante = async (alimentoId) => {
         if (!usuario?.uid) return;
         try {
-            const res = await eliminarAlimentoConstanteDespensa(usuario.uid, alimentoId, catalogo);
-            if (res.catalogo) {
-                setCatalogo(res.catalogo);
-                setInventario(res.inventario);
-                setDespensaUsuario(usuario.uid, res);
-            }
+            await eliminarAlimentoConstanteDespensa(usuario.uid, alimentoId, catalogo);
             avisarExito("Alimento frecuente eliminado");
         } catch (error) {
             console.error("Error al eliminar alimento frecuente:", error);
@@ -741,7 +635,7 @@ export const PaginaDespensaUx = () => {
                             onEliminarComida={handleEliminarComida}
                             onGuardarAlimentoConstante={handleGuardarAlimentoConstante}
                             onEliminarAlimentoConstante={handleEliminarAlimentoConstante}
-                            onCargarComidasMes={(mesKey) => obtenerComidasMesDespensa(usuario?.uid, mesKey)}
+                            uid={uid}
                         />
                     )}
 
@@ -772,9 +666,9 @@ export const PaginaDespensaUx = () => {
                     {tabActivo === "metricas" && (
                         <TabMetricas
                             catalogo={catalogo}
-                            historialCompras={historialCompras}
-                            historialMovimientos={historialMovimientos}
-                            cargandoMovimientos={cargandoMovimientos}
+                            historialCompras={comprasEnVivo.datos || SIN_HISTORIAL}
+                            historialMovimientos={movimientosEnVivo.datos || SIN_HISTORIAL}
+                            cargandoMovimientos={comprasEnVivo.cargando || movimientosEnVivo.cargando}
                         />
                     )}
                 </>
@@ -833,14 +727,6 @@ export const PaginaDespensaUx = () => {
                         onClick: () => exportarInventarioCSV(catalogo),
                         deshabilitado: !catalogo?.productos,
                         textoAccion: "Descargar",
-                    },
-                    {
-                        id: "sincronizar",
-                        titulo: "Sincronizar desde la nube",
-                        descripcion: "Reemplaza la copia local por los datos guardados en Firebase (útil si cambiaste algo en otro dispositivo).",
-                        icono: <FaSyncAlt />,
-                        onClick: () => cargarDatos(true),
-                        textoAccion: "Sincronizar",
                     },
                 ]}
             />

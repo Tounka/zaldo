@@ -4,6 +4,7 @@ import {
     getDocs,
     doc,
     getDoc,
+    onSnapshot,
     updateDoc,
     query,
     where,
@@ -137,23 +138,6 @@ export const crearPrestamo = async (values, uid) => {
 };
 
 /**
- * Obtiene todos los préstamos pendientes del usuario (excluyendo soft-deleted).
- */
-export const obtenerPrestamosPendientes = async (uid) => {
-    const ref = getRef(uid);
-    try {
-        const q = query(ref, where("estado", "==", "pendiente"));
-        const snap = await getDocs(q);
-        return snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .filter((p) => p.activo !== false);
-    } catch (error) {
-        console.error("Error al obtener préstamos:", error);
-        return [];
-    }
-};
-
-/**
  * Obtiene todos los préstamos para la vista de cobranza/admin con soporte de filtrado de asignación.
  * Si usuarioActual no es admin, se devuelven sólo los préstamos asignados a su UID/email o creados por él.
  */
@@ -218,6 +202,84 @@ export const obtenerTodosPrestamos = async (uid, incluirInactivos = false, usuar
         console.error("Error al obtener todos los préstamos:", error);
         return [];
     }
+};
+
+/**
+ * Escucha los préstamos propios y los que otros dueños le asignaron a `uid`.
+ * Los ajenos se siguen uno por uno: el cobrador no puede listar esa colección,
+ * solo leer las rutas que dice su índice de asignaciones.
+ * Entrega { propios, asignados }, incluidos los inactivos.
+ */
+export const escucharPrestamos = (uid, alCambiar, alError) => {
+    let propios = null;
+    let indiceListo = false;
+    const asignados = new Map();
+
+    const emitir = () => {
+        const ajenos = [...asignados.values()].map((entrada) => entrada.prestamo);
+        if (!propios || !indiceListo || ajenos.includes(undefined)) return;
+        alCambiar({ propios, asignados: ajenos.filter(Boolean) });
+    };
+
+    const seguirAsignado = (clave, { ownerUid, prestamoId }) => {
+        const entrada = { prestamo: undefined, detener: null };
+        asignados.set(clave, entrada);
+        const recibir = (prestamo) => {
+            entrada.prestamo = prestamo;
+            emitir();
+        };
+        entrada.detener = onSnapshot(
+            doc(db, "prestamos", ownerUid, "prestamos", prestamoId),
+            (snap) => recibir(snap.exists() ? { id: snap.id, ...snap.data(), ownerUid } : null),
+            (error) => {
+                // Entrada huérfana o ya sin permiso: se ignora
+                console.warn("Asignación sin acceso:", clave, error);
+                recibir(null);
+            },
+        );
+    };
+
+    const detenerPropios = onSnapshot(
+        getRef(uid),
+        (snap) => {
+            propios = snap.docs.map((d) => ({ id: d.id, ...d.data(), ownerUid: uid }));
+            emitir();
+        },
+        (error) => {
+            console.error("Error al escuchar préstamos:", error);
+            alError?.(error);
+        },
+    );
+
+    const detenerIndice = onSnapshot(
+        collection(db, "asignaciones", uid, "prestamos"),
+        (snap) => {
+            const vigentes = new Map(snap.docs
+                .map((d) => [d.id, d.data()])
+                .filter(([, e]) => e.ownerUid && e.prestamoId && e.ownerUid !== uid));
+            [...asignados].forEach(([clave, entrada]) => {
+                if (vigentes.has(clave)) return;
+                entrada.detener?.();
+                asignados.delete(clave);
+            });
+            vigentes.forEach((entrada, clave) => {
+                if (!asignados.has(clave)) seguirAsignado(clave, entrada);
+            });
+            indiceListo = true;
+            emitir();
+        },
+        (error) => {
+            console.warn("No se pudo escuchar el índice de asignaciones:", error);
+            indiceListo = true;
+            emitir();
+        },
+    );
+
+    return () => {
+        detenerPropios();
+        detenerIndice();
+        asignados.forEach((entrada) => entrada.detener?.());
+    };
 };
 
 /**

@@ -6,6 +6,7 @@ import {
     getDoc,
     getDocs,
     increment,
+    onSnapshot,
     query,
     setDoc,
     Timestamp,
@@ -788,6 +789,28 @@ export const obtenerDespensa = async (uid) => {
     };
 };
 
+/**
+ * Escucha el catálogo. Si no existe, `leerCatalogo` lo confirma con el servidor
+ * y migra el modelo viejo; lo que escriba vuelve por esta misma escucha.
+ */
+export const escucharDespensa = (uid, alCambiar, alError) => {
+    let creando = false;
+    return onSnapshot(
+        catalogoRef(uid),
+        (snap) => {
+            if (snap.exists()) {
+                const catalogo = snap.data();
+                alCambiar({ catalogo, inventario: derivarInventario(catalogo) });
+                return;
+            }
+            if (creando || !navigator.onLine) return;
+            creando = true;
+            leerCatalogo(uid).catch(alError);
+        },
+        alError,
+    );
+};
+
 /* ═════════════════════  Escritura  ═════════════════════ */
 
 const construirResultado = (catalogo, payload, extra = {}) => {
@@ -1338,59 +1361,43 @@ export const ajustarStockFisicoDespensa = async (uid, { productoId, presentacion
     });
 };
 
-export const obtenerHistorialComprasDespensa = async (uid, anio = new Date().getFullYear()) => {
-    if (!uid) return [];
-    const anioStr = String(anio);
+const fechaDeRegistro = (registro) => registro.fecha?.toDate?.() || new Date(registro.fecha || 0);
+const masRecientePrimero = (a, b) => fechaDeRegistro(b) - fechaDeRegistro(a);
+
+// Antes de los documentos anuales cada ticket era un documento suelto.
+const obtenerComprasLegacy = async (uid, anio) => {
     try {
-        const snap = await getDoc(comprasAnioRef(uid, anioStr));
-        let compras = [];
-        if (snap.exists()) {
-            compras = snap.data().compras || [];
-        }
-
-        // Consultar colección legacy si el documento anual no contiene registros
-        if (compras.length === 0) {
-            try {
-                const legacySnap = await getDocs(comprasRef(uid));
-                legacySnap.docs.forEach((docSnap) => {
-                    const data = { id: docSnap.id, ...docSnap.data() };
-                    const fechaObj = data.fecha?.toDate?.() || new Date(data.fecha || 0);
-                    if (String(fechaObj.getFullYear()) === anioStr) {
-                        compras.push(data);
-                    }
-                });
-            } catch (legacyError) {
-                console.warn("No se pudieron cargar compras legacy:", legacyError);
-            }
-        }
-
-        return compras.sort((a, b) => {
-            const fechaA = a.fecha?.toDate?.() || new Date(a.fecha || 0);
-            const fechaB = b.fecha?.toDate?.() || new Date(b.fecha || 0);
-            return fechaB - fechaA;
-        });
+        const legacySnap = await getDocs(comprasRef(uid));
+        return legacySnap.docs
+            .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
+            .filter((compra) => fechaDeRegistro(compra).getFullYear() === Number(anio));
     } catch (error) {
-        console.error("Error al obtener compras de despensa:", error);
+        console.warn("No se pudieron cargar compras legacy:", error);
         return [];
     }
 };
 
-export const obtenerHistorialMovimientosDespensa = async (uid, mesKey) => {
-    if (!uid || !mesKey) return [];
-    try {
-        const snap = await getDoc(movimientosMesRef(uid, mesKey));
-        if (!snap.exists()) return [];
-        const data = snap.data();
-        return (data.movimientos || []).sort((a, b) => {
-            const fechaA = a.fecha?.toDate?.() || new Date(a.fecha || 0);
-            const fechaB = b.fecha?.toDate?.() || new Date(b.fecha || 0);
-            return fechaB - fechaA;
-        });
-    } catch (error) {
-        console.error("Error al obtener movimientos de despensa:", error);
-        return [];
-    }
+/* Compras del año, de la más reciente a la más vieja. */
+export const escucharHistorialComprasDespensa = (uid, anio, alCambiar, alError) => {
+    let version = 0;
+    const detener = onSnapshot(comprasAnioRef(uid, anio), async (snap) => {
+        version += 1;
+        const mia = version;
+        const compras = snap.data()?.compras || [];
+        const lista = compras.length ? compras : await obtenerComprasLegacy(uid, anio).catch(() => []);
+        if (mia === version) alCambiar([...lista].sort(masRecientePrimero));
+    }, alError);
+    return () => {
+        version = -1;
+        detener();
+    };
 };
+
+export const escucharHistorialMovimientosDespensa = (uid, mesKey, alCambiar, alError) => onSnapshot(
+    movimientosMesRef(uid, mesKey),
+    (snap) => alCambiar([...(snap.data()?.movimientos || [])].sort(masRecientePrimero)),
+    alError,
+);
 
 export const puedeConvertirUnidadDespensa = unidadesCompatibles;
 
@@ -2179,22 +2186,12 @@ export const eliminarAlimentoConstanteDespensa = async (uid, alimentoId, catalog
     return construirResultado(catalogo, payload);
 };
 
-/**
- * Lee el listado de comidas de un mes específico (YYYYMM).
- * Cuesta solo 1 lectura a Firestore para todo el mes.
- */
-export const obtenerComidasMesDespensa = async (uid, mesKey) => {
-    if (!uid || !mesKey) return [];
-    try {
-        const snap = await getDoc(comidasMesRef(uid, mesKey));
-        if (!snap.exists()) return [];
-        const data = snap.data();
-        return Array.isArray(data.comidas) ? data.comidas : [];
-    } catch (error) {
-        console.error("Error al obtener comidas del mes:", error);
-        return [];
-    }
-};
+/** Escucha las comidas de un mes (YYYYMM): un solo documento para todo el mes. */
+export const escucharComidasMesDespensa = (uid, mesKey, alCambiar, alError) => onSnapshot(
+    comidasMesRef(uid, mesKey),
+    (snap) => alCambiar(Array.isArray(snap.data()?.comidas) ? snap.data().comidas : []),
+    alError,
+);
 
 /**
  * Registra una comida para un día determinado.

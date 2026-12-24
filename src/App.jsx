@@ -9,13 +9,13 @@ import { auth } from "./assets/funciones/firebase/dbFirebase";
 import { onAuthStateChanged } from "firebase/auth";
 import { obtenerPerfilAutenticado } from "./assets/funciones/firebase/usuario";
 import { precargarTopo } from "./assets/componentes/topo/topoAssets";
-import { FONDOS_TARJETAS } from "./assets/funciones/fondosTarjetas";
-import { escucharCuentas } from "./assets/funciones/firebase/cuentas";
-import { escucharPareja } from "./assets/funciones/firebase/pareja";
+import { obtenerFondoTarjeta } from "./assets/funciones/fondosTarjetas";
+import { useCampos } from "./assets/stores/useCampos";
+import { useSesionEnVivo } from "./assets/stores/useEscuchas";
 
 function App() {
-  const { usuario, parejaActiva, cargarDatos, setUsuario, setParejaActiva } = useAppStore();
-  const { abrirAgregarMovimiento } = useModalStore();
+  const { usuario, cuentas, setUsuario, precargarAhorros } = useCampos(useAppStore, "usuario", "cuentas", "setUsuario", "precargarAhorros");
+  const abrirAgregarMovimiento = useModalStore((state) => state.abrirAgregarMovimiento);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -33,63 +33,30 @@ function App() {
     return unsubscribe;
   }, [setUsuario]);
 
-  /*
-   * Precarga lo que aparece al navegar o al cambiar de estado: los estados del
-   * topo y los fondos de tarjeta (son backgrounds CSS, el navegador no los pide
-   * hasta que la tarjeta se pinta). Sin esto se ven en blanco un instante y
-   * luego "brincan". Los avisos usan al topo, así que esos van primero.
-   */
+  // Los avisos usan al topo: sin esto se ve en blanco un instante y luego "brinca".
   useEffect(() => {
     precargarTopo(["feliz", "preocupado", "celebrando"]);
-
-    const precargarResto = () => {
-      precargarTopo();
-      FONDOS_TARJETAS.forEach((src) => {
-        const img = new Image();
-        img.decoding = "async";
-        img.src = src;
-      });
-    };
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(precargarResto, { timeout: 2500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(precargarResto, 1200);
-    return () => clearTimeout(id);
   }, []);
 
+  /* Son backgrounds CSS: el navegador no los pide hasta que la tarjeta se pinta. */
   useEffect(() => {
-    if (usuario?.uid) {
-      if (auth.currentUser?.uid === usuario.uid) {
-        cargarDatos(usuario.uid);
-      }
-    } else if (usuario === null) {
-      navigate("/");
-    }
-  }, [usuario, cargarDatos, navigate]);
-
-  /*
-   * Cuentas a la escucha: los saldos se mantienen iguales en todos los
-   * dispositivos. Se respeta el orden en pantalla; las nuevas van al final.
-   */
-  useEffect(() => {
-    if (!usuario?.uid || auth.currentUser?.uid !== usuario.uid) return undefined;
-    return escucharCuentas(usuario.uid, (remotas) => {
-      useAppStore.getState().setCuentas((actuales) => {
-        const porId = new Map(remotas.map((cuenta) => [cuenta.id, cuenta]));
-        const conservadas = (actuales || []).filter((cuenta) => porId.has(cuenta.id)).map((cuenta) => porId.get(cuenta.id));
-        const vistas = new Set(conservadas.map((cuenta) => cuenta.id));
-        return [...conservadas, ...remotas.filter((cuenta) => !vistas.has(cuenta.id))];
-      });
+    new Set(cuentas.map(obtenerFondoTarjeta)).forEach((src) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = src;
     });
-  }, [usuario?.uid]);
+  }, [cuentas]);
+
+  const uid = usuario?.uid && auth.currentUser?.uid === usuario.uid ? usuario.uid : null;
+  useSesionEnVivo(uid, usuario?.correo || usuario?.email || "");
 
   useEffect(() => {
-    if (!usuario?.uid || !parejaActiva?.id || auth.currentUser?.uid !== usuario.uid) return undefined;
-    return escucharPareja(parejaActiva.id, (remota) => {
-      setParejaActiva(remota);
-    });
-  }, [usuario?.uid, parejaActiva?.id, setParejaActiva]);
+    if (uid) precargarAhorros(uid);
+  }, [uid, precargarAhorros]);
+
+  useEffect(() => {
+    if (usuario === null) navigate("/");
+  }, [usuario, navigate]);
 
   /*
    * Acceso directo de la PWA (?nuevoMovimiento=1): abre el modal de captura y

@@ -1,15 +1,16 @@
 import styled from "styled-components";
 import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
 import { AyudaCorta } from "../../componentes/genericos/ayudaCorta";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { FaRobot, FaSearch } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
-import { obtenerUsuarios } from "../../funciones/firebase/usuario";
+import { useEnVivo } from "../../stores/useEnVivo";
+import { escucharUsuarios } from "../../funciones/firebase/usuario";
 import {
   DURACIONES_ACCESO,
   finDelDia,
-  obtenerAccesosIA,
+  escucharAccesosIA,
   otorgarAccesoIA,
   revocarAccesoIA,
   sumarDias,
@@ -333,33 +334,27 @@ const FilaUsuario = ({ persona, acceso, abierta, onAlternar, onOtorgar, onRevoca
   );
 };
 
+const SIN_PERSONAS = [];
+const SIN_ACCESOS = {};
+
 export const PaginaSuperAdmin = () => {
   const usuario = useAppStore((estado) => estado.usuario);
-  const [personas, setPersonas] = useState([]);
-  const [accesos, setAccesos] = useState({});
-  const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [abierta, setAbierta] = useState(null);
   const [guardando, setGuardando] = useState(false);
 
   const esSuperAdmin = usuario?.superadmin === true;
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    try {
-      const [lista, mapa] = await Promise.all([obtenerUsuarios(), obtenerAccesosIA()]);
-      setPersonas(lista);
-      setAccesos(mapa);
-    } catch (error) {
-      avisarError("No se pudieron cargar los accesos.", error);
-    } finally {
-      setCargando(false);
-    }
-  }, []);
+  const usuariosEnVivo = useEnVivo(esSuperAdmin ? "usuarios" : "", escucharUsuarios);
+  const accesosEnVivo = useEnVivo(esSuperAdmin ? "accesosIA" : "", escucharAccesosIA);
+  const personas = usuariosEnVivo.datos || SIN_PERSONAS;
+  const accesos = accesosEnVivo.datos || SIN_ACCESOS;
+  const cargando = usuariosEnVivo.cargando || accesosEnVivo.cargando;
+  const errorCarga = usuariosEnVivo.error || accesosEnVivo.error;
 
   useEffect(() => {
-    if (esSuperAdmin) cargar();
-  }, [cargar, esSuperAdmin]);
+    if (errorCarga) avisarError("No se pudieron cargar los accesos.", errorCarga);
+  }, [errorCarga]);
 
   const filtradas = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -383,7 +378,6 @@ export const PaginaSuperAdmin = () => {
     setGuardando(true);
     try {
       await otorgarAccesoIA({ usuario: persona, hasta, nota, otorgadoPor: usuario.uid });
-      setAccesos((previos) => ({ ...previos, [persona.uid]: { ...previos[persona.uid], hasta, nota, actualizado: new Date() } }));
       avisarExito(`${nombreDe(persona)} tiene acceso a la IA hasta el ${fechaLegible(hasta)}.`);
     } catch (error) {
       avisarError("No se pudo guardar el acceso.", error);
@@ -403,10 +397,6 @@ export const PaginaSuperAdmin = () => {
     setGuardando(true);
     try {
       await revocarAccesoIA(persona.uid);
-      setAccesos((previos) => {
-        const { [persona.uid]: _quitado, ...resto } = previos;
-        return resto;
-      });
       avisarExito("Acceso quitado.");
     } catch (error) {
       avisarError("No se pudo quitar el acceso.", error);

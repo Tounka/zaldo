@@ -32,7 +32,7 @@ import {
     calcularGastoPersonalPromedio,
     clavesUltimosMeses,
 } from "../../../funciones/gastoPersonalPromedio";
-import { obtenerMovimientosPorAnioMes } from "../../../funciones/firebase/movimientos";
+import { useMovimientosEnVivo } from "../../../stores/useEscuchas";
 import { useAppStore } from "../../../stores/useAppStore";
 import { fechaLocalISO } from "../../../funciones/utils/fechas";
 
@@ -551,42 +551,16 @@ export const CalendarioIngresos = ({ empresas = [], dataIngresos, year, uid }) =
     const [diaSeleccionado, setDiaSeleccionado] = useState(null);
     const [filtroEmpresa, setFiltroEmpresa] = useState("todas");
     const [incluirExtraordinarios, setIncluirExtraordinarios] = useState(leerPreferenciaExtraordinarios);
-    const [cargandoGasto, setCargandoGasto] = useState(false);
 
-    const movimientosCache = useAppStore((state) => state.movimientos);
-    const setMovimientos = useAppStore((state) => state.setMovimientos);
+    const clavesGasto = useMemo(() => clavesUltimosMeses(), []);
+    useMovimientosEnVivo(uid, clavesGasto);
+    const movimientos = useAppStore((state) => state.movimientos);
+    const cargandoGasto = clavesGasto.some((clave) => !movimientos[clave]);
 
     useEffect(() => {
         setMes(esAnioActual ? new Date().getMonth() + 1 : 1);
         setDiaSeleccionado(null);
     }, [year, esAnioActual]);
-
-    useEffect(() => {
-        if (!uid) return undefined;
-        const cache = useAppStore.getState().movimientos;
-        const base = cache && !Array.isArray(cache) ? cache : {};
-        const faltantes = clavesUltimosMeses().filter((clave) => !Array.isArray(base[clave]));
-        if (!faltantes.length) return undefined;
-
-        let activo = true;
-        setCargandoGasto(true);
-        Promise.all(faltantes.map(async (clave) => {
-            const resultado = await obtenerMovimientosPorAnioMes(uid, clave);
-            return [clave, resultado?.movimientos || []];
-        }))
-            .then((pares) => {
-                if (!activo) return;
-                setMovimientos((previo) => ({ ...(Array.isArray(previo) ? {} : previo), ...Object.fromEntries(pares) }));
-            })
-            .catch((error) => console.error("Error al cargar el gasto del último año:", error))
-            .finally(() => {
-                if (activo) setCargandoGasto(false);
-            });
-
-        return () => {
-            activo = false;
-        };
-    }, [uid, setMovimientos]);
 
     const alternarExtraordinarios = () => {
         setIncluirExtraordinarios((actual) => {
@@ -601,8 +575,8 @@ export const CalendarioIngresos = ({ empresas = [], dataIngresos, year, uid }) =
     };
 
     const gasto = useMemo(
-        () => calcularGastoPersonalPromedio(Array.isArray(movimientosCache) ? {} : movimientosCache, clavesUltimosMeses()),
-        [movimientosCache]
+        () => calcularGastoPersonalPromedio(movimientos, clavesGasto),
+        [clavesGasto, movimientos]
     );
     const gastoMensual = incluirExtraordinarios ? gasto.mensualTotal : gasto.mensualBase;
     const gastoDiario = incluirExtraordinarios ? gasto.diarioTotal : gasto.diarioBase;

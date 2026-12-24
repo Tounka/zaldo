@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FaArrowDown,
   FaArrowRight,
@@ -29,6 +29,7 @@ import {
 } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
 import { TopoCargando } from "../../componentes/topo/TopoCargando";
 import { BadgeCategoria } from "../../funciones/utils/coloresCategorias";
 import { fechaCortaLegible } from "../../funciones/utils/fechas";
@@ -58,9 +59,7 @@ import {
   escucharCortesPareja,
   escucharCuentasPareja,
   escucharMovimientosPareja,
-  escucharPareja,
   invitarParejaEnEspacio,
-  obtenerEstadoParejaUsuario,
 } from "../../funciones/firebase/pareja";
 import { obtenerUsuarios } from "../../funciones/firebase/usuario";
 import { revertirDevengoCorte } from "../../funciones/devengarPareja";
@@ -146,13 +145,15 @@ const ETIQUETAS_REPARTO = {
 const COLORES_MIEMBROS = ["#34d399", "#c4b5fd"];
 
 export const PaginaParejaUx = () => {
-  const { usuario, cuentas, setParejaActiva, setInvitacionesPareja } = useAppStore();
+  const {
+    usuario, cuentas, parejaActiva: pareja, invitacionesPareja: invitaciones, parejaCargada, parejaConError, setParejaActiva,
+  } = useCampos(
+    useAppStore,
+    "usuario", "cuentas", "parejaActiva", "invitacionesPareja", "parejaCargada", "parejaConError", "setParejaActiva",
+  );
+  const parejaId = pareja?.id || null;
   const formatoMoneda = useFormatoMoneda();
 
-  const [cargando, setCargando] = useState(true);
-  const [parejaId, setParejaId] = useState(null);
-  const [pareja, setPareja] = useState(null);
-  const [invitaciones, setInvitaciones] = useState([]);
   const [movimientos, setMovimientos] = useState([]);
   const [cortes, setCortes] = useState([]);
   const [cuentasPareja, setCuentasPareja] = useState([]);
@@ -189,64 +190,30 @@ export const PaginaParejaUx = () => {
   const [usuariosDisponibles, setUsuariosDisponibles] = useState([]);
   const [nuevoInvitadoUid, setNuevoInvitadoUid] = useState("");
 
-  const cargarEstadoInicial = useCallback(async () => {
-    if (!usuario?.uid) return;
-    setCargando(true);
-    try {
-      const { parejas, invitaciones: invs } = await obtenerEstadoParejaUsuario(
-        usuario.uid,
-        usuario.correo || usuario.email || "",
-      );
-      setInvitaciones(invs);
-      setInvitacionesPareja(invs);
-      if (parejas.length > 0) {
-        setParejaId(parejas[0].id);
-        setPareja(parejas[0]);
-        setParejaActiva(parejas[0]);
-      } else {
-        setParejaId(null);
-        setPareja(null);
-        setParejaActiva(null);
-      }
-    } catch (error) {
-      console.error("Error al cargar gastos en pareja:", error);
-      Swal.fire({
-        icon: "error",
-        title: "No se pudo cargar",
-        text: "Verifica tu conexión o los permisos de Firestore para el módulo de pareja.",
-      });
-    } finally {
-      setCargando(false);
-    }
-  }, [usuario?.uid, usuario?.correo, usuario?.email, setInvitacionesPareja, setParejaActiva]);
-
   useEffect(() => {
-    cargarEstadoInicial();
-  }, [cargarEstadoInicial]);
+    if (!parejaConError) return;
+    Swal.fire({
+      icon: "error",
+      title: "No se pudo cargar",
+      text: "Verifica tu conexión o los permisos de Firestore para el módulo de pareja.",
+    });
+  }, [parejaConError]);
 
   // Listeners en tiempo real mientras exista un espacio enlazado
   useEffect(() => {
     if (!parejaId) return undefined;
-    const unsubPareja = escucharPareja(parejaId, (data) => {
-      if (!data) {
-        setPareja(null);
-        setParejaId(null);
-        setParejaActiva(null);
-        return;
-      }
-      setPareja(data);
-      setParejaActiva(data);
-    });
     const unsubMovs = escucharMovimientosPareja(parejaId, setMovimientos);
     const unsubCortes = escucharCortesPareja(parejaId, setCortes);
     const unsubCuentas = escucharCuentasPareja(parejaId, setCuentasPareja);
     return () => {
-      unsubPareja();
       unsubMovs();
       unsubCortes();
       unsubCuentas();
+      setMovimientos([]);
+      setCortes([]);
+      setCuentasPareja([]);
     };
-  }, [parejaId, setParejaActiva]);
+  }, [parejaId]);
 
   useEffect(() => {
     if (!pareja?.id || (pareja.miembros?.length || 0) >= 2) return;
@@ -523,12 +490,7 @@ export const PaginaParejaUx = () => {
     });
     if (!isConfirmed) return;
     await eliminarEspacioPareja(parejaId);
-    setParejaId(null);
-    setPareja(null);
     setParejaActiva(null);
-    setMovimientos([]);
-    setCortes([]);
-    setCuentasPareja([]);
   };
 
   const renderRenglonMovimiento = (mov) => {
@@ -828,7 +790,7 @@ export const PaginaParejaUx = () => {
     );
   };
 
-  if (cargando) {
+  if (!parejaCargada && !pareja) {
     return (
       <PaginaContenedor>
         <TopoCargando mensaje="Cargando gastos en pareja..." />
@@ -842,12 +804,7 @@ export const PaginaParejaUx = () => {
         <VistaEnlacePareja
           usuario={usuario}
           invitaciones={invitaciones}
-          onParejaLista={(nueva) => {
-            setParejaId(nueva.id);
-            setPareja(nueva);
-            setParejaActiva(nueva);
-          }}
-          onRecargarEstado={cargarEstadoInicial}
+          onParejaLista={setParejaActiva}
         />
       </PaginaContenedor>
     );

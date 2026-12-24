@@ -1,5 +1,5 @@
 import styled, { keyframes } from "styled-components";
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
     FaPlus,
     FaSearch,
@@ -9,8 +9,8 @@ import {
     FaTimes,
 } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { usePrestamosEnVivo } from "../../stores/useEscuchas";
 import {
-    obtenerTodosPrestamos,
     asignarPrestamosEnBloque,
     reconstruirIndiceAsignaciones,
 } from "../../funciones/firebase/prestamos";
@@ -246,10 +246,14 @@ const BtnAdmin = styled.button`
   &:disabled { opacity: .45; cursor: not-allowed; }
 `;
 
+const SIN_PRESTAMOS = [];
+
 export const PaginaPrestamosUx = () => {
-    const { usuario, setPrestamosCache, invalidarOtraCachePrestamos } = useAppStore();
-    const [prestamos, setPrestamos] = useState([]);
-    const [cargando, setCargando] = useState(true);
+    const usuario = useAppStore((state) => state.usuario);
+    usePrestamosEnVivo(usuario?.uid);
+    const enVivo = useAppStore((state) => state.prestamosPorUsuario[`${usuario?.uid}_false`]);
+    const prestamos = enVivo || SIN_PRESTAMOS;
+    const cargando = !enVivo;
 
     // Filtros
     const [filtroEstado, setFiltroEstado] = useState("todos");
@@ -287,45 +291,6 @@ export const PaginaPrestamosUx = () => {
             })
             .catch((e) => console.warn("No se pudo reconstruir el índice de asignaciones:", e));
     }, [esAdmin, usuario?.uid]);
-
-    /* ── Cargar Préstamos ── */
-    const cargarPrestamos = useCallback(async (forzarFirebase = false) => {
-        if (!usuario?.uid) return;
-
-        const cacheKey = `${usuario.uid}_false`;
-        const dataCache = useAppStore.getState().prestamosPorUsuario[cacheKey];
-        if (dataCache && !forzarFirebase) {
-            setPrestamos(dataCache);
-            setCargando(false);
-            return;
-        }
-
-        setCargando(true);
-        try {
-            const data = await obtenerTodosPrestamos(usuario.uid, false, usuario);
-            setPrestamos(data);
-            setPrestamosCache(usuario.uid, false, data);
-        } catch (e) {
-            console.error("Error al cargar préstamos:", e);
-        } finally {
-            setCargando(false);
-        }
-    }, [usuario, setPrestamosCache]);
-
-    useEffect(() => {
-        cargarPrestamos();
-    }, [cargarPrestamos]);
-
-    // Mantiene sincronizada la caché del store con cada actualización optimista local,
-    // para que no quede obsoleta al volver a esta página desde otra ruta.
-    const actualizarPrestamos = useCallback((updater) => {
-        if (!usuario?.uid) return;
-        const actuales = useAppStore.getState().prestamosPorUsuario[`${usuario.uid}_false`] || [];
-        const next = updater(actuales);
-        setPrestamos(next);
-        setPrestamosCache(usuario.uid, false, next);
-        invalidarOtraCachePrestamos(usuario.uid, false);
-    }, [usuario?.uid, setPrestamosCache, invalidarOtraCachePrestamos]);
 
     useEffect(() => {
         if (esAdmin) obtenerUsuarios().then(setColaboradores);
@@ -377,25 +342,7 @@ export const PaginaPrestamosUx = () => {
         setIsModalAbonoOpen(true);
     };
 
-    const handleAbonoGuardado = (prestamoId, nuevoPago) => {
-        actualizarPrestamos((prev) =>
-            prev.map((p) =>
-                p.id === prestamoId
-                    ? { ...p, pagos: [...(p.pagos || []), nuevoPago] }
-                    : p
-            )
-        );
-    };
-
-    const handleNotaActualizada = (notaActualizada) => {
-        actualizarPrestamos((prev) => notaActualizada.activo === false
-            ? prev.filter((p) => p.id !== notaActualizada.id)
-            : prev.map((p) => (p.id === notaActualizada.id ? notaActualizada : p))
-        );
-    };
-
     const handleNotaEliminada = (prestamoId) => {
-        actualizarPrestamos((prev) => prev.filter((p) => p.id !== prestamoId));
         setSeleccionados((prev) => prev.filter((id) => id !== prestamoId));
     };
 
@@ -425,9 +372,6 @@ export const PaginaPrestamosUx = () => {
                 .filter((p) => seleccionados.includes(p.id) && (p.ownerUid || usuario.uid) === usuario.uid)
                 .map((p) => p.id);
             await asignarPrestamosEnBloque(usuario.uid, idsPropios, colaboradoresEnBloque);
-            actualizarPrestamos((prev) => prev.map((prestamo) => seleccionados.includes(prestamo.id)
-                ? { ...prestamo, asignadoA: colaboradoresEnBloque[0], cobradoresAsignados: colaboradoresEnBloque }
-                : prestamo));
             Swal.fire({ icon: "success", title: "Asignación actualizada", text: `${seleccionados.length} préstamo(s) configurado(s).`, timer: 1800, showConfirmButton: false });
             limpiarSeleccion();
         } catch (error) {
@@ -578,7 +522,6 @@ export const PaginaPrestamosUx = () => {
                                 setPrestamoAEditar(p);
                                 setIsModalEditarOpen(true);
                             }}
-                            onNotaActualizada={handleNotaActualizada}
                             onNotaEliminada={handleNotaEliminada}
                             onEditarAbono={(p, pago) => {
                                 setPrestamoParaAbono(p);
@@ -598,7 +541,6 @@ export const PaginaPrestamosUx = () => {
                 isOpen={isModalCrearOpen}
                 onClose={() => setIsModalCrearOpen(false)}
                 uid={usuario?.uid}
-                onNotaCreada={(nueva) => actualizarPrestamos((prev) => [nueva, ...prev])}
             />
 
             <ModalRegistrarAbono
@@ -611,9 +553,7 @@ export const PaginaPrestamosUx = () => {
                 montoSugerido={montoAbonoSugerido}
                 fechaSugerida={fechaAbonoSugerida}
                 uid={prestamoParaAbono?.ownerUid || usuario?.uid}
-                onAbonoRegistrado={handleAbonoGuardado}
                 pagoAEditar={pagoAEditar}
-                onAbonoEditado={handleNotaActualizada}
             />
 
             <ModalEditarPrestamo
@@ -621,7 +561,6 @@ export const PaginaPrestamosUx = () => {
                 onClose={() => setIsModalEditarOpen(false)}
                 prestamo={prestamoAEditar}
                 uid={prestamoAEditar?.ownerUid || usuario?.uid}
-                onPrestamoActualizado={handleNotaActualizada}
                 esAdmin={esAdmin}
             />
         </PaginaContenedor>

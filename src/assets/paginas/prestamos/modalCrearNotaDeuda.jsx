@@ -225,7 +225,6 @@ export const ModalCrearNotaDeuda = ({
     isOpen,
     onClose,
     uid,
-    onNotaCreada,
 }) => {
     const hoyIso = fechaLocalISO();
 
@@ -301,7 +300,7 @@ export const ModalCrearNotaDeuda = ({
                 abonoTeorico = null;
             }
 
-            const nuevaNota = await crearPrestamo({
+            await crearPrestamo({
                 nombre: nombre.trim(),
                 montoPrestado: montoNum,
                 interesEstimado,
@@ -318,7 +317,6 @@ export const ModalCrearNotaDeuda = ({
                 estado: "pendiente",
             }, uid);
 
-            onNotaCreada?.(nuevaNota);
             Swal.fire({
                 icon: "success",
                 title: "Nota registrada",

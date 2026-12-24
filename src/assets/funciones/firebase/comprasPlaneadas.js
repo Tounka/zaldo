@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  onSnapshot,
   Timestamp,
   updateDoc,
 } from "firebase/firestore";
@@ -29,12 +30,17 @@ const normalizarCompra = (compra = {}) => ({
   fechaAlta: compra.fechaAlta || fechaTimestampAISO(compra.creadoEn),
 });
 
-export const obtenerComprasPlaneadas = async (uid) => {
-  const snapshot = await getDocs(comprasRef(uid));
-  return snapshot.docs
-    .map((item) => normalizarCompra({ id: item.id, ...item.data() }))
-    .sort((a, b) => Number(a.comprada) - Number(b.comprada) || (a.fechaLimite || "").localeCompare(b.fechaLimite || ""));
-};
+const leerCompras = (snapshot) => snapshot.docs
+  .map((item) => normalizarCompra({ id: item.id, ...item.data() }))
+  .sort((a, b) => Number(a.comprada) - Number(b.comprada) || (a.fechaLimite || "").localeCompare(b.fechaLimite || ""));
+
+export const obtenerComprasPlaneadas = async (uid) => leerCompras(await getDocs(comprasRef(uid)));
+
+export const escucharComprasPlaneadas = (uid, alCambiar, alError) => onSnapshot(
+  comprasRef(uid),
+  (snap) => alCambiar(leerCompras(snap)),
+  alError,
+);
 
 export const crearCompraPlaneada = async (uid, datos) => {
   const fechaLimite = datos.fechaLimite || datos.fechaObjetivo || "";

@@ -1,6 +1,6 @@
 import { FranjaCifras } from "../../componentes/genericos/franjaCifras";
 import styled from "styled-components";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { SelectVisual } from "../../componentes/genericos/SelectVisual";
 import {
   FaCalendarAlt,
@@ -16,11 +16,12 @@ import {
   actualizarCompraPlaneada,
   crearCompraPlaneada,
   eliminarCompraPlaneada,
-  obtenerComprasPlaneadas,
+  escucharComprasPlaneadas,
 } from "../../funciones/firebase/comprasPlaneadas";
 import { CATEGORIAS_COMPRA, obtenerImagenCategoriaCompra } from "../../funciones/categoriasCompra";
 import Swal from "sweetalert2";
 import { useAppStore } from "../../stores/useAppStore";
+import { useEnVivo } from "../../stores/useEnVivo";
 import { useModalStore } from "../../stores/useModalStore";
 import { confirmarEliminacion } from "../../funciones/utils/avisos";
 
@@ -431,33 +432,22 @@ const SelectorCategoria = ({ value, onChange }) => (
   </CategoriaCampo>
 );
 
+const SIN_COMPRAS = [];
+
 export const ComprasPlaneadas = () => {
-  const { usuario } = useAppStore();
+  const uid = useAppStore((state) => state.usuario?.uid);
   const abrirAgregarMovimiento = useModalStore((state) => state.abrirAgregarMovimiento);
-  const [compras, setCompras] = useState([]);
+  const { datos, cargando, error: errorCarga } = useEnVivo(
+    uid && `comprasPlaneadas/${uid}`,
+    (alCambiar, alError) => escucharComprasPlaneadas(uid, alCambiar, alError),
+  );
+  const compras = datos || SIN_COMPRAS;
   const [formNueva, setFormNueva] = useState(crearFormVacio);
   const [edicion, setEdicion] = useState(null);
   const [formEdicion, setFormEdicion] = useState(crearFormVacio);
-  const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState("");
-
-  const cargarCompras = useCallback(async () => {
-    if (!usuario?.uid) return;
-    setCargando(true);
-    try {
-      setCompras(await obtenerComprasPlaneadas(usuario.uid));
-    } catch (errorCarga) {
-      console.error("Error al cargar compras planeadas", errorCarga);
-      setError("No se pudieron cargar tus compras próximas.");
-    } finally {
-      setCargando(false);
-    }
-  }, [usuario?.uid]);
-
-  useEffect(() => {
-    cargarCompras();
-  }, [cargarCompras]);
+  const [errorAccion, setError] = useState("");
+  const error = errorAccion || (errorCarga ? "No se pudieron cargar tus compras próximas." : "");
 
   const totales = useMemo(
     () =>
@@ -482,8 +472,7 @@ export const ComprasPlaneadas = () => {
     setGuardando(true);
     setError("");
     try {
-      const nueva = await crearCompraPlaneada(usuario.uid, formNueva);
-      setCompras((prev) => [nueva, ...prev]);
+      await crearCompraPlaneada(uid, formNueva);
       setFormNueva(crearFormVacio());
     } catch (errorGuardar) {
       console.error("Error al guardar compra planeada", errorGuardar);
@@ -517,14 +506,7 @@ export const ComprasPlaneadas = () => {
     setGuardando(true);
     setError("");
     try {
-      const actualizada = await actualizarCompraPlaneada(
-        usuario.uid,
-        compra.id,
-        { ...formEdicion, comprada: compra.comprada }
-      );
-      setCompras((prev) =>
-        prev.map((item) => (item.id === compra.id ? actualizada : item))
-      );
+      await actualizarCompraPlaneada(uid, compra.id, { ...formEdicion, comprada: compra.comprada });
       setEdicion(null);
     } catch (errorGuardar) {
       console.error("Error al editar compra planeada", errorGuardar);
@@ -536,14 +518,7 @@ export const ComprasPlaneadas = () => {
 
   const guardarEstado = async (compra, cambios) => {
     try {
-      const actualizada = await actualizarCompraPlaneada(
-        usuario.uid,
-        compra.id,
-        { ...compra, ...cambios }
-      );
-      setCompras((prev) =>
-        prev.map((item) => (item.id === compra.id ? actualizada : item))
-      );
+      await actualizarCompraPlaneada(uid, compra.id, { ...compra, ...cambios });
     } catch {
       setError("No se pudo actualizar el estado de la compra.");
     }
@@ -602,8 +577,7 @@ export const ComprasPlaneadas = () => {
     });
     if (!confirmado) return;
     try {
-      await eliminarCompraPlaneada(usuario.uid, compra.id);
-      setCompras((prev) => prev.filter((item) => item.id !== compra.id));
+      await eliminarCompraPlaneada(uid, compra.id);
       if (edicion === compra.id) setEdicion(null);
     } catch {
       setError("No se pudo eliminar la compra.");

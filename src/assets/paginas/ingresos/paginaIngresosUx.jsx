@@ -21,15 +21,13 @@ import {
 } from "react-icons/fa";
 import { calcularPromedioMensual } from "../../funciones/ingresosPromedioMensual";
 import { useAppStore } from "../../stores/useAppStore";
+import { usePrestamosEnVivo } from "../../stores/useEscuchas";
 import {
     obtenerOAInicializarIngresosAnio,
     escucharIngresosAnio,
     reordenarEmpresa,
     guardarRegistrosMasivos,
 } from "../../funciones/firebase/ingresos";
-import {
-    obtenerTodosPrestamos,
-} from "../../funciones/firebase/prestamos";
 import {
     fnFormatMoney,
     calcularMatrizResumenMensual,
@@ -590,12 +588,17 @@ const anioCreacionEmpresa = (empresa) => {
 };
 
 export const PaginaIngresosUx = () => {
-    const { usuario, setPrestamosCache } = useAppStore();
+    const usuario = useAppStore((state) => state.usuario);
+    const uid = usuario?.uid;
+    usePrestamosEnVivo(uid);
+    const prestamos = useAppStore((state) => state.prestamosPorUsuario[`${uid}_true`]);
+    const prestamosPagos = useMemo(() => (prestamos || []).flatMap((prestamo) => (
+        (prestamo.pagos || []).map((pago) => ({ ...pago, prestamoNombre: prestamo.nombre }))
+    )), [prestamos]);
     const hoyAnio = new Date().getFullYear();
     const [year, setYear] = useState(hoyAnio);
 
     const [dataIngresos, setDataIngresos] = useState(null);
-    const [prestamosPagos, setPrestamosPagos] = useState([]);
     const [cargando, setCargando] = useState(true);
 
     // Tab activa: "matriz", "calendario" o ID de la empresa (ej: "emp_quincenal", "emp_por_horas")
@@ -685,47 +688,24 @@ export const PaginaIngresosUx = () => {
         };
     }, [menuEmpresaId, actualizarPosicionMenuEmpresa]);
 
-    /* ── Cargar Datos de Ingresos del Año ── */
-    const cargarIngresos = async () => {
-        if (!usuario?.uid) return;
-        setCargando(true);
-        try {
-            const cacheKeyPrestamos = `${usuario.uid}_true`;
-            const prestamosCache = useAppStore.getState().prestamosPorUsuario[cacheKeyPrestamos];
-
-            const [ingresosDoc, prestamosList] = await Promise.all([
-                obtenerOAInicializarIngresosAnio(usuario.uid, year),
-                prestamosCache ? Promise.resolve(prestamosCache) : obtenerTodosPrestamos(usuario.uid, true),
-            ]);
-
-            if (!prestamosCache) setPrestamosCache(usuario.uid, true, prestamosList);
-
-            setDataIngresos(ingresosDoc);
-
-            // Extraer todos los pagos de préstamos
-            const todosLosPagos = [];
-            (prestamosList || []).forEach((p) => {
-                (p.pagos || []).forEach((pago) => {
-                    todosLosPagos.push({ ...pago, prestamoNombre: p.nombre });
-                });
-            });
-            setPrestamosPagos(todosLosPagos);
-        } catch (e) {
-            console.error("Error al cargar ingresos:", e);
-        } finally {
-            setCargando(false);
-        }
-    };
-
-    useEffect(() => {
-        cargarIngresos();
-    }, [usuario, year]);
-
     // Cambios de otro dispositivo o del asistente llegan solos.
-    useEffect(() => escucharIngresosAnio(usuario?.uid, year, (data) => {
-        setDataIngresos(data);
-        setCargando(false);
-    }), [usuario?.uid, year]);
+    useEffect(() => {
+        if (!uid) return undefined;
+        let vigente = true;
+        setCargando(true);
+        const recibir = (data) => {
+            if (!vigente) return;
+            setDataIngresos(data);
+            setCargando(false);
+        };
+        const detener = escucharIngresosAnio(uid, year, recibir, () => {
+            obtenerOAInicializarIngresosAnio(uid, year).then(recibir);
+        });
+        return () => {
+            vigente = false;
+            detener();
+        };
+    }, [uid, year]);
 
     const empresas = useMemo(() => [...(dataIngresos?.empresas || [])].sort((a, b) => {
         const ordenA = Number.isFinite(Number(a.orden)) ? Number(a.orden) : Number.MAX_SAFE_INTEGER;

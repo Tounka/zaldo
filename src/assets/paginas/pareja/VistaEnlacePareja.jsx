@@ -31,7 +31,6 @@ export const VistaEnlacePareja = ({
   usuario,
   invitaciones = [],
   onParejaLista,
-  onRecargarEstado,
 }) => {
   const formatoMoneda = useFormatoMoneda();
   const [usuariosDisponibles, setUsuariosDisponibles] = useState([]);
@@ -173,7 +172,6 @@ export const VistaEnlacePareja = ({
   const handleRechazarInvitacion = async (invitacion) => {
     try {
       await rechazarInvitacionPareja(invitacion.id);
-      onRecargarEstado?.();
     } catch (error) {
       console.error("Error al rechazar invitación:", error);
     }

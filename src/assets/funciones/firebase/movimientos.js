@@ -1,5 +1,5 @@
 import {
-  arrayUnion, collection, doc, getDoc, increment, runTransaction, Timestamp, writeBatch,
+  arrayUnion, collection, doc, getDoc, increment, onSnapshot, runTransaction, Timestamp, writeBatch,
 } from "firebase/firestore";
 import { db } from "./dbFirebase";
 import { convertirTimestampADatosFecha, fechaLocalISO } from "../utils/fechas";
@@ -310,21 +310,13 @@ export const obtenerMovimientosPorAnioMes = async (uid, fecha) => {
 };
 
 /**
- * Carga los doce documentos mensuales de un año para los paneles analíticos.
- * Los meses sin movimientos se omiten para mantener el resultado compacto.
+ * Escucha un mes (YYYYMM). Un mes sin documento llega como lista vacía.
  */
-export const obtenerMovimientosPorAnio = async (uid, anio) => {
-  const meses = Array.from({ length: 12 }, (_, index) => `${anio}${String(index + 1).padStart(2, "0")}`);
-
-  try {
-    const documentos = await Promise.all(
-      meses.map((mes) => getDoc(doc(db, "usuarios", uid, "movimientos", mes)))
-    );
-
-    return documentos.flatMap((snapshot) => snapshot.exists() ? (snapshot.data().movimientos || []) : []);
-  } catch (error) {
-    console.error("Error al obtener movimientos del año:", error);
-    Swal.fire({ icon: "error", title: "Error", text: "Ha sucedido un error al obtener el resumen anual." });
-    return [];
-  }
-};
+export const escucharMovimientosMes = (uid, clave, alCambiar, alError) => onSnapshot(
+  doc(db, "usuarios", uid, "movimientos", clave),
+  (snap) => alCambiar(snap.data()?.movimientos || []),
+  (error) => {
+    console.error(`Error al escuchar movimientos ${clave}:`, error);
+    alError?.(error);
+  },
+);

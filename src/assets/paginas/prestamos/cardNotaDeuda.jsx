@@ -665,7 +665,6 @@ export const CardNotaDeuda = ({
     uid,
     onAbrirAbono,
     onEditarNota,
-    onNotaActualizada,
     onNotaEliminada,
     onEditarAbono,
     esAdmin = false,
@@ -717,8 +716,7 @@ export const CardNotaDeuda = ({
 
         if (confirm.isConfirmed) {
             try {
-                const actualizado = await eliminarPagoDePrestamo(uid, prestamo.id, pagoId);
-                onNotaActualizada?.(actualizado);
+                await eliminarPagoDePrestamo(uid, prestamo.id, pagoId);
                 Swal.fire("Eliminado", "El abono fue retirado con éxito", "success");
             } catch (e) {
                 console.error("Error al eliminar abono:", e);

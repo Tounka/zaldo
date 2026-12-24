@@ -1,10 +1,6 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { Timestamp } from "firebase/firestore";
-import { obtenerInstituciones } from "../funciones/firebase/instituciones";
-import { obtenerCuentas } from "../funciones/firebase/cuentas";
 import {
-    obtenerPreferencias,
+    leerPreferencias,
     PREFERENCIAS_POR_DEFECTO,
 } from "../funciones/firebase/preferencias";
 import {
@@ -14,76 +10,97 @@ import {
     obtenerPerfilesAhorro,
     precargarAhorrosAnio,
 } from "../funciones/firebase/ahorros";
-import { obtenerEstadoParejaUsuario } from "../funciones/firebase/pareja";
+import { detenerEscuchas } from "../funciones/escuchas";
+import { useVivosStore } from "./useEnVivo";
 
-/*
- * Los Timestamp de Firestore no sobreviven a JSON.stringify: se serializan como
- * { seconds, nanoseconds } y pierden sus métodos. Este reviver los reconstruye al
- * leer de localStorage, para que `fecha.toDate()` siga funcionando en la UI.
- */
-const revivirTimestamps = (_clave, valor) => {
-    if (
-        valor
-        && typeof valor === "object"
-        && !Array.isArray(valor)
-        && typeof valor.seconds === "number"
-        && typeof valor.nanoseconds === "number"
-    ) {
-        return new Timestamp(valor.seconds, valor.nanoseconds);
-    }
-    return valor;
-};
+// La despensa se guardaba aquí; ahora la conserva la caché de Firestore.
+try { localStorage.removeItem("zaldo-cache"); } catch { /* almacenamiento bloqueado */ }
 
-export const useAppStore = create(persist((set, get) => ({
-    // ── Auth ──
-    usuario: undefined,
-    setUsuario: (usuario) => set(() => ({
-        usuario,
-        ...(usuario
-            ? {}
-            : {
-                parejaActiva: null,
-                invitacionesPareja: [],
-                parejaCargada: false,
-                ahorrosPorAnio: {},
-                ahorrosPerfiles: [],
-                ahorrosPerfilActivo: null,
-            }),
-    })),
+const mismoContenido = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-    // ── Pareja ──
+/* Un alta llega dos veces: por la escucha y por la pantalla que la hizo. */
+const sinRepetidos = (lista) => [...new Map((lista || []).map((item) => [item.id, item])).values()];
+
+const DATOS_DE_SESION = {
     parejaActiva: null,
     invitacionesPareja: [],
     parejaCargada: false,
-    setParejaActiva: (parejaActiva) => set({ parejaActiva }),
-    setInvitacionesPareja: (invitacionesPareja) => set({ invitacionesPareja }),
-    recargarParejaUsuario: async (uid, correo = "") => {
-        if (!uid) {
-            set({ parejaActiva: null, invitacionesPareja: [], parejaCargada: false });
-            return null;
+    parejaConError: false,
+    cuentas: [],
+    instituciones: [],
+    movimientos: {},
+    preferenciasCargadas: false,
+    ahorrosPorAnio: {},
+    ahorrosPerfiles: [],
+    ahorrosPerfilActivo: null,
+    prestamosPorUsuario: {},
+    despensaPorUsuario: {},
+};
+
+export const useAppStore = create((set, get) => ({
+    ...DATOS_DE_SESION,
+
+    // ── Auth ──
+    usuario: undefined,
+    setUsuario: (usuario) => {
+        if (!usuario) {
+            detenerEscuchas();
+            useVivosStore.setState({}, true);
         }
-        try {
-            const { parejas, invitaciones } = await obtenerEstadoParejaUsuario(uid, correo);
-            const activa = parejas[0] || null;
-            set({ parejaActiva: activa, invitacionesPareja: invitaciones, parejaCargada: true });
-            return { pareja: activa, invitaciones };
-        } catch (error) {
-            console.warn("No se pudo cargar el estado de pareja:", error);
-            set({ parejaCargada: true });
-            return null;
-        }
+        set({ usuario, ...(usuario ? {} : DATOS_DE_SESION) });
     },
 
+    /*
+     * Perfil en vivo. El correo y el rol salen de Authentication (ver
+     * obtenerPerfilAutenticado), así que el documento nunca los reemplaza.
+     */
+    recibirPerfil: ({ preferencias: guardadas, ...perfil }, { confirmado }) => set((state) => {
+        if (!state.usuario) return state;
+        const { uid, email, correo, superadmin } = state.usuario;
+        const usuario = {
+            ...state.usuario,
+            ...perfil,
+            uid,
+            superadmin,
+            email: email || perfil.email || "",
+            correo: correo || perfil.correo || "",
+        };
+        const preferencias = leerPreferencias({ preferencias: guardadas });
+        return {
+            usuario: mismoContenido(usuario, state.usuario) ? state.usuario : usuario,
+            preferencias: mismoContenido(preferencias, state.preferencias) ? state.preferencias : preferencias,
+            preferenciasCargadas: state.preferenciasCargadas || confirmado,
+        };
+    }),
+
+    // ── Pareja ──
+    setParejaActiva: (parejaActiva) => set({ parejaActiva }),
+    recibirPareja: ({ parejas, invitaciones }) => set({
+        parejaActiva: parejas[0] || null,
+        invitacionesPareja: invitaciones,
+        parejaCargada: true,
+        parejaConError: false,
+    }),
+    fallarPareja: () => set({ parejaCargada: true, parejaConError: true }),
+
     // ── Data ──
-    cuentas: [],
     setCuentas: (cuentas) =>
-        set({ cuentas: typeof cuentas === "function" ? cuentas(get().cuentas) : cuentas }),
+        set({ cuentas: sinRepetidos(typeof cuentas === "function" ? cuentas(get().cuentas) : cuentas) }),
+    /*
+     * Se respeta el orden en pantalla: al abrir va el saldo mayor primero y las
+     * cuentas nuevas se agregan al final.
+     */
+    recibirCuentas: (remotas) => set(({ cuentas: actuales }) => {
+        if (!actuales.length) return { cuentas: [...remotas].sort((a, b) => b.saldoALaFecha - a.saldoALaFecha) };
+        const porId = new Map(remotas.map((cuenta) => [cuenta.id, cuenta]));
+        const conservadas = actuales.filter((cuenta) => porId.has(cuenta.id)).map((cuenta) => porId.get(cuenta.id));
+        return { cuentas: sinRepetidos([...conservadas, ...remotas]) };
+    }),
 
-    instituciones: [],
     setInstituciones: (instituciones) =>
-        set({ instituciones: typeof instituciones === "function" ? instituciones(get().instituciones) : instituciones }),
+        set({ instituciones: sinRepetidos(typeof instituciones === "function" ? instituciones(get().instituciones) : instituciones) }),
 
-    movimientos: [],
+    /* { YYYYMM: [movimientos] }, solo los meses que alguna pantalla escucha. */
     setMovimientos: (movimientos) =>
         set({ movimientos: typeof movimientos === "function" ? movimientos(get().movimientos) : movimientos }),
 
@@ -93,22 +110,18 @@ export const useAppStore = create(persist((set, get) => ({
     /*
      * Preferencias de captura elegidas por el usuario. Arrancan con los valores
      * por defecto para que la UI nunca lea `undefined` mientras Firestore
-     * responde; `cargarDatos` las sustituye por las guardadas.
+     * responde; `recibirPerfil` las sustituye por las guardadas.
      */
     preferencias: { ...PREFERENCIAS_POR_DEFECTO },
     setPreferencias: (cambios) => set((state) => ({
         preferencias: { ...state.preferencias, ...cambios },
     })),
     /*
-     * `true` cuando `preferencias` ya trae lo guardado en Firestore. Lo usan los
-     * tutoriales: con los valores por defecto parecería que nunca se vio ninguno.
+     * `preferenciasCargadas` es true cuando ya trae lo guardado en Firestore. Lo
+     * usan los tutoriales: con los valores por defecto parecería que nunca se vio ninguno.
      */
-    preferenciasCargadas: false,
 
     // ── Cache por módulo ──
-    ahorrosPorAnio: {},
-    ahorrosPerfiles: [],
-    ahorrosPerfilActivo: null,
     setAhorrosPerfiles: (ahorrosPerfiles) => set({
         ahorrosPerfiles: typeof ahorrosPerfiles === "function"
             ? ahorrosPerfiles(get().ahorrosPerfiles)
@@ -139,64 +152,22 @@ export const useAppStore = create(persist((set, get) => ({
         ahorrosPerfilActivo: null,
     }),
 
-    prestamosPorUsuario: {},
-    setPrestamosCache: (uid, incluirInactivos, data) => set((state) => ({
+    /*
+     * Dos vistas del mismo dato: `_true` son los préstamos propios, incluidos los
+     * archivados (Ingresos suma sus pagos), y `_false` los activos que se cobran,
+     * propios o asignados por otro dueño.
+     */
+    recibirPrestamos: (uid, { propios, asignados }) => set((state) => ({
         prestamosPorUsuario: {
             ...state.prestamosPorUsuario,
-            [`${uid}_${incluirInactivos}`]: data,
+            [`${uid}_true`]: propios,
+            [`${uid}_false`]: [...propios, ...asignados].filter((prestamo) => prestamo.activo !== false),
         },
     })),
-    limpiarPrestamos: () => set({ prestamosPorUsuario: {} }),
-    /*
-     * Los préstamos se cachean bajo dos llaves por uid (incluirInactivos true/false,
-     * ver obtenerTodosPrestamos) porque paginaPrestamosUx e paginaIngresosUx piden
-     * subconjuntos distintos. Tras cualquier mutación solo se sabe con certeza el
-     * estado de la llave activa; la otra se invalida para forzar un fetch fresco
-     * la próxima vez que esa página se visite, en vez de arriesgar mostrar datos viejos.
-     */
-    invalidarOtraCachePrestamos: (uid, incluirInactivos) => set((state) => {
-        const copia = { ...state.prestamosPorUsuario };
-        delete copia[`${uid}_${!incluirInactivos}`];
-        return { prestamosPorUsuario: copia };
-    }),
 
-    despensaPorUsuario: {},
-    setDespensaUsuario: (uid, data) => set((state) => ({
-        despensaPorUsuario: {
-            ...state.despensaPorUsuario,
-            [uid]: data,
-        },
+    setDespensaUsuario: (uid, { catalogo, inventario }) => set((state) => ({
+        despensaPorUsuario: { ...state.despensaPorUsuario, [uid]: { catalogo, inventario } },
     })),
-    actualizarInventarioDespensa: (uid, inventario) => set((state) => ({
-        despensaPorUsuario: {
-            ...state.despensaPorUsuario,
-            [uid]: {
-                ...(state.despensaPorUsuario[uid] || {}),
-                inventario,
-            },
-        },
-    })),
-    limpiarDespensa: (uid) => set((state) => {
-        const copia = { ...state.despensaPorUsuario };
-        delete copia[uid];
-        return { despensaPorUsuario: copia };
-    }),
-
-    // ── Acción: cargar datos iniciales desde Firestore ──
-    cargarDatos: async (uid) => {
-        set({ preferenciasCargadas: false });
-        const [instituciones, cuentas, preferencias] = await Promise.all([
-            obtenerInstituciones(uid),
-            obtenerCuentas(uid),
-            obtenerPreferencias(uid),
-        ]);
-        const cuentasOrdenadas = [...cuentas].sort((a, b) => b.saldoALaFecha - a.saldoALaFecha);
-        set({ instituciones, cuentas: cuentasOrdenadas, preferencias, preferenciasCargadas: true });
-
-        get().precargarAhorros(uid);
-        const correo = get().usuario?.correo || get().usuario?.email || "";
-        get().recargarParejaUsuario(uid, correo);
-    },
 
     /*
      * Deja el año de ahorro vigente en `ahorrosPorAnio` para que /ahorros abra
@@ -231,16 +202,4 @@ export const useAppStore = create(persist((set, get) => ({
 
         await Promise.all(tareas);
     },
-}), {
-    name: "zaldo-cache",
-    version: 2,
-    storage: createJSONStorage(() => localStorage, { reviver: revivirTimestamps }),
-    /*
-     * Solo se persiste la despensa. Es el módulo cuya lectura es más cara (un
-     * documento grande) y el que menos cambia desde fuera, así que servirlo desde
-     * localStorage evita la mayoría de las lecturas a Firestore.
-     * El resto del estado (usuario, cuentas, movimientos) se rehidrata en cada
-     * arranque desde Auth y Firestore.
-     */
-    partialize: (state) => ({ despensaPorUsuario: state.despensaPorUsuario }),
 }));

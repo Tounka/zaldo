@@ -1,11 +1,13 @@
 import styled from "styled-components";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { SelectVisual } from "../../componentes/genericos/SelectVisual";
 import { SelectorCuentaDesplegable } from "../../componentes/cuentas/SelectorCuentaDesplegable";
 import { FaPlus, FaTrash, FaCalendarCheck, FaToggleOn, FaToggleOff } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
+import { useEnVivo } from "../../stores/useEnVivo";
 import {
-  obtenerGastosRecurrentes,
+  escucharGastosRecurrentes,
   crearGastoRecurrente,
   actualizarGastoRecurrente,
   eliminarGastoRecurrente,
@@ -232,23 +234,23 @@ const formularioVacio = () => ({
   cuentaAsociada: "",
 });
 
+const SIN_RECURRENTES = [];
+
 export const GastosRecurrentes = () => {
-  const { usuario, cuentas } = useAppStore();
-  const [recurrentes, setRecurrentes] = useState([]);
+  const { usuario, cuentas } = useCampos(useAppStore, "usuario", "cuentas");
+  const uid = usuario?.uid;
+  const { datos, error: errorCarga } = useEnVivo(
+    uid && `recurrentes/${uid}`,
+    (alCambiar, alError) => escucharGastosRecurrentes(uid, alCambiar, alError),
+  );
+  const recurrentes = datos || SIN_RECURRENTES;
   const [form, setForm] = useState(formularioVacio);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
 
-  const cargar = useCallback(async () => {
-    if (!usuario?.uid) return;
-    try {
-      setRecurrentes(await obtenerGastosRecurrentes(usuario.uid));
-    } catch (errorCarga) {
-      avisarError("No se pudieron cargar tus gastos recurrentes.", errorCarga);
-    }
-  }, [usuario?.uid]);
-
-  useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => {
+    if (errorCarga) avisarError("No se pudieron cargar tus gastos recurrentes.", errorCarga);
+  }, [errorCarga]);
 
   const crear = async (evento) => {
     evento.preventDefault();
@@ -267,14 +269,11 @@ export const GastosRecurrentes = () => {
 
     try {
       const cuenta = cuentas.find((item) => item.id === form.cuentaAsociada);
-      const nuevo = await crearGastoRecurrente(usuario.uid, {
+      await crearGastoRecurrente(usuario.uid, {
         ...form,
         nombreCuenta: cuenta?.nombre || "",
       });
 
-      setRecurrentes((previos) => [...previos, nuevo].sort(
-        (a, b) => a.diaDelMes - b.diaDelMes
-      ));
       setForm(formularioVacio());
     } catch (errorGuardar) {
       avisarError("No se pudo guardar el gasto recurrente.", errorGuardar);
@@ -284,17 +283,10 @@ export const GastosRecurrentes = () => {
   };
 
   const alternarActivo = async (recurrente) => {
-    const activo = !recurrente.activo;
-
-    setRecurrentes((previos) => previos.map((item) => (
-      item.id === recurrente.id ? { ...item, activo } : item
-    )));
-
     try {
-      await actualizarGastoRecurrente(usuario.uid, recurrente.id, { activo });
+      await actualizarGastoRecurrente(usuario.uid, recurrente.id, { activo: !recurrente.activo });
     } catch (errorActualizar) {
       avisarError("No se pudo cambiar el estado.", errorActualizar);
-      cargar();
     }
   };
 
@@ -307,7 +299,6 @@ export const GastosRecurrentes = () => {
 
     try {
       await eliminarGastoRecurrente(usuario.uid, recurrente.id);
-      setRecurrentes((previos) => previos.filter((item) => item.id !== recurrente.id));
     } catch (errorEliminar) {
       avisarError("No se pudo eliminar el gasto recurrente.", errorEliminar);
     }

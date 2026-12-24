@@ -244,9 +244,7 @@ export const ModalRegistrarAbono = ({
     montoSugerido = null,
     fechaSugerida = null,
     uid,
-    onAbonoRegistrado,
     pagoAEditar = null,
-    onAbonoEditado,
 }) => {
     const hoyIso = fechaLocalISO();
     const pagos = prestamo?.pagos || [];
@@ -317,14 +315,13 @@ export const ModalRegistrarAbono = ({
         setGuardando(true);
         try {
             if (pagoAEditar) {
-                const actualizado = await editarPagoDePrestamo(uid, prestamo.id, pagoAEditar.id, {
+                await editarPagoDePrestamo(uid, prestamo.id, pagoAEditar.id, {
                     monto: montoNum,
                     fecha: new Date(fecha + "T12:00:00"),
                     notas,
                 });
-                onAbonoEditado?.(actualizado);
             } else {
-                const nuevoPago = await agregarPago(uid, prestamo.id, {
+                await agregarPago(uid, prestamo.id, {
                     monto: montoNum,
                     fecha: new Date(fecha + "T12:00:00"),
                     numeroPago: pagos.length + 1,
@@ -333,7 +330,6 @@ export const ModalRegistrarAbono = ({
                     saldoRestante: Math.max(0, saldoRestante - montoNum),
                     transferidoAlAdmin: true,
                 });
-                onAbonoRegistrado?.(prestamo.id, nuevoPago);
                 festejarTopo("moneda", "¡Abono cobrado!");
 
                 if (registrarEnCuenta && cuentaDestino) {

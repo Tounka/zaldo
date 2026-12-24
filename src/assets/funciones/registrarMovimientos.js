@@ -8,7 +8,8 @@ import { recordarUltimaCuentaUsada, registrarUsoCategoria } from "./utils/prefer
 import { avisarError } from "./utils/avisos";
 import { festejarTopo } from "../stores/useTopoStore";
 import { eliminarMovimientoParejaSiSinCorte } from "./firebase/pareja";
-import { quitarMovimiento, reemplazarMovimiento } from "./movimientosCalculos";
+import { indiceDeMovimiento, quitarMovimiento, reemplazarMovimiento } from "./movimientosCalculos";
+import { hayEscucha } from "./escuchas";
 
 /*
  * Único camino para crear, corregir o borrar un movimiento y mover los saldos
@@ -32,8 +33,11 @@ const cambiarMesEnCache = (movimiento, cambiar) => {
   ));
 };
 
+/* La escucha del mes puede haberlo traído ya: no se agrega dos veces. */
 export const agregarACacheMovimientos = (movimiento) => (
-  cambiarMesEnCache(movimiento, (lista) => [...lista, movimiento])
+  cambiarMesEnCache(movimiento, (lista) => (
+    indiceDeMovimiento(lista, movimiento) === -1 ? [...lista, movimiento] : lista
+  ))
 );
 
 const actualizarCuentasEnStore = (cambiosPorId) => {
@@ -51,7 +55,8 @@ const guardarYReflejar = async (datos) => {
   try {
     const resultado = await guardarMovimientos(datos);
     resultado.movimientos.forEach(agregarACacheMovimientos);
-    actualizarCuentasEnStore(resultado.cambiosPorCuenta);
+    // En vivo ya llegó el saldo, incluido lo que otro dispositivo haya movido a la vez.
+    if (!hayEscucha(`cuentas/${datos.uid}`)) actualizarCuentasEnStore(resultado.cambiosPorCuenta);
     return resultado;
   } catch (error) {
     avisarError("No se pudo guardar el movimiento. Intenta de nuevo.", error);

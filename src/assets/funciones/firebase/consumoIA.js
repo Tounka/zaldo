@@ -1,4 +1,4 @@
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "./dbFirebase";
 
 /*
@@ -15,10 +15,9 @@ export const claveMes = (desplazamiento = 0, fecha = new Date()) => {
   return `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, "0")}`;
 };
 
-/** @returns [{ uid, mes, llamadas, totalLlamadas, tokensEntrada, tokensCache, tokensSalida, tokensRazonamiento, costoUSD, actualizado }] */
-export const obtenerConsumoDelMes = async (mes) => {
-  const snapshot = await getDocs(query(coleccion, where("mes", "==", mes)));
-  return snapshot.docs.map((documento) => {
+/** Entrega [{ uid, mes, llamadas, totalLlamadas, tokensEntrada, tokensCache, tokensSalida, tokensRazonamiento, costoUSD, actualizado }] */
+export const escucharConsumoDelMes = (mes, alCambiar, alError) => onSnapshot(query(coleccion, where("mes", "==", mes)), (snapshot) => {
+  alCambiar(snapshot.docs.map((documento) => {
     const datos = documento.data();
     const llamadas = datos.llamadas || {};
     return {
@@ -33,5 +32,5 @@ export const obtenerConsumoDelMes = async (mes) => {
       costoUSD: Number(datos.costoUSD) || 0,
       actualizado: datos.actualizado?.toDate?.() || null,
     };
-  });
-};
+  }));
+}, alError);

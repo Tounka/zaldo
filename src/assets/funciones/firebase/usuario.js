@@ -1,13 +1,21 @@
-import { collection, doc, getDoc, getDocs, setDoc } from "firebase/firestore"
+import { collection, doc, getDoc, getDocFromCache, getDocs, onSnapshot, setDoc } from "firebase/firestore"
 import { db } from "./dbFirebase";
 import { altaDeInstitucion } from "./instituciones";
 import { altaDeCuenta } from "./cuentas";
 import Swal from "sweetalert2";
 
+/*
+ * Primero la copia guardada: al reabrir la app el perfil sale sin esperar a la
+ * red y `escucharPerfil` lo pone al día en cuanto responde el servidor.
+ */
+const leerPerfil = async (refDoc) => {
+  const enCache = await getDocFromCache(refDoc).catch(() => null);
+  return enCache?.exists() ? enCache : getDoc(refDoc);
+};
+
 export const obtenerUsuario = async (uid) => {
   try {
-    const refDoc = doc(db, "usuarios", uid);
-    const usuarioSnap = await getDoc(refDoc);
+    const usuarioSnap = await leerPerfil(doc(db, "usuarios", uid));
 
     if (usuarioSnap.exists()) {
       return {
@@ -22,6 +30,20 @@ export const obtenerUsuario = async (uid) => {
     return null;
   }
 };
+
+/**
+ * Escucha el perfil (nombre, foto, permisos y preferencias).
+ * `confirmado` es false mientras solo se tenga la copia local.
+ */
+export const escucharPerfil = (uid, alCambiar, alError) => onSnapshot(
+  doc(db, "usuarios", uid),
+  { includeMetadataChanges: true },
+  (snap) => alCambiar(snap.data() || {}, { confirmado: !snap.metadata.fromCache || !navigator.onLine }),
+  (error) => {
+    console.error("Error al escuchar el perfil:", error);
+    alError?.(error);
+  },
+);
 
 /*
  * El rol de super admin sale del token (custom claim), nunca del perfil: un
@@ -69,6 +91,12 @@ export const obtenerUsuarios = async () => {
     return [];
   }
 };
+
+export const escucharUsuarios = (alCambiar, alError) => onSnapshot(
+  collection(db, "usuarios"),
+  (snap) => alCambiar(snap.docs.map((documento) => ({ uid: documento.id, ...documento.data() }))),
+  alError,
+);
 
 export const crearUsuario = async (values, user) => {
   try {

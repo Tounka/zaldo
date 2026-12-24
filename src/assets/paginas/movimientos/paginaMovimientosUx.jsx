@@ -30,13 +30,10 @@ import { useAppStore } from "../../stores/useAppStore";
 import { useModalStore } from "../../stores/useModalStore";
 import { fechaLocalISO } from "../../funciones/utils/fechas";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
-import {
-  obtenerMovimientosPorAnio,
-  obtenerMovimientosPorAnioMes,
-} from "../../funciones/firebase/movimientos";
+import { useCampos } from "../../stores/useCampos";
+import { useMovimientosEnVivo } from "../../stores/useEscuchas";
 import { corregirMovimiento } from "../../funciones/registrarMovimientos";
 import { confirmarBorradoMovimiento, mensajeDeFallo } from "../../funciones/confirmarBorradoMovimiento";
-import { mismoMovimiento, quitarMovimiento } from "../../funciones/movimientosCalculos";
 import { avisarError } from "../../funciones/utils/avisos";
 import { adaptadorTxtLabel } from "../../funciones/utils/adaptadorTxtLabel";
 import { categoriasEsqueleto } from "../../funciones/utils/esqueletos";
@@ -125,7 +122,7 @@ const nombreCategoria = (categoria) =>
 
 const formatearFilas = (movimientos = []) =>
   ordenarMovimientos(movimientos).map((movimiento, index) => ({
-    id: `${fechaDeMovimiento(movimiento.fechaMovimiento)?.getTime() || "sin-fecha"}-${index}`,
+    id: movimiento.movId || `${fechaDeMovimiento(movimiento.fechaMovimiento)?.getTime() || "sin-fecha"}-${index}`,
     // `categoria` se conserva cruda: ajustes, transferencias y pagos de tarjeta
     // se clasifican con ella y normalizarla la vacía (contaban como gasto).
     ...movimiento,
@@ -1636,14 +1633,12 @@ const FILTROS_MOVIMIENTOS = [
 ];
 
 export const PaginaMovimientosUx = () => {
-  const { usuario, movimientos, setMovimientos, cuentas } = useAppStore();
-  const { setIsOpenAgregarMovimiento, abrirAgregarMovimiento } = useModalStore();
+  const { usuario, movimientos, cuentas } = useCampos(useAppStore, "usuario", "movimientos", "cuentas");
+  const { setIsOpenAgregarMovimiento, abrirAgregarMovimiento } = useCampos(useModalStore, "setIsOpenAgregarMovimiento", "abrirAgregarMovimiento");
 
   const [vista, setVista] = useState("registro");
-  const [loading, setLoading] = useState(true);
   const esMovil = useEsMovil();
   const [filasMovilVisibles, setFilasMovilVisibles] = useState(FILAS_MOVIL_POR_PAGINA);
-  const [filas, setFilas] = useState([]);
   const [filtro, setFiltro] = useState("todos");
   const [busqueda, setBusqueda] = useState("");
   const [soloNoExtraordinarios, setSoloNoExtraordinarios] = useState(() => {
@@ -1685,9 +1680,6 @@ export const PaginaMovimientosUx = () => {
       return siguiente;
     });
   }, []);
-  const [movimientosAnio, setMovimientosAnio] = useState([]);
-  const [anioCargado, setAnioCargado] = useState("");
-  const [loadingAnalisis, setLoadingAnalisis] = useState(false);
   const [movimientoEditar, setMovimientoEditar] = useState(null);
   const [movimientoCategoriaEditar, setMovimientoCategoriaEditar] = useState(null);
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState("");
@@ -1731,48 +1723,23 @@ export const PaginaMovimientosUx = () => {
 
   const claveMes = fechaSeleccionada.replace("-", "");
 
-  const buscarMovimientos = useCallback(async () => {
-    if (!usuario?.uid || !claveMes) return;
-    setLoading(true);
-    try {
-      if (movimientos?.[claveMes]) {
-        setFilas(formatearFilas(movimientos[claveMes]));
-      } else {
-        const resultado = await obtenerMovimientosPorAnioMes(usuario.uid, claveMes);
-        const nuevos = resultado?.movimientos || [];
-        setMovimientos((prev) => ({ ...prev, [claveMes]: nuevos }));
-        setFilas(formatearFilas(nuevos));
-      }
-    } catch (error) {
-      console.error("Error al cargar movimientos", error);
-      setFilas([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [claveMes, movimientos, setMovimientos, usuario?.uid]);
+  // Mientras se escribe el año no se abre una escucha por cada dígito.
+  const analizaAnio = vista === "analisis" && !verGraficasMensuales && /^\d{4}$/.test(anioAnalisis);
+  const clavesAnio = useMemo(
+    () => (analizaAnio ? Array.from({ length: 12 }, (_, i) => `${anioAnalisis}${String(i + 1).padStart(2, "0")}`) : []),
+    [analizaAnio, anioAnalisis]
+  );
+  useMovimientosEnVivo(usuario?.uid, [claveMes, ...clavesAnio]);
 
-  useEffect(() => {
-    buscarMovimientos();
-  }, [buscarMovimientos]);
+  const delMes = movimientos[claveMes];
+  const loading = !delMes;
+  const filas = useMemo(() => formatearFilas(delMes), [delMes]);
 
-  useEffect(() => {
-    if (vista !== "analisis" || !usuario?.uid || anioCargado === anioAnalisis) return;
-    let activo = true;
-    setLoadingAnalisis(true);
-    obtenerMovimientosPorAnio(usuario.uid, anioAnalisis)
-      .then((resultado) => {
-        if (!activo) return;
-        setMovimientosAnio(formatearFilas(resultado));
-        setAnioCargado(anioAnalisis);
-      })
-      .catch((error) => console.error("Error al cargar el análisis de movimientos", error))
-      .finally(() => {
-        if (activo) setLoadingAnalisis(false);
-      });
-    return () => {
-      activo = false;
-    };
-  }, [anioAnalisis, anioCargado, usuario?.uid, vista]);
+  const loadingAnalisis = clavesAnio.some((clave) => !movimientos[clave]);
+  const movimientosAnio = useMemo(
+    () => (loadingAnalisis ? [] : formatearFilas(clavesAnio.flatMap((clave) => movimientos[clave]))),
+    [clavesAnio, loadingAnalisis, movimientos]
+  );
 
   const estadisticasMes = useMemo(
     () =>
@@ -2072,20 +2039,6 @@ export const PaginaMovimientosUx = () => {
     [cuentas, abrirAgregarMovimiento]
   );
 
-  // El mes ya lo actualiza registrarMovimientos.js; aquí solo el análisis anual.
-  const reflejarEnAnio = useCallback((original, nuevo) => {
-    setMovimientosAnio((prev) => {
-      const indice = prev.findIndex((fila) => mismoMovimiento(fila, original));
-      if (indice === -1) return prev;
-      const fila = { ...formatearFilas([nuevo])[0], id: prev[indice].id };
-      return prev.map((actual, posicion) => (posicion === indice ? fila : actual));
-    });
-  }, []);
-
-  const quitarDelAnio = useCallback((movimiento) => {
-    setMovimientosAnio((prev) => quitarMovimiento(prev, movimiento));
-  }, []);
-
   const aplicarCambio = useCallback(
     async (movimiento, valores) => {
       try {
@@ -2094,21 +2047,20 @@ export const PaginaMovimientosUx = () => {
           avisarError("Ese movimiento ya no existe. Recarga para ver tu historial al día.");
           return false;
         }
-        reflejarEnAnio(movimiento, nuevo);
         return true;
       } catch (error) {
         avisarError(mensajeDeFallo(error), error);
         return false;
       }
     },
-    [reflejarEnAnio, usuario?.uid]
+    [usuario?.uid]
   );
 
   const eliminarMovimiento = useCallback(
     async (movimiento) => {
-      if (await confirmarBorradoMovimiento(movimiento, usuario?.uid)) quitarDelAnio(movimiento);
+      await confirmarBorradoMovimiento(movimiento, usuario?.uid);
     },
-    [quitarDelAnio, usuario?.uid]
+    [usuario?.uid]
   );
 
   const alternarPersonal = useCallback(
@@ -2470,10 +2422,7 @@ export const PaginaMovimientosUx = () => {
                       min="2020"
                       max="2100"
                       value={anioAnalisis}
-                      onChange={(event) => {
-                        setAnioAnalisis(event.target.value);
-                        setAnioCargado("");
-                      }}
+                      onChange={(event) => setAnioAnalisis(event.target.value)}
                       style={{ width: "60px" }}
                     />
                   </PeriodoBox>
@@ -3210,8 +3159,6 @@ export const PaginaMovimientosUx = () => {
           <ModalEditarMovimiento
             movimiento={movimientoEditar}
             onClose={() => setMovimientoEditar(null)}
-            onActualizado={reflejarEnAnio}
-            onEliminado={quitarDelAnio}
           />
         )}
       </ModalGenerico>

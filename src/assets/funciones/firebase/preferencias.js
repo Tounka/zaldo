@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "./dbFirebase";
 
 /*
@@ -74,24 +74,10 @@ const CAMPO_PREFERENCIAS = "preferencias";
  * Completa con los valores por defecto lo que el documento no traiga, para que
  * un perfil viejo (o una preferencia nueva) nunca devuelva `undefined`.
  */
-const conValoresPorDefecto = (guardadas = {}) => ({
+export const leerPreferencias = (perfil) => ({
     ...PREFERENCIAS_POR_DEFECTO,
-    ...guardadas,
+    ...(perfil?.[CAMPO_PREFERENCIAS] || {}),
 });
-
-export const obtenerPreferencias = async (uid) => {
-    if (!uid) return { ...PREFERENCIAS_POR_DEFECTO };
-
-    try {
-        const snapshot = await getDoc(doc(db, "usuarios", uid));
-        if (!snapshot.exists()) return { ...PREFERENCIAS_POR_DEFECTO };
-
-        return conValoresPorDefecto(snapshot.data()?.[CAMPO_PREFERENCIAS]);
-    } catch (error) {
-        console.error("No se pudieron leer las preferencias:", error);
-        return { ...PREFERENCIAS_POR_DEFECTO };
-    }
-};
 
 /*
  * Guarda solo las claves indicadas. El merge anidado evita que cambiar una

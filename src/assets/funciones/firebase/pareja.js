@@ -46,43 +46,46 @@ const nombreVisibleUsuario = (usuario = {}) =>
   || "Integrante";
 
 /**
- * Obtiene el espacio de pareja activo del usuario (si pertenece a alguno) y
- * cualquier invitación pendiente dirigida a su UID o correo.
+ * Escucha los espacios del usuario y las invitaciones dirigidas a su UID o correo.
+ * Entrega { parejas, invitaciones } cuando las tres consultas ya respondieron.
  */
-export const obtenerEstadoParejaUsuario = async (uid, correo = "") => {
-  if (!uid) return { parejas: [], invitaciones: [] };
-
-  const consultas = [
-    getDocs(query(parejasCol(), where("miembros", "array-contains", uid))),
-    getDocs(query(parejasCol(), where("invitadoUid", "==", uid))),
-  ];
-
+export const escucharEstadoPareja = (uid, correo, alCambiar, alError) => {
   const correoToken = String(auth.currentUser?.email || correo || "").trim().toLowerCase();
-  const consultaPorCorreo = correoToken
-    ? getDocs(query(parejasCol(), where("invitadoCorreo", "==", correoToken))).catch((err) => {
-      console.warn("Consulta de invitaciones por correo omitida:", err?.code || err?.message);
-      return { docs: [] };
-    })
-    : Promise.resolve({ docs: [] });
+  const respuestas = { miembro: null, porUid: null, porCorreo: correoToken ? null : [] };
 
-  const [snapMiembro, snapInvUid, snapInvCorreo] = await Promise.all([...consultas, consultaPorCorreo]);
-  const parejas = snapMiembro.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const recibir = (origen, docs) => {
+    respuestas[origen] = docs.map((d) => ({ id: d.id, ...d.data() }));
+    const { miembro, porUid, porCorreo } = respuestas;
+    if (!miembro || !porUid || !porCorreo) return;
 
-  const mapaInv = new Map();
-  [snapInvUid, snapInvCorreo].forEach((snap) => {
-    snap.docs.forEach((d) => {
-      const data = { id: d.id, ...d.data() };
-      const yaEsMiembro = Array.isArray(data.miembros) && data.miembros.includes(uid);
-      if (!yaEsMiembro && data.estado === "esperando" && (data.miembros?.length || 0) < 2) {
-        mapaInv.set(d.id, data);
-      }
-    });
-  });
-
-  return {
-    parejas,
-    invitaciones: Array.from(mapaInv.values()),
+    const invitaciones = new Map([...porUid, ...porCorreo]
+      .filter((pareja) => pareja.estado === "esperando"
+        && (pareja.miembros?.length || 0) < 2
+        && !pareja.miembros?.includes(uid))
+      .map((pareja) => [pareja.id, pareja]));
+    alCambiar({ parejas: miembro, invitaciones: [...invitaciones.values()] });
   };
+
+  const fallar = (error) => {
+    console.error("Error al escuchar el estado de pareja:", error);
+    alError?.(error);
+  };
+
+  const detener = [
+    onSnapshot(query(parejasCol(), where("miembros", "array-contains", uid)), (snap) => recibir("miembro", snap.docs), fallar),
+    onSnapshot(query(parejasCol(), where("invitadoUid", "==", uid)), (snap) => recibir("porUid", snap.docs), fallar),
+  ];
+  if (correoToken) {
+    detener.push(onSnapshot(
+      query(parejasCol(), where("invitadoCorreo", "==", correoToken)),
+      (snap) => recibir("porCorreo", snap.docs),
+      (error) => {
+        console.warn("Consulta de invitaciones por correo omitida:", error?.code || error?.message);
+        recibir("porCorreo", []);
+      },
+    ));
+  }
+  return () => detener.forEach((cerrar) => cerrar());
 };
 
 /**
@@ -311,20 +314,6 @@ export const eliminarEspacioPareja = async (parejaId) => {
 };
 
 // ── Escucha en tiempo real ──
-
-export const escucharPareja = (parejaId, alCambiar, alError) => {
-  if (!parejaId) return () => {};
-  return onSnapshot(
-    parejaDoc(parejaId),
-    (snap) => {
-      alCambiar(snap.exists() ? { id: snap.id, ...snap.data() } : null);
-    },
-    (error) => {
-      console.error("Error al escuchar espacio de pareja:", error);
-      alError?.(error);
-    },
-  );
-};
 
 export const escucharMovimientosPareja = (parejaId, alCambiar, alError) => {
   if (!parejaId) return () => {};

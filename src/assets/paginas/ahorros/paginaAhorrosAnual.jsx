@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import styled, { keyframes } from "styled-components";
 import { FaArrowLeft, FaChartArea } from "react-icons/fa";
 import { useAppStore } from "../../stores/useAppStore";
+import { useEnVivo } from "../../stores/useEnVivo";
 import {
     claveCacheAhorros,
     escucharPerfilesAhorro,
     normalizarPerfilId,
-    obtenerTodosLosAniosAhorro,
+    escucharTodosLosAniosAhorro,
 } from "../../funciones/firebase/ahorros";
 import { resumirAnios } from "../../funciones/ahorrosAnualCalculos";
 import { H2 } from "../../componentes/genericos/titulos";
@@ -122,8 +123,11 @@ export const PaginaAhorrosAnual = () => {
     const setAhorrosPerfilActivo = useAppStore((s) => s.setAhorrosPerfilActivo);
     const perfilId = normalizarPerfilId(ahorrosPerfilActivo);
 
-    const [documentos, setDocumentos] = useState(null);
-    const [error, setError] = useState(false);
+    const uid = usuario?.uid;
+    const { datos: documentos, error } = useEnVivo(
+        uid && `ahorrosAnual/${uid}/${perfilId || "principal"}`,
+        (alCambiar, alError) => escucharTodosLosAniosAhorro(uid, perfilId, alCambiar, alError),
+    );
 
     useEffect(() => {
         if (!usuario?.uid) return undefined;
@@ -136,27 +140,15 @@ export const PaginaAhorrosAnual = () => {
         });
     }, [usuario?.uid, setAhorrosPerfiles, setAhorrosPerfilActivo]);
 
-    useEffect(() => {
-        if (!usuario?.uid) return undefined;
-        let vigente = true;
-        setDocumentos(null);
-        setError(false);
-        obtenerTodosLosAniosAhorro(usuario.uid, perfilId)
-            .then((docs) => vigente && setDocumentos(docs))
-            .catch((e) => {
-                console.error("Error al cargar los años de ahorro:", e);
-                if (vigente) setError(true);
-            });
-        return () => { vigente = false; };
-    }, [usuario?.uid, perfilId]);
-
-    // Lo que está en memoria puede ser más reciente que Firestore (el guardado
-    // de /ahorros va con debounce), así que tiene prioridad.
+    // Lo que está en memoria puede ser más reciente que Firestore (el guardado de
+    // /ahorros va con debounce); si el servidor ya trae una marca posterior, gana.
     const resumenes = useMemo(() => {
         if (!documentos) return [];
-        const fusionados = documentos.map((d) =>
-            ahorrosPorAnio[claveCacheAhorros(usuario?.uid, d.year, perfilId)] ?? d
-        );
+        const marca = (version) => version.fechaModificacion?.toMillis?.() ?? 0;
+        const fusionados = documentos.map((d) => {
+            const enMemoria = ahorrosPorAnio[claveCacheAhorros(usuario?.uid, d.year, perfilId)];
+            return enMemoria && marca(enMemoria) >= marca(d) ? enMemoria : d;
+        });
         return resumirAnios(fusionados);
     }, [documentos, ahorrosPorAnio, usuario?.uid, perfilId]);
 
@@ -165,7 +157,7 @@ export const PaginaAhorrosAnual = () => {
     const incluidos = useMemo(() => resumenes.filter((r) => !excluidos.has(r.anio)), [resumenes, excluidos]);
 
     let contenido;
-    if (error) contenido = <Mensaje><Topo estado="preocupado" tamano={110} style={{ display: "block", margin: "0 auto 10px" }} />No se pudieron cargar tus años de ahorro.</Mensaje>;
+    if (error && !documentos) contenido = <Mensaje><Topo estado="preocupado" tamano={110} style={{ display: "block", margin: "0 auto 10px" }} />No se pudieron cargar tus años de ahorro.</Mensaje>;
     else if (!documentos) contenido = <Mensaje><TopoCargando tamano={110} style={{ display: "block", margin: "0 auto 10px" }} />Cargando datos anuales...</Mensaje>;
     else if (!resumenes.length) contenido = <Mensaje><Topo estado="durmiendo" tamano={110} style={{ display: "block", margin: "0 auto 10px" }} />Aún no hay historial suficiente para comparar años.</Mensaje>;
     else {

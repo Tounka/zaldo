@@ -1,12 +1,14 @@
 import styled from "styled-components";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FaCalendarCheck, FaCheck, FaTimes } from "react-icons/fa";
 import { ContenedorFormularioGenerico, ModalEncabezado, ModalGenerico } from "./ModalGenerico";
 import { useAppStore } from "../../stores/useAppStore";
+import { useCampos } from "../../stores/useCampos";
+import { useEnVivo } from "../../stores/useEnVivo";
 import { useModalStore } from "../../stores/useModalStore";
 import { useTutorialStore } from "../../stores/useTutorialStore";
 import {
-  obtenerGastosRecurrentes,
+  escucharGastosRecurrentes,
   obtenerRecurrentesPendientes,
   marcarPeriodoResuelto,
 } from "../../funciones/firebase/gastosRecurrentes";
@@ -185,49 +187,52 @@ const fechaSugerida = (diaDelMes) => {
  * fecha se pueden corregir antes de registrar.
  */
 export const ModalGastosRecurrentesPendientes = () => {
-  const { usuario, cuentas, preferencias } = useAppStore();
-  const { abrirAgregarMovimiento, isOpenAgregarMovimiento } = useModalStore();
+  const { usuario, cuentas, preferencias, preferenciasCargadas } = useCampos(useAppStore, "usuario", "cuentas", "preferencias", "preferenciasCargadas");
+  const { abrirAgregarMovimiento, isOpenAgregarMovimiento } = useCampos(useModalStore, "abrirAgregarMovimiento", "isOpenAgregarMovimiento");
   const tutorialActivo = useTutorialStore((state) => state.activo);
 
-  const [pendientes, setPendientes] = useState([]);
+  const [cola, setCola] = useState(null);
   const [indice, setIndice] = useState(0);
   const [monto, setMonto] = useState("");
   const [fecha, setFecha] = useState(fechaLocalISO());
   const [procesando, setProcesando] = useState(false);
-  const [revisado, setRevisado] = useState(false);
 
-  /* Se consulta una sola vez por sesión, al entrar. */
+  const uid = usuario?.uid;
+  // El usuario puede apagar esta pregunta desde su perfil.
+  const preguntar = Boolean(uid && preferenciasCargadas && preferencias.preguntarGastosRecurrentes);
+  const { datos: recurrentes, confirmado } = useEnVivo(
+    preguntar ? `recurrentes/${uid}` : "",
+    (alCambiar, alError) => escucharGastosRecurrentes(uid, alCambiar, alError),
+  );
+
+  /*
+   * La cola se arma una sola vez por sesión, al entrar y con datos del servidor:
+   * dar de alta un gasto recurrente no debe abrir la pregunta en ese momento.
+   */
   useEffect(() => {
-    if (!usuario?.uid || revisado) return;
-    // El usuario puede apagar esta pregunta desde su perfil.
-    if (!preferencias.preguntarGastosRecurrentes) return;
+    if (!preguntar || !confirmado || cola) return;
+    setCola(obtenerRecurrentesPendientes(recurrentes).map((recurrente) => recurrente.id));
+  }, [preguntar, confirmado, cola, recurrentes]);
 
-    let cancelado = false;
+  const enCola = cola?.[indice];
+  const actual = useMemo(
+    () => (enCola && obtenerRecurrentesPendientes(recurrentes).find((recurrente) => recurrente.id === enCola)) || null,
+    [enCola, recurrentes],
+  );
 
-    (async () => {
-      try {
-        const recurrentes = await obtenerGastosRecurrentes(usuario.uid);
-        if (cancelado) return;
-        setPendientes(obtenerRecurrentesPendientes(recurrentes));
-      } catch (error) {
-        // Un fallo aquí no debe estorbar el arranque de la app.
-        console.warn("No se pudieron revisar los gastos recurrentes.", error);
-      } finally {
-        if (!cancelado) setRevisado(true);
-      }
-    })();
-
-    return () => { cancelado = true; };
-  }, [usuario?.uid, revisado, preferencias.preguntarGastosRecurrentes]);
-
-  const actual = pendientes[indice] || null;
+  // Lo que otro dispositivo ya resolvió se salta solo.
+  useEffect(() => {
+    if (enCola && !actual) setIndice((previo) => previo + 1);
+  }, [enCola, actual]);
 
   /* Al cambiar de pendiente se recargan monto y fecha propuestos. */
   useEffect(() => {
     if (!actual) return;
     setMonto(String(actual.monto || ""));
     setFecha(fechaSugerida(actual.diaDelMes));
-  }, [actual]);
+    // Por id: que llegue otra versión del mismo gasto no borra lo que se está escribiendo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actual?.id]);
 
   const pasarAlSiguiente = useCallback(() => {
     setIndice((previo) => previo + 1);
@@ -351,9 +356,9 @@ export const ModalGastosRecurrentesPendientes = () => {
           </BtnRegistrar>
         </Acciones>
 
-        {pendientes.length > 1 && (
+        {cola.length > 1 && (
           <Progreso>
-            {indice + 1} de {pendientes.length} por revisar
+            {indice + 1} de {cola.length} por revisar
           </Progreso>
         )}
       </Contenedor>

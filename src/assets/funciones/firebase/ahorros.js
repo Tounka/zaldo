@@ -204,18 +204,21 @@ export const obtenerAhorrosAnio = async (uid, year, perfilId = null) => {
 };
 
 /**
- * Lee todos los años de ahorro del usuario (o de un perfil específico),
+ * Escucha todos los años de ahorro del usuario (o de un perfil específico),
  * ordenados del más antiguo al más reciente. Es solo lectura: a diferencia de
  * `obtenerOAInicializarAnio` no normaliza ni crea documentos, porque la vista
  * anual solo los grafica.
  */
-export const obtenerTodosLosAniosAhorro = async (uid, perfilId = null) => {
-    const snap = await getDocs(getAniosColRef(uid, perfilId));
-    return snap.docs
-        .map((d) => ({ id: d.id, year: Number(d.id), ...d.data() }))
-        .filter((d) => Number.isFinite(d.year))
-        .sort((a, b) => a.year - b.year);
-};
+export const escucharTodosLosAniosAhorro = (uid, perfilId, alCambiar, alError) => onSnapshot(
+    getAniosColRef(uid, perfilId),
+    (snap) => alCambiar(
+        snap.docs
+            .map((d) => ({ id: d.id, year: Number(d.id), ...d.data() }))
+            .filter((d) => Number.isFinite(d.year))
+            .sort((a, b) => a.year - b.year),
+    ),
+    alError,
+);
 
 // Corte anual: el año nuevo arranca con las cuentas de cierre del anterior
 // y un snapshot de apertura fechado el día del corte, para que "Cantidad

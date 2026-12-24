@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, setDoc, Timestamp } from "firebase/firestore";
+import { collection, deleteDoc, doc, onSnapshot, setDoc, Timestamp } from "firebase/firestore";
 import { db } from "./dbFirebase";
 
 /*
@@ -29,18 +29,17 @@ export const sumarDias = (dias, desde = new Date()) => {
   return fecha;
 };
 
-/** @returns { [uid]: { hasta: Date, nota, otorgadoPor, actualizado: Date|null } } */
-export const obtenerAccesosIA = async () => {
-  const snapshot = await getDocs(coleccion);
-  return Object.fromEntries(snapshot.docs.map((documento) => {
+/** Entrega { [uid]: { hasta: Date, nota, otorgadoPor, actualizado: Date|null } } */
+export const escucharAccesosIA = (alCambiar, alError) => onSnapshot(coleccion, (snapshot) => {
+  alCambiar(Object.fromEntries(snapshot.docs.map((documento) => {
     const datos = documento.data();
     return [documento.id, {
       ...datos,
       hasta: datos.hasta?.toDate?.() || null,
       actualizado: datos.actualizado?.toDate?.() || null,
     }];
-  }));
-};
+  })));
+}, alError);
 
 /**
  * Da o extiende el acceso hasta `hasta`. El correo y el nombre se guardan solo

@@ -5,6 +5,7 @@ import {
   registrarEntradaLoteIADespensa,
   revertirConsumoDespensa,
 } from "./firebase/despensa";
+import { hayEscucha } from "./escuchas";
 import { sonar } from "./sonidos";
 import { festejarTopo } from "../stores/useTopoStore";
 
@@ -14,13 +15,23 @@ import { festejarTopo } from "../stores/useTopoStore";
  * compra sin otra lectura a Firestore.
  */
 
-/* Catálogo en caché o, si no se ha abierto la despensa, una lectura. */
+const estaEnVivo = (uid) => hayEscucha(`despensa/${uid}`);
+
+/* Con la despensa abierta, el resultado ya llegó por la escucha. */
+const reflejar = (uid, resultado) => {
+  if (!estaEnVivo(uid)) useAppStore.getState().setDespensaUsuario(uid, resultado);
+};
+
+/*
+ * El catálogo en vivo o, si nadie lo escucha, una lectura: el que quedó en
+ * memoria puede ser anterior a lo que se cambió en otro dispositivo.
+ */
 export const obtenerCatalogoDespensa = async (uid) => {
-  const enCache = useAppStore.getState().despensaPorUsuario[uid];
-  if (enCache?.catalogo) return enCache.catalogo;
+  const enMemoria = useAppStore.getState().despensaPorUsuario[uid]?.catalogo;
+  if (enMemoria && estaEnVivo(uid)) return enMemoria;
 
   const data = await obtenerDespensa(uid);
-  useAppStore.getState().setDespensaUsuario(uid, { catalogo: data.catalogo, inventario: data.inventario });
+  reflejar(uid, data);
   return data.catalogo;
 };
 
@@ -39,11 +50,7 @@ export const registrarCompraDespensa = async ({ uid, compra }) => {
     catalogo,
   });
 
-  useAppStore.getState().setDespensaUsuario(uid, {
-    catalogo: resultado.catalogo,
-    inventario: resultado.inventario,
-  });
-
+  reflejar(uid, resultado);
   festejarTopo("celebrando", "¡Despensa surtida!");
   return resultado;
 };
@@ -61,11 +68,7 @@ export const registrarSalidaDespensa = async ({ uid, salida }) => {
     catalogo,
   });
 
-  useAppStore.getState().setDespensaUsuario(uid, {
-    catalogo: resultado.catalogo,
-    inventario: resultado.inventario,
-  });
-
+  reflejar(uid, resultado);
   sonar("consumir");
   return resultado;
 };
@@ -78,9 +81,6 @@ export const deshacerSalidaDespensa = async ({ uid, movimientos }) => {
   const catalogo = await obtenerCatalogoDespensa(uid);
   const resultado = await revertirConsumoDespensa(uid, { movimientos, catalogo });
 
-  useAppStore.getState().setDespensaUsuario(uid, {
-    catalogo: resultado.catalogo,
-    inventario: resultado.inventario,
-  });
+  reflejar(uid, resultado);
   return resultado;
 };
