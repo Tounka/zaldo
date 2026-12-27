@@ -17,6 +17,11 @@ import {
   FaSlidersH,
   FaTag,
   FaDollarSign,
+  FaHandshake,
+  FaSyncAlt,
+  FaShoppingBag,
+  FaPaw,
+  FaFileInvoiceDollar,
 } from "react-icons/fa";
 
 export const CONFIG_CATEGORIAS = {
@@ -62,6 +67,13 @@ export const CONFIG_CATEGORIAS = {
     border: "#fbcfe8",
     icon: FaGamepad,
   },
+  suscripciones: {
+    label: "Suscripciones",
+    color: "#6d28d9",
+    bg: "#f5f3ff",
+    border: "#ddd6fe",
+    icon: FaSyncAlt,
+  },
   salud: {
     label: "Salud",
     color: "#dc2626",
@@ -83,6 +95,20 @@ export const CONFIG_CATEGORIAS = {
     border: "#e9d5ff",
     icon: FaUser,
   },
+  compras: {
+    label: "Compras y ropa",
+    color: "#be185d",
+    bg: "#fdf2f8",
+    border: "#fbcfe8",
+    icon: FaShoppingBag,
+  },
+  mascotas: {
+    label: "Mascotas",
+    color: "#9a3412",
+    bg: "#ffedd5",
+    border: "#fed7aa",
+    icon: FaPaw,
+  },
   gastosFijos: {
     label: "Gastos Fijos",
     color: "#4f46e5",
@@ -97,12 +123,26 @@ export const CONFIG_CATEGORIAS = {
     border: "#99f6e4",
     icon: FaPiggyBank,
   },
+  compromisoPago: {
+    label: "Compromiso de pago",
+    color: "#b45309",
+    bg: "#fef3c7",
+    border: "#fde68a",
+    icon: FaHandshake,
+  },
   deudas: {
     label: "Deudas",
     color: "#be123c",
     bg: "#ffe4e6",
     border: "#fecdd3",
     icon: FaCreditCard,
+  },
+  comisiones: {
+    label: "Comisiones e impuestos",
+    color: "#334155",
+    bg: "#f1f5f9",
+    border: "#cbd5e1",
+    icon: FaFileInvoiceDollar,
   },
   pagoTarjeta: {
     label: "Pago de tarjeta",

@@ -32,6 +32,8 @@ import {
   FaPiggyBank,
   FaHourglassHalf,
   FaHistory,
+  FaMagic,
+  FaSpinner,
 } from "react-icons/fa";
 import { esCuentaTemporal, obtenerClasificacionCuenta } from "../../funciones/utils/cuentas";
 import { useNavigate } from "react-router-dom";
@@ -63,6 +65,7 @@ import { obtenerFondoTarjeta } from "../../funciones/fondosTarjetas";
 import { adaptadorTxtLabel } from "../../funciones/utils/adaptadorTxtLabel";
 import { formatearMonedaSegunPreferencia } from "../../funciones/utils/moneda";
 import { SelectorCategoriaVisual } from "../categorias/SelectorCategoriaVisual";
+import { useAutoCategoria } from "../categorias/useAutoCategoria";
 import { SelectorCuentaDesplegable } from "../cuentas/SelectorCuentaDesplegable";
 
 /* =======================
@@ -636,6 +639,88 @@ const CampoWrapper = styled.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
+`;
+
+const CabeceraCategoria = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+`;
+
+const BadgeAutoCategoria = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: ${({ $error, $origen }) => (
+    $error ? "#b91c1c" : $origen === "historial" ? "#047857" : "#5b21b6"
+  )};
+  background: ${({ $error, $origen }) => (
+    $error ? "#fef2f2" : $origen === "historial" ? "#ecfdf5" : "#f5f3ff"
+  )};
+  border: 1px solid ${({ $error, $origen }) => (
+    $error ? "#fecaca" : $origen === "historial" ? "#a7f3d0" : "#ddd6fe"
+  )};
+
+  svg {
+    font-size: 9.5px;
+    flex-shrink: 0;
+  }
+
+  .girar {
+    animation: girarAutoCat 0.9s linear infinite;
+  }
+
+  @keyframes girarAutoCat {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+`;
+
+const BotonSugerirIA = styled.button`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid #d8cff0;
+  border-radius: 8px;
+  background: #f5f3ff;
+  color: #5b21b6;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #ede9fe;
+    border-color: #7c3aed;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  svg {
+    font-size: 10px;
+  }
+
+  .girar {
+    animation: girarAutoCat 0.9s linear infinite;
+  }
+
+  @keyframes girarAutoCat {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
 `;
 
 /*
@@ -1740,6 +1825,21 @@ const FormularioContenido = ({
     ? ""
     : values.categoria;
 
+  const autoCategoria = useAutoCategoria({
+    nota: values.nota,
+    tipoDeMovimiento: esGasto ? "gasto" : "ingreso",
+    categoriaActual: categoriaParaSelector,
+    disabled: false,
+    autoIA: true,
+    permitida: (cat) => !(soloParejaSinCuenta && CATEGORIAS_INTERNAS_PAREJA.has(cat)),
+    onAplicar: (cat) => setFieldValue("categoria", cat),
+  });
+
+  const seleccionarCategoriaManual = (categoria) => {
+    autoCategoria.marcarManual();
+    setFieldValue("categoria", categoria);
+  };
+
   return (
     <FormularioStyled>
       {soloParejaSinCuenta ? (
@@ -1839,14 +1939,65 @@ const FormularioContenido = ({
         </CampoWrapper>
       </RejillaCapturaPrincipal>
 
+      {/* Nota antes de Categoría para que la IA y el historial sugieran al escribir */}
+      <CampoWrapper style={{ display: desplegadoCategorias ? "none" : "block" }}>
+        <InputConIcono>
+          <FaPen />
+          <Field
+            name="nota"
+            type="text"
+            placeholder="Nota o descripción (ej. Compromiso pago abuela, Netflix...)"
+          />
+          {autoCategoria.puedeUsarIA && (
+            <BotonSugerirIA
+              type="button"
+              onClick={autoCategoria.sugerirConIA}
+              disabled={autoCategoria.estado === "buscando" || String(values.nota || "").trim().length < 2}
+              title="Sugerir categoría con IA según la nota"
+              aria-label="Sugerir categoría con IA"
+            >
+              {autoCategoria.estado === "buscando"
+                ? <FaSpinner className="girar" aria-hidden="true" />
+                : <FaMagic aria-hidden="true" />}
+              IA
+            </BotonSugerirIA>
+          )}
+        </InputConIcono>
+      </CampoWrapper>
+
       {/* Categoría y Clasificación (Switches): Lado izquierdo card, lado derecho switches */}
       <CampoWrapper>
-        {!desplegadoCategorias && <EtiquetaCampo>Categoría</EtiquetaCampo>}
+        {!desplegadoCategorias && (
+          <CabeceraCategoria>
+            <EtiquetaCampo>Categoría</EtiquetaCampo>
+            {autoCategoria.estado === "buscando" && (
+              <BadgeAutoCategoria>
+                <FaSpinner className="girar" aria-hidden="true" /> Clasificando…
+              </BadgeAutoCategoria>
+            )}
+            {autoCategoria.estado === "sugerida" && (
+              <BadgeAutoCategoria $origen={autoCategoria.origen} title={autoCategoria.motivo}>
+                <FaMagic aria-hidden="true" />
+                {autoCategoria.origen === "historial" ? "Según tu historial" : "Sugerida por IA"}
+              </BadgeAutoCategoria>
+            )}
+            {autoCategoria.estado === "sinMatch" && (
+              <BadgeAutoCategoria title={autoCategoria.motivo}>
+                Elige manualmente
+              </BadgeAutoCategoria>
+            )}
+            {autoCategoria.estado === "error" && autoCategoria.error && (
+              <BadgeAutoCategoria $error title={autoCategoria.error}>
+                {autoCategoria.error}
+              </BadgeAutoCategoria>
+            )}
+          </CabeceraCategoria>
+        )}
         {desplegadoCategorias || soloParejaSinCuenta ? (
           <SelectorCategoriaVisual
             value={categoriaParaSelector}
             categorias={categoriasOrdenadas}
-            onChange={(categoria) => setFieldValue("categoria", categoria)}
+            onChange={seleccionarCategoriaManual}
             desplegado={desplegadoCategorias}
             onDesplegadoChange={setDesplegadoCategorias}
           />
@@ -1856,7 +2007,7 @@ const FormularioContenido = ({
               <SelectorCategoriaVisual
                 value={values.categoria}
                 categorias={categoriasOrdenadas}
-                onChange={(categoria) => setFieldValue("categoria", categoria)}
+                onChange={seleccionarCategoriaManual}
                 desplegado={desplegadoCategorias}
                 onDesplegadoChange={setDesplegadoCategorias}
               />
@@ -2046,18 +2197,6 @@ const FormularioContenido = ({
           )}
         </CampoWrapper>
       )}
-
-      {/* Nota Opcional */}
-      <CampoWrapper style={{ display: desplegadoCategorias ? "none" : "block" }}>
-        <InputConIcono>
-          <FaPen />
-          <Field
-            name="nota"
-            type="text"
-            placeholder="Nota o descripción (opcional)"
-          />
-        </InputConIcono>
-      </CampoWrapper>
 
       {/* Botón de Enviar */}
       {!desplegadoCategorias && (

@@ -18,6 +18,10 @@ import {
   validarRespuestaAbierta,
 } from "../../../src/assets/funciones/ia/respuestaAbierta.js";
 import { responderCharla } from "../../../src/assets/funciones/ia/charlaGeneral.js";
+import {
+  construirInstruccionesCategorizar,
+  interpretarCategorizacion,
+} from "../../../src/assets/funciones/ia/contratoCategorizar.js";
 import { leerTokenBearer, verificarTokenFirebase } from "./autenticacion.js";
 import { verificarAccesoIA } from "./accesos.js";
 import { registrarConsumo } from "./consumo.js";
@@ -25,11 +29,13 @@ import {
   ErrorOpenAI,
   pedirAnalisisAOpenAI,
   pedirCapturaAOpenAI,
+  pedirCategorizacionAOpenAI,
   pedirRedaccionReporteAOpenAI,
   pedirRespuestaAbiertaAOpenAI,
 } from "./openai.js";
 import { leerSolicitud } from "./solicitud.js";
 import { leerSolicitudAnalisis } from "./solicitudAnalisis.js";
+import { leerSolicitudCategorizar } from "./solicitudCategorizar.js";
 import { leerSolicitudReporte } from "./solicitudReporte.js";
 import { leerSolicitudRespuesta } from "./solicitudRespuesta.js";
 
@@ -275,6 +281,39 @@ const atenderRespuesta = async ({ request, env, uid, cors, alConsumir }) => {
   }
 };
 
+const atenderCategorizar = async ({ request, env, uid, cors, alConsumir }) => {
+  const { datos, error } = await leerSolicitudCategorizar(request);
+  if (error) return responder({ error }, 400, cors);
+
+  const inicio = Date.now();
+
+  try {
+    const respuesta = await pedirCategorizacionAOpenAI({
+      env,
+      instrucciones: construirInstruccionesCategorizar(),
+      mensaje: JSON.stringify({ tipo: datos.tipoDeMovimiento, nota: datos.nota }),
+      alConsumir,
+    });
+    const validada = interpretarCategorizacion(respuesta, { tipo: datos.tipoDeMovimiento });
+
+    // Nunca se registra la nota: puede contener nombres o datos financieros.
+    console.log(JSON.stringify({
+      evento: "categorizar_ok",
+      uid,
+      tipo: datos.tipoDeMovimiento,
+      categoria: validada.categoria || null,
+      confianza: validada.confianza,
+      ms: Date.now() - inicio,
+    }));
+
+    return responder(validada, 200, cors);
+  } catch (errorOpenAI) {
+    const motivo = errorOpenAI instanceof ErrorOpenAI ? errorOpenAI.message : "error inesperado";
+    console.error(JSON.stringify({ evento: "categorizar_error", uid, motivo, ms: Date.now() - inicio }));
+    return responder({ error: "No se pudo sugerir la categoría." }, 502, cors);
+  }
+};
+
 // Si llegó aquí ya pasó sesión, acceso y límite: no hay nada más que revisar.
 const atenderAcceso = async ({ cors }) => responder({ permitido: true }, 200, cors);
 
@@ -283,6 +322,7 @@ const RUTAS = {
   // Comparte el límite de la captura: la app lo pregunta como mucho una vez cada 10 minutos.
   "/acceso": { limite: "LIMITE_CAPTURA", atender: atenderAcceso },
   "/captura": { tipo: "captura", limite: "LIMITE_CAPTURA", atender: atenderCaptura },
+  "/categorizar": { tipo: "categorizar", limite: "LIMITE_CATEGORIZAR", atender: atenderCategorizar },
   "/analisis": { tipo: "analisis", limite: "LIMITE_ANALISIS", atender: atenderAnalisis },
   "/reporte": { tipo: "reporte", limite: "LIMITE_REPORTE", atender: atenderReporte },
   "/respuesta": { tipo: "respuesta", limite: "LIMITE_RESPUESTA", atender: atenderRespuesta },

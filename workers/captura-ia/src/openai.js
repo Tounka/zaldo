@@ -2,6 +2,7 @@ import { ESQUEMA_CAPTURA } from "../../../src/assets/funciones/ia/contratoCaptur
 import { ESQUEMA_PRESENTACION } from "../../../src/assets/funciones/ia/analisis/esquema.js";
 import { construirEsquemaTextos } from "../../../src/assets/funciones/ia/reportes/redaccion.js";
 import { ESQUEMA_RESPUESTA_ABIERTA } from "../../../src/assets/funciones/ia/respuestaAbierta.js";
+import { ESQUEMA_CATEGORIZAR } from "../../../src/assets/funciones/ia/contratoCategorizar.js";
 import { PREFIJO_NOTA_APP } from "../../../src/assets/funciones/ia/memoriaConversacion.js";
 import { leerUso } from "./consumo.js";
 
@@ -198,4 +199,21 @@ export const pedirRespuestaAbiertaAOpenAI = ({ env, instrucciones, mensaje, alCo
   esfuerzo: env.OPENAI_ESFUERZO_RESPUESTA || "high",
   maxTokens: 20000,
   tiempoLimiteMs: 90000,
+});
+
+/*
+ * Categorización rápida de un movimiento desde su nota. Salida mínima en modo
+ * strict y poco tiempo: si falla, el usuario elige la categoría a mano.
+ */
+export const pedirCategorizacionAOpenAI = ({ env, instrucciones, mensaje, alConsumir }) => pedirJSONAOpenAI({
+  env,
+  alConsumir,
+  instrucciones,
+  mensaje,
+  nombreEsquema: "categorizar_movimiento_zaldo",
+  esquema: ESQUEMA_CATEGORIZAR,
+  estricto: true,
+  esfuerzo: env.OPENAI_ESFUERZO_CATEGORIZAR || "low",
+  maxTokens: 1000,
+  tiempoLimiteMs: 12000,
 });

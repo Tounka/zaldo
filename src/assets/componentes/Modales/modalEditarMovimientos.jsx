@@ -18,11 +18,14 @@ import {
   FaExclamationTriangle,
   FaEyeSlash,
   FaTrashAlt,
+  FaMagic,
+  FaSpinner,
 } from "react-icons/fa";
 import { fechaLocalISO } from "../../funciones/utils/fechas";
 import { BadgeCategoria } from "../../funciones/utils/coloresCategorias";
 import { ContenedorFormularioGenerico, ModalEncabezado, RejillaCamposModal } from "./ModalGenerico";
 import { SelectorCategoriaVisual } from "../categorias/SelectorCategoriaVisual";
+import { useAutoCategoria } from "../categorias/useAutoCategoria";
 import { normalizarCategoriaCompra } from "../../funciones/categoriasCompra";
 
 const ContenedorModal = styled(ContenedorFormularioGenerico)`
@@ -87,6 +90,72 @@ const CampoWrapper = styled.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
+`;
+
+const BotonSugerirIA = styled.button`
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid #d8cff0;
+  border-radius: 8px;
+  background: #f5f3ff;
+  color: #5b21b6;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: #ede9fe;
+    border-color: #7c3aed;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  svg {
+    font-size: 10px;
+  }
+
+  .girar {
+    animation: girarAutoCatEdit 0.9s linear infinite;
+  }
+
+  @keyframes girarAutoCatEdit {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+`;
+
+const BadgeAutoCategoria = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: ${({ $error, $origen }) => (
+    $error ? "#b91c1c" : $origen === "historial" ? "#047857" : "#5b21b6"
+  )};
+  background: ${({ $error, $origen }) => (
+    $error ? "#fef2f2" : $origen === "historial" ? "#ecfdf5" : "#f5f3ff"
+  )};
+  border: 1px solid ${({ $error, $origen }) => (
+    $error ? "#fecaca" : $origen === "historial" ? "#a7f3d0" : "#ddd6fe"
+  )};
+
+  svg {
+    font-size: 9.5px;
+  }
 `;
 
 const InputConIcono = styled.div`
@@ -501,28 +570,68 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado, onEl
       />
 
       <Formik initialValues={initialValues} onSubmit={onSubmit}>
-        {({ values, setFieldValue }) => {
-          const movimientoInternoActual = esMovimientoInterno({
-            ...movimiento,
-            categoria: values.categoria,
-          });
-          const cambiarTipoMovimiento = (tipo) => {
-            setFieldValue("tipoDeMovimiento", tipo);
+        {({ values, setFieldValue }) => (
+          <FormularioEditarContenido
+            movimiento={movimiento}
+            movimientoInternoEstructural={movimientoInternoEstructural}
+            values={values}
+            setFieldValue={setFieldValue}
+            desplegadoCategorias={desplegadoCategorias}
+            setDesplegadoCategorias={setDesplegadoCategorias}
+            isSubmitting={isSubmitting}
+            eliminar={eliminar}
+          />
+        )}
+      </Formik>
+    </ContenedorModal>
+  );
+};
+const FormularioEditarContenido = ({
+  movimiento,
+  movimientoInternoEstructural,
+  values,
+  setFieldValue,
+  desplegadoCategorias,
+  setDesplegadoCategorias,
+  isSubmitting,
+  eliminar,
+}) => {
+  const movimientoInternoActual = esMovimientoInterno({
+    ...movimiento,
+    categoria: values.categoria,
+  });
 
-            // Una categorÃ­a reservada para transferencias solo debe bloquear
-            // los resÃºmenes cuando realmente se trata de un movimiento interno.
-            // Si fue elegida por error en un movimiento normal, la convertimos
-            // al concepto correspondiente para que el cambio tambiÃ©n impacte
-            // los cÃ¡lculos.
-            if (
-              !movimientoInternoEstructural &&
-              ["transferencia", "pagoTarjeta", "ajusteDeSaldo", "ajusteDeSaldoMSI"].includes(values.categoria)
-            ) {
-              setFieldValue("categoria", tipo === "ingreso" ? "ingreso" : "");
-            }
-          };
+  const autoCategoria = useAutoCategoria({
+    nota: values.nota,
+    tipoDeMovimiento: values.tipoDeMovimiento,
+    categoriaActual: values.categoria,
+    disabled: movimientoInternoActual,
+    autoIA: false,
+    onAplicar: (cat) => setFieldValue("categoria", cat),
+  });
 
-          return (
+  const seleccionarCategoriaManual = (categoria) => {
+    autoCategoria.marcarManual();
+    setFieldValue("categoria", categoria);
+  };
+
+  const cambiarTipoMovimiento = (tipo) => {
+    setFieldValue("tipoDeMovimiento", tipo);
+
+    // Una categoría reservada para transferencias solo debe bloquear
+    // los resúmenes cuando realmente se trata de un movimiento interno.
+    // Si fue elegida por error en un movimiento normal, la convertimos
+    // al concepto correspondiente para que el cambio también impacte
+    // los cálculos.
+    if (
+      !movimientoInternoEstructural &&
+      ["transferencia", "pagoTarjeta", "ajusteDeSaldo", "ajusteDeSaldoMSI"].includes(values.categoria)
+    ) {
+      setFieldValue("categoria", tipo === "ingreso" ? "ingreso" : "");
+    }
+  };
+
+  return (
           <FormularioStyled>
             {!movimientoInternoEstructural && (
               <SelectorTipoWrapper aria-label="Tipo de movimiento">
@@ -569,7 +678,37 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado, onEl
                 <InputNotaPrincipal>
                   <FaPen />
                   <Field name="nota" type="text" placeholder="Nota o descripción" />
+                  {!movimientoInternoActual && autoCategoria.puedeUsarIA && (
+                    <BotonSugerirIA
+                      type="button"
+                      onClick={autoCategoria.sugerirConIA}
+                      disabled={autoCategoria.estado === "buscando" || String(values.nota || "").trim().length < 2}
+                      title="Sugerir categoría con IA según la nota"
+                      aria-label="Sugerir categoría con IA"
+                    >
+                      {autoCategoria.estado === "buscando"
+                        ? <FaSpinner className="girar" aria-hidden="true" />
+                        : <FaMagic aria-hidden="true" />}
+                      IA
+                    </BotonSugerirIA>
+                  )}
                 </InputNotaPrincipal>
+                {autoCategoria.estado === "sugerida" && (
+                  <BadgeAutoCategoria $origen={autoCategoria.origen} title={autoCategoria.motivo}>
+                    <FaMagic aria-hidden="true" />
+                    {autoCategoria.origen === "historial" ? "Según tu historial" : "Sugerida por IA"}
+                  </BadgeAutoCategoria>
+                )}
+                {autoCategoria.estado === "sinMatch" && (
+                  <BadgeAutoCategoria title={autoCategoria.motivo}>
+                    Sin sugerencia clara
+                  </BadgeAutoCategoria>
+                )}
+                {autoCategoria.estado === "error" && autoCategoria.error && (
+                  <BadgeAutoCategoria $error title={autoCategoria.error}>
+                    {autoCategoria.error}
+                  </BadgeAutoCategoria>
+                )}
               </CampoWrapper>
 
               <CampoFecha>
@@ -582,7 +721,7 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado, onEl
               {desplegadoCategorias ? (
                 <SelectorCategoriaVisual
                   value={values.categoria}
-                  onChange={(categoria) => setFieldValue("categoria", categoria)}
+                  onChange={seleccionarCategoriaManual}
                   desplegado={desplegadoCategorias}
                   onDesplegadoChange={setDesplegadoCategorias}
                 />
@@ -591,7 +730,7 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado, onEl
                   <ColumnaCategoria>
                     <SelectorCategoriaVisual
                       value={values.categoria}
-                      onChange={(categoria) => setFieldValue("categoria", categoria)}
+                      onChange={seleccionarCategoriaManual}
                       desplegado={desplegadoCategorias}
                       onDesplegadoChange={setDesplegadoCategorias}
                     />
@@ -682,9 +821,5 @@ export const ModalEditarMovimiento = ({ movimiento, onClose, onActualizado, onEl
               </>
             )}
           </FormularioStyled>
-          );
-        }}
-      </Formik>
-    </ContenedorModal>
   );
 };

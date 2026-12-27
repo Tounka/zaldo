@@ -155,7 +155,7 @@ const MESES = [
   { desplazamiento: -1, etiqueta: "Mes pasado" },
 ];
 
-const NOMBRES_LLAMADA = { captura: "asistente", analisis: "análisis", reporte: "reportes", respuesta: "respuestas amplias" };
+const NOMBRES_LLAMADA = { captura: "asistente", categorizar: "categorías", analisis: "análisis", reporte: "reportes", respuesta: "respuestas amplias" };
 
 const tokens = (n) => new Intl.NumberFormat("es-MX", { notation: "compact", maximumFractionDigits: 1 }).format(n);
 const dolares = (n) => new Intl.NumberFormat("es-MX", {
