@@ -19,6 +19,7 @@ import {
   FaCalendarAlt,
   FaCalendarCheck,
   FaCreditCard,
+  FaHistory,
   FaHourglassHalf,
   FaPiggyBank,
   FaStickyNote,
@@ -110,6 +111,28 @@ const PuntoColorPreview = styled.span`
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 0 0 3px rgba(83, 59, 143, 0.16);
 `;
 
+const BtnVerHistorico = styled.button`
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #6b5a85;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: rgba(83, 59, 143, 0.08);
+    color: var(--colorMorado);
+  }
+`;
+
 const OPCIONES_CLASIFICACION = CLASIFICACIONES_CUENTA.map(({ label, value }) => ({ label, value }));
 
 export const ModalAgregarCuenta = () => {
@@ -118,9 +141,10 @@ export const ModalAgregarCuenta = () => {
     isOpenAgregarCuenta,
     agregarCuentaComoTemporal,
     setIsOpenAgregarCuenta,
+    setIsOpenHistoricoTemporales,
   } = useCampos(
     useModalStore,
-    "isOpenAgregarCuenta", "agregarCuentaComoTemporal", "setIsOpenAgregarCuenta",
+    "isOpenAgregarCuenta", "agregarCuentaComoTemporal", "setIsOpenAgregarCuenta", "setIsOpenHistoricoTemporales",
   );
   const [institucionesLabel, setInstitucionesLabel] = useState([]);
 
@@ -229,6 +253,10 @@ export const ModalAgregarCuenta = () => {
             <FormularioAgregarCuenta
               instituciones={institucionesLabel}
               isSubmitting={isSubmitting}
+              onVerHistorico={() => {
+                onClose();
+                setIsOpenHistoricoTemporales(true);
+              }}
             />
           </Formulario>
         )}
@@ -237,7 +265,7 @@ export const ModalAgregarCuenta = () => {
   );
 };
 
-export const FormularioAgregarCuenta = ({ instituciones, isSubmitting = false }) => {
+export const FormularioAgregarCuenta = ({ instituciones, isSubmitting = false, onVerHistorico }) => {
   const { values, setFieldValue } = useFormikContext();
   const clasificacion = obtenerClasificacionCuenta({
     clasificacionCuenta: values.clasificacionCuenta,
@@ -376,6 +404,11 @@ export const FormularioAgregarCuenta = ({ instituciones, isSubmitting = false })
       <BtnSubmit type="submit" disabled={isSubmitting}>
         {values.esTemporal ? "Crear cuenta temporal" : "Crear cuenta"}
       </BtnSubmit>
+      {onVerHistorico && (
+        <BtnVerHistorico type="button" onClick={onVerHistorico}>
+          <FaHistory aria-hidden="true" /> Ver histórico de cuentas temporales
+        </BtnVerHistorico>
+      )}
     </ContenedorFormularioGenerico>
   );
 };

@@ -31,6 +31,7 @@ import {
   FaEyeSlash,
   FaPiggyBank,
   FaHourglassHalf,
+  FaHistory,
 } from "react-icons/fa";
 import { esCuentaTemporal, obtenerClasificacionCuenta } from "../../funciones/utils/cuentas";
 import { useNavigate } from "react-router-dom";
@@ -298,6 +299,28 @@ const BotonAccionCuenta = styled.button`
   &:focus-visible {
     outline: 2px solid var(--colorMorado);
     outline-offset: 2px;
+  }
+`;
+
+const EnlaceHistoricoTemporales = styled.button`
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #64748b;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: #f1f5f9;
+    color: var(--colorMorado);
   }
 `;
 
@@ -1473,7 +1496,15 @@ const SeleccionarCuenta = ({
   onElegirSoloPareja,
 }) => {
   const cuentas = useAppStore((state) => state.cuentas);
-  const { setIsOpenAgregarCuenta, setIsOpenInstituciones, abrirMovimientoEntreCuentas } = useCampos(useModalStore, "setIsOpenAgregarCuenta", "setIsOpenInstituciones", "abrirMovimientoEntreCuentas");
+  const {
+    setIsOpenAgregarCuenta,
+    setIsOpenInstituciones,
+    setIsOpenHistoricoTemporales,
+    abrirMovimientoEntreCuentas,
+  } = useCampos(
+    useModalStore,
+    "setIsOpenAgregarCuenta", "setIsOpenInstituciones", "setIsOpenHistoricoTemporales", "abrirMovimientoEntreCuentas",
+  );
   const navigate = useNavigate();
   const [busqueda, setBusqueda] = useState("");
 
@@ -1560,6 +1591,15 @@ const SeleccionarCuenta = ({
           <FaThLarge aria-hidden="true" /> Ver todas
         </BotonAccionCuenta>
       </AccionesCuentas>
+      <EnlaceHistoricoTemporales
+        type="button"
+        onClick={() => {
+          onCerrar();
+          setIsOpenHistoricoTemporales(true);
+        }}
+      >
+        <FaHistory aria-hidden="true" /> Cuentas temporales e histórico
+      </EnlaceHistoricoTemporales>
       {permitirSoloPareja && (
         <BotonParejaSinCuenta type="button" onClick={onElegirSoloPareja}>
           <span className="izq">

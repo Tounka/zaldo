@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { FaExchangeAlt, FaPlus } from "react-icons/fa";
+import { FaExchangeAlt, FaHourglassHalf, FaPlus } from "react-icons/fa";
 import { SeccionResumenes } from "./secciones/SeccionResumenes";
 import { SeccionCuentas } from "./secciones/SeccionCuentas";
 import { PanelLateral } from "./secciones/PanelLateral";
@@ -50,6 +50,14 @@ const BtnOscuro = styled.button`
     &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: 2px; }
 `;
 
+const BtnTemporal = styled(BtnOscuro)`
+    background: #d97706;
+    color: #fff;
+
+    &:hover { background: #b45309; }
+    &:focus-visible { outline-color: #d97706; }
+`;
+
 const BtnRedondo = styled.button`
     width: 36px;
     height: 36px;
@@ -72,6 +80,7 @@ export const HomeUx = () => {
     const usuario = useAppStore((state) => state.usuario);
     const abrirAgregarMovimiento = useModalStore((state) => state.abrirAgregarMovimiento);
     const abrirMovimientoEntreCuentas = useModalStore((state) => state.abrirMovimientoEntreCuentas);
+    const setIsOpenHistoricoTemporales = useModalStore((state) => state.setIsOpenHistoricoTemporales);
 
     if (!esEscritorio) {
         return (
@@ -85,6 +94,9 @@ export const HomeUx = () => {
     return (
         <Escritorio>
             <EncabezadoPagina titulo={`${saludoSegunHora()}, ${primerNombre(usuario)}`.replace(/, $/, "")}>
+                <BtnTemporal type="button" onClick={() => setIsOpenHistoricoTemporales(true)}>
+                    <FaHourglassHalf aria-hidden="true" /> Cuentas temporales
+                </BtnTemporal>
                 <BtnOscuro type="button" onClick={() => abrirAgregarMovimiento()}>
                     <FaPlus aria-hidden="true" /> Nuevo movimiento
                 </BtnOscuro>

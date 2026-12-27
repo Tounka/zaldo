@@ -33,6 +33,7 @@ import {
   FaHourglassHalf,
   FaArchive,
   FaExchangeAlt,
+  FaHistory,
   FaPlus,
   FaStickyNote,
   FaTag,
@@ -956,9 +957,10 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, onCerrad
     abrirAgregarMovimiento,
     abrirMovimientoEntreCuentas,
     setIsOpenModificarTarjeta,
+    setIsOpenHistoricoTemporales,
   } = useCampos(
     useModalStore,
-    "abrirAgregarMovimiento", "abrirMovimientoEntreCuentas", "setIsOpenModificarTarjeta",
+    "abrirAgregarMovimiento", "abrirMovimientoEntreCuentas", "setIsOpenModificarTarjeta", "setIsOpenHistoricoTemporales",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -1115,6 +1117,11 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, onCerrad
     abrirAgregarMovimiento({ cuenta: cuentaSeleccionada });
   };
 
+  const handleVerHistoricoTemporales = () => {
+    setIsOpenModificarTarjeta(false);
+    setIsOpenHistoricoTemporales(true);
+  };
+
   return (
     <Formik
       validate={validateForm}
@@ -1132,6 +1139,7 @@ export const EditorTarjeta = ({ cuenta: cuentaSeleccionada, onGuardado, onCerrad
             onCerrarTemporal={handleCerrarTemporal}
             onLiquidarConTransferencia={handleLiquidarConTransferencia}
             onLiquidarConMovimiento={handleLiquidarConMovimiento}
+            onVerHistoricoTemporales={handleVerHistoricoTemporales}
           />
         </Formulario>
       )}
@@ -1148,6 +1156,7 @@ export const FormularioModificarTarjeta = ({
   onCerrarTemporal,
   onLiquidarConTransferencia,
   onLiquidarConMovimiento,
+  onVerHistoricoTemporales,
 }) => {
   const { values } = useFormikContext();
   const mostrarCierre = Boolean(cuenta?.id && (esCuentaTemporal(cuenta) || values.esTemporal));
@@ -1214,6 +1223,11 @@ export const FormularioModificarTarjeta = ({
                   ? "Guarda primero para cerrar"
                   : "Cerrar y archivar"}
               </BotonCierreTemporal>
+              {onVerHistoricoTemporales && (
+                <BotonCierreTemporal type="button" onClick={onVerHistoricoTemporales}>
+                  <FaHistory aria-hidden="true" /> Ver histórico
+                </BotonCierreTemporal>
+              )}
             </AccionesCierreTemporal>
           </CajaCierreTemporal>
         )}

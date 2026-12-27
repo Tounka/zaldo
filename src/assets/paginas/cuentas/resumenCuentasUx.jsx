@@ -6,7 +6,7 @@ import { useModalStore } from "../../stores/useModalStore";
 import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
 import { Topo } from "../../componentes/topo/Topo";
 import { useCallback, useMemo, useState } from "react";
-import { FaCreditCard, FaHistory, FaHourglassHalf, FaMoneyBillWave, FaPiggyBank, FaPlus, FaUniversity } from "react-icons/fa";
+import { FaCreditCard, FaHistory, FaMoneyBillWave, FaPiggyBank, FaPlus, FaUniversity } from "react-icons/fa";
 import { DesplegableMovil } from "../../componentes/genericos/responsivo";
 import { ocultarEnMovil } from "../../componentes/genericos/responsivoEstilos";
 
@@ -166,7 +166,6 @@ const CuentasPorTipo = ({ tipoDeCuenta, titulo, icono, inicialAbierto, onAbrir, 
 export const ResumenCuentasUx = () => {
     const cuentas = useAppStore((state) => state.cuentas);
     const setIsOpenAgregarCuenta = useModalStore((state) => state.setIsOpenAgregarCuenta);
-    const abrirAgregarCuenta = useModalStore((state) => state.abrirAgregarCuenta);
     const setIsOpenHistoricoTemporales = useModalStore((state) => state.setIsOpenHistoricoTemporales);
     /* { indice, origen } mientras el visor está abierto. */
     const [visor, setVisor] = useState(null);
@@ -197,11 +196,8 @@ export const ResumenCuentasUx = () => {
     return (
         <ContenedorResumenCuentas>
             <EncabezadoPagina titulo="Tarjetas">
-                <BtnCabeceraTemporal type="button" $primario onClick={() => abrirAgregarCuenta({ temporal: true })}>
-                    <FaHourglassHalf aria-hidden="true" /> Nueva temporal
-                </BtnCabeceraTemporal>
                 <BtnCabeceraTemporal type="button" onClick={() => setIsOpenHistoricoTemporales(true)}>
-                    <FaHistory aria-hidden="true" /> Histórico temporales
+                    <FaHistory aria-hidden="true" /> Temporales e histórico
                 </BtnCabeceraTemporal>
             </EncabezadoPagina>
 
