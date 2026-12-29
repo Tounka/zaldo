@@ -209,3 +209,39 @@ export const descontarAporteDeCuentaPersonal = async ({
     festejar: false,
   });
 };
+
+/**
+ * Opcionalmente registra el reembolso o retiro del fondo compartido como
+ * ingreso/abono en una cuenta personal de Zaldo (débito, efectivo o abono a
+ * tarjeta de crédito) para que el saldo personal quede cuadrado al instante.
+ */
+export const abonarReembolsoACuentaPersonal = async ({
+  cuenta,
+  monto,
+  nota,
+  fechaISO,
+  uid,
+  esReembolso = true,
+}) => {
+  if (!cuenta?.id || !uid || Number(monto) <= 0) return null;
+  const esCredito = cuenta.tipoDeCuenta === "credito";
+  const prefijo = esReembolso ? "Reembolso fondo pareja" : "Retiro fondo pareja";
+  const notaDefecto = esReembolso
+    ? "Reembolso de gastos compartidos desde el fondo en pareja"
+    : "Retiro de sobrante del fondo en pareja";
+  return registrarMovimiento({
+    valores: {
+      monto: redondearCentavos(monto),
+      tipoDeMovimiento: "ingreso",
+      categoria: esCredito ? "pagoTarjeta" : "transferencia",
+      nota: nota ? `${prefijo} · ${nota}` : notaDefecto,
+      fechaMovimiento: fechaISO || fechaLocalISO(),
+      esPersonal: false,
+      esExtraordinario: false,
+      pagoAMeses: null,
+    },
+    cuenta,
+    uid,
+    festejar: false,
+  });
+};

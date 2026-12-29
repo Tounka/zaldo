@@ -23,7 +23,10 @@ import {
   actualizarPerfilMiembroPareja,
   editarMovimientoPareja,
 } from "../../../funciones/firebase/pareja";
-import { descontarAporteDeCuentaPersonal } from "../../../funciones/devengarPareja";
+import {
+  abonarReembolsoACuentaPersonal,
+  descontarAporteDeCuentaPersonal,
+} from "../../../funciones/devengarPareja";
 import {
   BtnPrimario,
   BtnSecundario,
@@ -59,6 +62,8 @@ export const ModalAporteFondo = ({
   periodoActual,
   modoInicial = TIPOS_MOVIMIENTO_PAREJA.APORTE,
   miembroInicial = "",
+  montoInicial = "",
+  notaInicial = "",
   liquidacionSugerida = null,
   movimientoEditar = null,
 }) => {
@@ -137,7 +142,11 @@ export const ModalAporteFondo = ({
     setFechaISO(fechaSugerida);
     setCuentaOrigen(preferida);
     setCuentaParejaId(cuentaParejaDefault?.id || "");
-    setDescontarEnZaldo(Boolean(esLiquida));
+    const esEntradaInicial = (
+      modoInicial === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+      || modoInicial === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+    );
+    setDescontarEnZaldo(Boolean(esEntradaInicial ? preferida : esLiquida));
 
     if (modoInicial === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && liquidacionSugerida) {
       setDeUid(liquidacionSugerida.deUid);
@@ -151,14 +160,32 @@ export const ModalAporteFondo = ({
       setDeUid(activo);
       setParaUid(otro);
       const faltante = resumenPorMiembro?.[activo]?.faltanteAporteMes || 0;
-      setMonto(modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE && faltante > 0 ? String(faltante) : "");
-      setNota(modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE ? "Aporte mensual al fondo" : "");
+      const porRetirar = resumenPorMiembro?.[activo]?.porRetirarDelFondo || 0;
+      if (montoInicial !== "" && montoInicial !== null && montoInicial !== undefined && Number(montoInicial) > 0) {
+        setMonto(String(montoInicial));
+      } else if (modoInicial === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO && porRetirar > 0) {
+        setMonto(String(porRetirar));
+      } else if (modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE && faltante > 0) {
+        setMonto(String(faltante));
+      } else {
+        setMonto("");
+      }
+      setNota(
+        notaInicial
+          || (modoInicial === TIPOS_MOVIMIENTO_PAREJA.APORTE
+            ? "Aporte mensual al fondo"
+            : modoInicial === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+              ? "Reembolso de gastos con tarjeta"
+              : ""),
+      );
     }
   }, [
     isOpen,
     movimientoEditar,
     modoInicial,
     miembroInicial,
+    montoInicial,
+    notaInicial,
     miUid,
     miembros,
     resumenPorMiembro,
@@ -173,8 +200,15 @@ export const ModalAporteFondo = ({
   const infoMiembro = resumenPorMiembro?.[miembroUid];
   const montoNumero = Math.max(0, redondearCentavos(monto));
 
-  const puedeDescontarDeZaldo = !esEdicion && cuentasOrdenadas.length > 0 && (
+  const esEntradaPersonal = (
+    tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+    || tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+  );
+
+  const puedeSincronizarZaldo = !esEdicion && cuentasOrdenadas.length > 0 && (
     (tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE && miembroUid === miUid)
+    || (tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO && miembroUid === miUid)
+    || (tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO && miembroUid === miUid)
     || (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && deUid === miUid)
   );
 
@@ -198,7 +232,7 @@ export const ModalAporteFondo = ({
 
     setGuardando(true);
     try {
-      const descuentaCuenta = puedeDescontarDeZaldo && descontarEnZaldo && Boolean(cuentaOrigen?.id);
+      const sincronizaCuenta = puedeSincronizarZaldo && descontarEnZaldo && Boolean(cuentaOrigen?.id);
       const cuentaParejaSeleccionada = cuentasPareja.find((c) => c.id === cuentaParejaId) || null;
       const payload = construirMovimientoFondoParejaPayload({
         tipo,
@@ -211,7 +245,7 @@ export const ModalAporteFondo = ({
         miUid,
         cuentaOrigen,
         cuentaPareja: tipo !== TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION ? cuentaParejaSeleccionada : null,
-        descuentaCuenta,
+        descuentaCuenta: sincronizaCuenta,
         esEdicion,
       });
 
@@ -223,16 +257,27 @@ export const ModalAporteFondo = ({
 
       await agregarMovimientoPareja(parejaId, payload);
 
-      if (descuentaCuenta) {
-        await descontarAporteDeCuentaPersonal({
-          cuenta: cuentaOrigen,
-          monto: montoNumero,
-          nota: nota.trim(),
-          fechaISO,
-          uid: miUid,
-          esLiquidacion: tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
-        });
-        actualizarPerfilMiembroPareja(parejaId, miUid, { cuentaAporteId: cuentaOrigen.id }).catch(() => {});
+      if (sincronizaCuenta) {
+        if (esEntradaPersonal) {
+          await abonarReembolsoACuentaPersonal({
+            cuenta: cuentaOrigen,
+            monto: montoNumero,
+            nota: nota.trim(),
+            fechaISO,
+            uid: miUid,
+            esReembolso: tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO,
+          });
+        } else {
+          await descontarAporteDeCuentaPersonal({
+            cuenta: cuentaOrigen,
+            monto: montoNumero,
+            nota: nota.trim(),
+            fechaISO,
+            uid: miUid,
+            esLiquidacion: tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
+          });
+          actualizarPerfilMiembroPareja(parejaId, miUid, { cuentaAporteId: cuentaOrigen.id }).catch(() => {});
+        }
       }
 
       onClose?.();
@@ -248,21 +293,25 @@ export const ModalAporteFondo = ({
     ? (
       tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
         ? "Editar aporte al fondo compartido"
-        : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
-          ? "Editar retiro del fondo"
-          : "Editar liquidación entre pareja"
+        : tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+          ? "Editar reembolso del fondo"
+          : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+            ? "Editar retiro del fondo"
+            : "Editar liquidación entre pareja"
     )
     : (
       tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
         ? "Subir dinero al fondo compartido"
-        : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
-          ? "Registrar retiro del fondo"
-          : "Registrar liquidación entre pareja"
+        : tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+          ? "Retirar reembolso del fondo"
+          : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+            ? "Registrar retiro de sobrante"
+            : "Registrar liquidación entre pareja"
     );
 
   const tono = tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
     ? "green"
-    : tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+    : (tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO || tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO)
       ? "amber"
       : "blue";
 
@@ -282,6 +331,7 @@ export const ModalAporteFondo = ({
                 <span>Tipo de operación</span>
                 <SelectCampo value={tipo} onChange={(e) => setTipo(e.target.value)}>
                   <option value={TIPOS_MOVIMIENTO_PAREJA.APORTE}>Aporte al fondo compartido</option>
+                  <option value={TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO}>Reembolso de gastos con tarjeta</option>
                   <option value={TIPOS_MOVIMIENTO_PAREJA.RETIRO}>Retiro de sobrante del fondo</option>
                   {miembros.length === 2 && (
                     <option value={TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION}>Liquidación directa entre ambos</option>
@@ -293,7 +343,13 @@ export const ModalAporteFondo = ({
             {tipo !== TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION ? (
               <CampoModalCompleto>
                 <CampoGrupo>
-                  <span>{tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE ? "¿Quién aporta?" : "¿Quién retira?"}</span>
+                  <span>
+                    {tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
+                      ? "¿Quién aporta?"
+                      : tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+                        ? "¿Quién recibe el reembolso?"
+                        : "¿Quién retira?"}
+                  </span>
                   <SelectCampo value={miembroUid} onChange={(e) => setMiembroUid(e.target.value)}>
                     {miembros.map((m) => (
                       <option key={m.uid} value={m.uid}>
@@ -450,7 +506,28 @@ export const ModalAporteFondo = ({
             </CajaResumenModal>
           )}
 
-          {puedeDescontarDeZaldo && (
+          {tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO && infoMiembro && (
+            <CajaResumenModal>
+              <span>
+                <strong>{infoMiembro.nombre}</strong> tiene{" "}
+                <strong>{formatoMoneda(infoMiembro.porRetirarDelFondo || 0)}</strong> pendientes por retirar
+                del fondo por gastos pagados con su tarjeta personal.
+              </span>
+              {!esEdicion && (infoMiembro.porRetirarDelFondo || 0) > 0 && (
+                <div>
+                  <BtnSecundario
+                    type="button"
+                    style={{ minHeight: "32px", fontSize: "12px", padding: "0 10px" }}
+                    onClick={() => setMonto(String(infoMiembro.porRetirarDelFondo))}
+                  >
+                    Usar pendiente ({formatoMoneda(infoMiembro.porRetirarDelFondo)})
+                  </BtnSecundario>
+                </div>
+              )}
+            </CajaResumenModal>
+          )}
+
+          {puedeSincronizarZaldo && (
             <>
               <CheckboxFila>
                 <input
@@ -460,23 +537,31 @@ export const ModalAporteFondo = ({
                 />
                 <span>
                   <strong>
-                    {tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION
-                      ? "Descontar este pago de una cuenta mía (débito / efectivo)"
-                      : "Sacar este ingreso de una cuenta mía (débito / efectivo)"}
+                    {esEntradaPersonal
+                      ? "Abonar este dinero a una cuenta mía en Zaldo (débito / tarjeta de crédito)"
+                      : tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION
+                        ? "Descontar este pago de una cuenta mía (débito / efectivo)"
+                        : "Sacar este ingreso de una cuenta mía (débito / efectivo)"}
                   </strong>
                   <br />
-                  Registra la salida en tu cuenta de Zaldo para que tu saldo real quede actualizado al instante.
+                  {esEntradaPersonal
+                    ? "Registra el ingreso o abono a tarjeta en tu cuenta personal de Zaldo para que quede cuadrada al instante."
+                    : "Registra la salida en tu cuenta de Zaldo para que tu saldo real quede actualizado al instante."}
                 </span>
               </CheckboxFila>
 
               {descontarEnZaldo && (
                 <SelectorCuentaDesplegable
-                  etiqueta="Cuenta personal (débito / efectivo) de donde sale el dinero"
+                  etiqueta={
+                    esEntradaPersonal
+                      ? "Cuenta personal (débito / crédito) donde entra el dinero"
+                      : "Cuenta personal (débito / efectivo) de donde sale el dinero"
+                  }
                   cuentas={cuentasOrdenadas}
                   cuentaSeleccionada={cuentaOrigen}
                   onSeleccionar={setCuentaOrigen}
                   variante="tarjeta"
-                  placeholder="Elige tu cuenta de débito"
+                  placeholder={esEntradaPersonal ? "Elige tu cuenta o tarjeta" : "Elige tu cuenta de débito"}
                 />
               )}
             </>

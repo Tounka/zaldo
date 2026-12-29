@@ -681,3 +681,170 @@ test("calcularResumenCuentasPareja agrupa liquidez, deuda, distribución y cuadr
   assert.equal(descuadrado.diferenciaConFondo, 100);
   assert.equal(descuadrado.estaCuadrado, false);
 });
+
+test("fondo común + gastos con tarjeta personal generan reembolsos desde el fondo y mantienen invariante contable", () => {
+  const pareja = {
+    miembros: ["luis", "elliot"],
+    reglaRepartoPorDefecto: REGLAS_REPARTO.PROPORCIONAL,
+    perfiles: {
+      luis: { uid: "luis", nombre: "Luis", salarioMensual: 14000, porcentajeAporte: 50 },
+      elliot: { uid: "elliot", nombre: "Elliot", salarioMensual: 10800, porcentajeAporte: 50 },
+    },
+  };
+
+  const movimientosBase = [
+    { id: "a1", tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE, periodo: "2026-12", fechaISO: "2026-12-01", miembroUid: "luis", monto: 7000 },
+    { id: "a2", tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE, periodo: "2026-12", fechaISO: "2026-12-01", miembroUid: "elliot", monto: 4950 },
+    {
+      id: "gf1",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-05",
+      categoria: "hogar",
+      monto: 6600,
+      origenPago: ORIGENES_PAGO_PAREJA.FONDO,
+      tipoReparto: REGLAS_REPARTO.PROPORCIONAL,
+    },
+    {
+      id: "gp1",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-10",
+      categoria: "comida",
+      monto: 2146.97,
+      origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+      pagadoPorUid: "luis",
+      tipoReparto: REGLAS_REPARTO.PROPORCIONAL,
+    },
+    {
+      id: "gp2",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-12",
+      categoria: "despensa",
+      monto: 919.03,
+      origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+      pagadoPorUid: "elliot",
+      tipoReparto: REGLAS_REPARTO.PROPORCIONAL,
+    },
+  ];
+
+  // 1) Antes de retirar reembolsos
+  const antes = calcularConciliacionPareja({ pareja, movimientos: movimientosBase, periodo: "2026-12" });
+  assert.equal(antes.usaFondoCompartido, true);
+  assert.equal(antes.transferenciaDirecta, null);
+  assert.equal(antes.fondo.saldoTotal, 5350);
+  assert.equal(antes.fondo.totalPorReembolsar, 3066);
+  assert.equal(antes.fondo.saldoLibre, 2284);
+  assert.equal(antes.fondo.alcanzaParaReembolsos, true);
+  assert.deepEqual(antes.reembolsosPendientesFondo, [
+    { uid: "luis", nombre: "Luis", monto: 2146.97 },
+    { uid: "elliot", nombre: "Elliot", monto: 919.03 },
+  ]);
+  // Invariante maestro: Σ (saldoEnFondo + porRetirarDelFondo) === fondo.saldoTotal
+  assert.equal(
+    redondearCentavos(
+      antes.resumenPorMiembro.luis.saldoConReembolsoEnFondo
+      + antes.resumenPorMiembro.elliot.saldoConReembolsoEnFondo,
+    ),
+    antes.fondo.saldoTotal,
+  );
+
+  // 2) Luis retira su reembolso de $2,146.97 desde la cuenta compartida Nu
+  const reembolsoLuis = {
+    id: "rem1",
+    tipo: TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO,
+    periodo: "2026-12",
+    fechaISO: "2026-12-15",
+    miembroUid: "luis",
+    monto: 2146.97,
+    cuentaParejaId: "cta-nu",
+  };
+  assert.deepEqual(calcularDeltasCuentasPorMovimiento(reembolsoLuis), { "cta-nu": -2146.97 });
+
+  const trasLuis = calcularConciliacionPareja({
+    pareja,
+    movimientos: [...movimientosBase, reembolsoLuis],
+    periodo: "2026-12",
+  });
+  assert.equal(trasLuis.fondo.saldoTotal, 3203.03);
+  assert.equal(trasLuis.resumenPorMiembro.luis.porRetirarDelFondo, 0);
+  assert.equal(trasLuis.resumenPorMiembro.elliot.porRetirarDelFondo, 919.03);
+  assert.equal(
+    redondearCentavos(
+      trasLuis.resumenPorMiembro.luis.saldoConReembolsoEnFondo
+      + trasLuis.resumenPorMiembro.elliot.saldoConReembolsoEnFondo,
+    ),
+    trasLuis.fondo.saldoTotal,
+  );
+
+  // 3) Elliot retira su reembolso de $919.03
+  const reembolsoElliot = {
+    id: "rem2",
+    tipo: TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO,
+    periodo: "2026-12",
+    fechaISO: "2026-12-15",
+    miembroUid: "elliot",
+    monto: 919.03,
+    cuentaParejaId: "cta-nu",
+  };
+  const final = calcularConciliacionPareja({
+    pareja,
+    movimientos: [...movimientosBase, reembolsoLuis, reembolsoElliot],
+    periodo: "2026-12",
+  });
+  assert.equal(final.fondo.saldoTotal, 2284);
+  assert.equal(final.fondo.totalPorReembolsar, 0);
+  assert.deepEqual(final.reembolsosPendientesFondo, []);
+  assert.equal(
+    redondearCentavos(final.resumenPorMiembro.luis.saldoEnFondo + final.resumenPorMiembro.elliot.saldoEnFondo),
+    2284,
+  );
+});
+
+test("precorte filtra gastos hasta una fecha, usa etiqueta personalizada y calcula reembolsos sugeridos", () => {
+  const pareja = crearParejaEjemplo();
+  const movimientos = [
+    { id: "a1", tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE, periodo: "2026-12", fechaISO: "2026-12-01", miembroUid: "ana", monto: 5000 },
+    { id: "a2", tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE, periodo: "2026-12", fechaISO: "2026-12-01", miembroUid: "luis", monto: 2500 },
+    {
+      id: "g1",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-10",
+      categoria: "comida",
+      monto: 300,
+      origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+      pagadoPorUid: "ana",
+      tipoReparto: REGLAS_REPARTO.EQUITATIVO,
+    },
+    {
+      id: "g2",
+      tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO,
+      periodo: "2026-12",
+      fechaISO: "2026-12-20",
+      categoria: "despensa",
+      monto: 500,
+      origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+      pagadoPorUid: "luis",
+      tipoReparto: REGLAS_REPARTO.EQUITATIVO,
+    },
+  ];
+
+  const precorte = construirResumenCorte({
+    pareja,
+    movimientos,
+    periodo: "2026-12",
+    creadoPorUid: "ana",
+    fechaHastaISO: "2026-12-15",
+    etiquetaPersonalizada: "Precorte 1ª quincena",
+    esPrecorte: true,
+  });
+
+  assert.equal(precorte.esPrecorte, true);
+  assert.equal(precorte.etiqueta, "Precorte 1ª quincena");
+  assert.equal(precorte.fechaHastaISO, "2026-12-15");
+  assert.deepEqual(precorte.gastoIds, ["g1"]);
+  assert.equal(precorte.totalGastos, 300);
+  assert.deepEqual(precorte.reembolsosSugeridos, [{ uid: "ana", nombre: "Ana", monto: 300 }]);
+});

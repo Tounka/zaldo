@@ -27,6 +27,7 @@ export const TIPOS_MOVIMIENTO_PAREJA = {
   APORTE: "aporte",
   GASTO: "gasto",
   RETIRO: "retiro",
+  REEMBOLSO: "reembolso",
   LIQUIDACION: "liquidacion",
   AJUSTE: "ajuste",
   TRASPASO: "traspaso",
@@ -437,8 +438,13 @@ export const construirMovimientoFondoParejaPayload = ({
   }
 
   if (!esEdicion && descuentaCuenta && cuentaOrigen?.id) {
-    payload.cuentaOrigenId = cuentaOrigen.id;
-    payload.cuentaOrigenNombre = cuentaOrigen.nombre;
+    if (tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO || tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO) {
+      payload.cuentaDestinoId = cuentaOrigen.id;
+      payload.cuentaDestinoNombre = cuentaOrigen.nombre;
+    } else {
+      payload.cuentaOrigenId = cuentaOrigen.id;
+      payload.cuentaOrigenNombre = cuentaOrigen.nombre;
+    }
   }
 
   if (tipo !== TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && cuentaPareja?.id) {
@@ -521,10 +527,14 @@ export const calcularConciliacionPareja = ({
         aportadoAcumulado: 0,
         consumoFondoAcumulado: 0,
         retirosFondoAcumulado: 0,
+        reembolsosRecibidosAcumulado: 0,
         saldoEnFondo: 0,
+        porRetirarDelFondo: 0,
+        saldoConReembolsoEnFondo: 0,
         // Del periodo seleccionado
         aportadoEnPeriodo: 0,
         retirosEnPeriodo: 0,
+        reembolsosEnPeriodo: 0,
         faltanteAporteMes: m.aporteEsperado,
         excedenteAporteMes: 0,
         consumoEnPeriodo: 0,
@@ -548,8 +558,9 @@ export const calcularConciliacionPareja = ({
   let totalAportesFondoAcumulado = 0;
   let totalGastosFondoAcumulado = 0;
   let totalRetirosFondoAcumulado = 0;
+  let totalReembolsosFondoAcumulado = 0;
 
-  // 1) Recorrido histórico (hasta el periodo) para saldo real del fondo y deuda personal
+  // 1) Recorrido histórico (hasta el periodo) para saldo real del fondo y reembolsos/deuda personal
   movsHastaPeriodo.forEach((mov) => {
     const monto = Math.max(0, redondearCentavos(mov?.monto || 0));
     if (monto <= 0) return;
@@ -569,6 +580,16 @@ export const calcularConciliacionPareja = ({
       if (resumenPorMiembro[mov.miembroUid]) {
         resumenPorMiembro[mov.miembroUid].retirosFondoAcumulado = redondearCentavos(
           resumenPorMiembro[mov.miembroUid].retirosFondoAcumulado + monto,
+        );
+      }
+      return;
+    }
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO) {
+      totalReembolsosFondoAcumulado = redondearCentavos(totalReembolsosFondoAcumulado + monto);
+      if (resumenPorMiembro[mov.miembroUid]) {
+        resumenPorMiembro[mov.miembroUid].reembolsosRecibidosAcumulado = redondearCentavos(
+          resumenPorMiembro[mov.miembroUid].reembolsosRecibidosAcumulado + monto,
         );
       }
       return;
@@ -617,6 +638,7 @@ export const calcularConciliacionPareja = ({
   // 2) Recorrido del periodo seleccionado para KPIs del mes y categorías
   let totalAportesPeriodo = 0;
   let totalRetirosPeriodo = 0;
+  let totalReembolsosPeriodo = 0;
   let totalGastosPeriodo = 0;
   let totalGastosFondoPeriodo = 0;
   let totalGastosPersonalPeriodo = 0;
@@ -643,6 +665,16 @@ export const calcularConciliacionPareja = ({
       if (resumenPorMiembro[mov.miembroUid]) {
         resumenPorMiembro[mov.miembroUid].retirosEnPeriodo = redondearCentavos(
           resumenPorMiembro[mov.miembroUid].retirosEnPeriodo + monto,
+        );
+      }
+      return;
+    }
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO) {
+      totalReembolsosPeriodo = redondearCentavos(totalReembolsosPeriodo + monto);
+      if (resumenPorMiembro[mov.miembroUid]) {
+        resumenPorMiembro[mov.miembroUid].reembolsosEnPeriodo = redondearCentavos(
+          resumenPorMiembro[mov.miembroUid].reembolsosEnPeriodo + monto,
         );
       }
       return;
@@ -704,8 +736,18 @@ export const calcularConciliacionPareja = ({
   });
 
   // 3) Cierre de saldos finales por miembro
+  const usaFondoCompartido = (
+    totalAportesFondoAcumulado > 0
+    || totalGastosFondoAcumulado > 0
+    || totalRetirosFondoAcumulado > 0
+    || totalReembolsosFondoAcumulado > 0
+  );
+
   const saldoFondoTotal = redondearCentavos(
-    totalAportesFondoAcumulado - totalGastosFondoAcumulado - totalRetirosFondoAcumulado,
+    totalAportesFondoAcumulado
+    - totalGastosFondoAcumulado
+    - totalRetirosFondoAcumulado
+    - totalReembolsosFondoAcumulado,
   );
   const metaAportesMensual = redondearCentavos(
     miembros.reduce((acc, m) => acc + m.aporteEsperado, 0),
@@ -713,21 +755,64 @@ export const calcularConciliacionPareja = ({
 
   miembros.forEach((m) => {
     const r = resumenPorMiembro[m.uid];
-    r.saldoEnFondo = redondearCentavos(
-      r.aportadoAcumulado - r.consumoFondoAcumulado - r.retirosFondoAcumulado,
-    );
     r.faltanteAporteMes = Math.max(0, redondearCentavos(r.aporteEsperado - r.aportadoEnPeriodo));
     r.excedenteAporteMes = Math.max(0, redondearCentavos(r.aportadoEnPeriodo - r.aporteEsperado));
-    // Positivo = le deben dinero (pagó más de su parte); Negativo = debe dinero
+
+    // Balance estilo Splitwise (referencia cuando NO usan fondo compartido)
     r.balanceDirecto = redondearCentavos(
       r.pagadoPersonalAcumulado - r.consumoPersonalAcumulado + r.liquidacionesEnviadas - r.liquidacionesRecibidas,
     );
-    r.posicionNetaTotal = redondearCentavos(r.saldoEnFondo + r.balanceDirecto);
+
+    if (usaFondoCompartido) {
+      // Con fondo común: todos los gastos (fondo + tarjeta personal) se descuentan
+      // de la participación real de cada miembro en el fondo, y quien pagó con su
+      // tarjeta personal tiene derecho a retirar el 100% de ese monto del fondo.
+      // Invariante: Σ (saldoEnFondo + porRetirarDelFondo) === fondo.saldoTotal
+      r.saldoEnFondo = redondearCentavos(
+        r.aportadoAcumulado
+        - r.consumoFondoAcumulado
+        - r.consumoPersonalAcumulado
+        - r.retirosFondoAcumulado
+        + r.liquidacionesEnviadas,
+      );
+      r.porRetirarDelFondo = Math.max(
+        0,
+        redondearCentavos(
+          r.pagadoPersonalAcumulado
+          - r.reembolsosRecibidosAcumulado
+          - r.liquidacionesRecibidas,
+        ),
+      );
+      r.saldoConReembolsoEnFondo = redondearCentavos(r.saldoEnFondo + r.porRetirarDelFondo);
+      r.posicionNetaTotal = r.saldoConReembolsoEnFondo;
+    } else {
+      r.saldoEnFondo = 0;
+      r.porRetirarDelFondo = 0;
+      r.saldoConReembolsoEnFondo = 0;
+      r.posicionNetaTotal = r.balanceDirecto;
+    }
   });
 
-  // 4) Transferencia sugerida para saldar gastos pagados de bolsa personal
+  // 4) Reembolsos pendientes desde el fondo compartido (cuando usan fondo común)
+  const reembolsosPendientesFondo = usaFondoCompartido
+    ? miembros
+      .filter((m) => resumenPorMiembro[m.uid].porRetirarDelFondo > 0.009)
+      .map((m) => ({
+        uid: m.uid,
+        nombre: m.nombre,
+        monto: resumenPorMiembro[m.uid].porRetirarDelFondo,
+      }))
+    : [];
+
+  const totalPorReembolsar = redondearCentavos(
+    reembolsosPendientesFondo.reduce((acc, item) => acc + item.monto, 0),
+  );
+  const saldoLibreFondo = redondearCentavos(saldoFondoTotal - totalPorReembolsar);
+  const fondoAlcanzaParaReembolsos = saldoFondoTotal + 0.009 >= totalPorReembolsar;
+
+  // 5) Transferencia directa persona-a-persona (solo cuando NO usan fondo común)
   let transferenciaDirecta = null;
-  if (miembros.length === 2) {
+  if (!usaFondoCompartido && miembros.length === 2) {
     const [mA, mB] = miembros;
     const balA = resumenPorMiembro[mA.uid].balanceDirecto;
     const balB = resumenPorMiembro[mB.uid].balanceDirecto;
@@ -751,30 +836,38 @@ export const calcularConciliacionPareja = ({
   }
 
   // Miembros con déficit en el fondo compartido (consumieron más de lo que aportaron)
-  const reposicionesFondo = miembros
-    .filter((m) => resumenPorMiembro[m.uid].saldoEnFondo < -0.009)
-    .map((m) => ({
-      uid: m.uid,
-      nombre: m.nombre,
-      monto: redondearCentavos(Math.abs(resumenPorMiembro[m.uid].saldoEnFondo)),
-    }));
+  const reposicionesFondo = usaFondoCompartido
+    ? miembros
+      .filter((m) => resumenPorMiembro[m.uid].saldoEnFondo < -0.009)
+      .map((m) => ({
+        uid: m.uid,
+        nombre: m.nombre,
+        monto: redondearCentavos(Math.abs(resumenPorMiembro[m.uid].saldoEnFondo)),
+      }))
+    : [];
 
   const porCategoria = Array.from(mapaCategorias.values()).sort((a, b) => b.total - a.total);
 
   return {
     periodo,
+    usaFondoCompartido,
     miembros,
     resumenPorMiembro,
     fondo: {
       saldoTotal: saldoFondoTotal,
+      saldoLibre: saldoLibreFondo,
+      totalPorReembolsar,
+      alcanzaParaReembolsos: fondoAlcanzaParaReembolsos,
       totalAportesAcumulado: totalAportesFondoAcumulado,
       totalGastosAcumulado: totalGastosFondoAcumulado,
       totalRetirosAcumulado: totalRetirosFondoAcumulado,
+      totalReembolsosAcumulado: totalReembolsosFondoAcumulado,
     },
     periodoResumen: {
       metaAportesMensual,
       totalAportes: totalAportesPeriodo,
       totalRetiros: totalRetirosPeriodo,
+      totalReembolsos: totalReembolsosPeriodo,
       totalGastos: totalGastosPeriodo,
       totalGastosFondo: totalGastosFondoPeriodo,
       totalGastosPersonal: totalGastosPersonalPeriodo,
@@ -782,29 +875,43 @@ export const calcularConciliacionPareja = ({
       cantidadGastosPendientesCorte,
     },
     porCategoria,
+    reembolsosPendientesFondo,
     transferenciaDirecta,
     reposicionesFondo,
   };
 };
 
 /**
- * Construye el snapshot del corte mensual con los gastos del periodo que aún
- * no han sido incluidos en ningún corte previo.
+ * Construye el snapshot del corte o precorte (corte parcial) con los gastos
+ * del periodo que aún no han sido incluidos en ningún corte previo.
+ * Permite filtrar opcionalmente hasta una fecha (`fechaHastaISO`) o por una
+ * lista específica de `gastoIdsSeleccionados`.
  */
 export const construirResumenCorte = ({
   pareja = {},
   movimientos = [],
   periodo,
   creadoPorUid,
+  fechaHastaISO = null,
+  gastoIdsSeleccionados = null,
+  etiquetaPersonalizada = "",
+  esPrecorte = false,
 }) => {
   const periodoFinal = periodo || obtenerPeriodoActualPareja();
   const miembros = obtenerMiembrosNormalizados(pareja);
-  const gastosPendientes = (Array.isArray(movimientos) ? movimientos : []).filter(
-    (m) =>
-      m.tipo === TIPOS_MOVIMIENTO_PAREJA.GASTO
-      && (m.periodo || extraerPeriodoDeFechaISO(m.fechaISO)) === periodoFinal
-      && !m.corteId,
-  );
+  const filtroIds = Array.isArray(gastoIdsSeleccionados) && gastoIdsSeleccionados.length > 0
+    ? new Set(gastoIdsSeleccionados)
+    : null;
+  const fechaLimite = String(fechaHastaISO || "").trim() || null;
+
+  const gastosPendientes = (Array.isArray(movimientos) ? movimientos : []).filter((m) => {
+    if (m.tipo !== TIPOS_MOVIMIENTO_PAREJA.GASTO) return false;
+    if ((m.periodo || extraerPeriodoDeFechaISO(m.fechaISO)) !== periodoFinal) return false;
+    if (m.corteId) return false;
+    if (fechaLimite && String(m.fechaISO || "") > fechaLimite) return false;
+    if (filtroIds && !filtroIds.has(m.id)) return false;
+    return true;
+  });
 
   if (gastosPendientes.length === 0) return null;
 
@@ -820,6 +927,7 @@ export const construirResumenCorte = ({
   let totalPersonal = 0;
   let cantidadGastosRegistradosEnZaldo = 0;
   const totalPorMiembro = Object.fromEntries(miembros.map((m) => [m.uid, 0]));
+  const pagadoPersonalPorMiembro = Object.fromEntries(miembros.map((m) => [m.uid, 0]));
   const yaRegistradoPersonalPorMiembro = Object.fromEntries(miembros.map((m) => [m.uid, 0]));
 
   const gastosDetalle = gastosPendientes.map((g) => {
@@ -835,6 +943,11 @@ export const construirResumenCorte = ({
       totalFondo = redondearCentavos(totalFondo + monto);
     } else {
       totalPersonal = redondearCentavos(totalPersonal + monto);
+      if (pagador && pagadoPersonalPorMiembro[pagador] !== undefined) {
+        pagadoPersonalPorMiembro[pagador] = redondearCentavos(
+          pagadoPersonalPorMiembro[pagador] + monto,
+        );
+      }
       if (pagador && registroZaldo[pagador] && yaRegistradoPersonalPorMiembro[pagador] !== undefined) {
         yaRegistradoPersonalPorMiembro[pagador] = redondearCentavos(
           yaRegistradoPersonalPorMiembro[pagador] + monto,
@@ -907,6 +1020,8 @@ export const construirResumenCorte = ({
           aporteEsperado: m.aporteEsperado,
           aportadoEnPeriodo: r?.aportadoEnPeriodo || 0,
           consumoCorte: totalPorMiembro[m.uid],
+          pagadoPersonalCorte: pagadoPersonalPorMiembro[m.uid] || 0,
+          porRetirarDelFondoAlCorte: r?.porRetirarDelFondo || 0,
           saldoEnFondoAlCorte: r?.saldoEnFondo || 0,
           balanceDirectoAlCorte: r?.balanceDirecto || 0,
         },
@@ -914,9 +1029,23 @@ export const construirResumenCorte = ({
     }),
   );
 
+  const reembolsosSugeridos = miembros
+    .filter((m) => (pagadoPersonalPorMiembro[m.uid] || 0) > 0.009)
+    .map((m) => ({
+      uid: m.uid,
+      nombre: m.nombre,
+      monto: pagadoPersonalPorMiembro[m.uid],
+    }));
+
+  const etiquetaLimpia = String(etiquetaPersonalizada || "").trim();
+  const etiquetaBase = formatearPeriodoLegible(periodoFinal);
+  const etiquetaFinal = etiquetaLimpia || (esPrecorte ? `Precorte ${etiquetaBase}` : etiquetaBase);
+
   return {
     periodo: periodoFinal,
-    etiqueta: formatearPeriodoLegible(periodoFinal),
+    etiqueta: etiquetaFinal,
+    esPrecorte: Boolean(esPrecorte),
+    fechaHastaISO: fechaLimite,
     creadoPor: creadoPorUid || "",
     gastoIds: gastosPendientes.map((g) => g.id).filter(Boolean),
     cantidadGastos: gastosPendientes.length,
@@ -924,12 +1053,16 @@ export const construirResumenCorte = ({
     totalFondo,
     totalPersonal,
     totalPorMiembro,
+    pagadoPersonalPorMiembro,
+    reembolsosSugeridos,
     yaRegistradoPersonalPorMiembro,
     cantidadGastosRegistradosEnZaldo,
     porCategoria,
     gastosDetalle,
     resumenMiembros,
+    usaFondoCompartido: conciliacionPeriodo.usaFondoCompartido,
     saldoFondoAlCorte: conciliacionPeriodo.fondo.saldoTotal,
+    saldoFondoLibreAlCorte: conciliacionPeriodo.fondo.saldoLibre,
     transferenciaDirectaAlCorte: conciliacionPeriodo.transferenciaDirecta,
     devengos,
   };
@@ -1191,7 +1324,10 @@ export const calcularDeltasCuentasPorMovimiento = (movimiento = {}) => {
 
   if (movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE) {
     acumular(movimiento.cuentaParejaId, monto);
-  } else if (movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO) {
+  } else if (
+    movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO
+    || movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
+  ) {
     acumular(movimiento.cuentaParejaId, -monto);
   } else if (
     movimiento.tipo === TIPOS_MOVIMIENTO_PAREJA.GASTO

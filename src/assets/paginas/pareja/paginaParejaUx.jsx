@@ -171,9 +171,13 @@ export const PaginaParejaUx = () => {
   const [modalAportesMesAbierto, setModalAportesMesAbierto] = useState(false);
   const [modoAporte, setModoAporte] = useState(TIPOS_MOVIMIENTO_PAREJA.APORTE);
   const [miembroAporteInicial, setMiembroAporteInicial] = useState("");
+  const [montoAporteInicial, setMontoAporteInicial] = useState("");
+  const [notaAporteInicial, setNotaAporteInicial] = useState("");
   const [liquidacionSugeridaModal, setLiquidacionSugeridaModal] = useState(null);
   const [corteParaDevengar, setCorteParaDevengar] = useState(null);
   const [procesandoCorte, setProcesandoCorte] = useState(false);
+  const [fechaHastaPrecorte, setFechaHastaPrecorte] = useState("");
+  const [etiquetaPrecorte, setEtiquetaPrecorte] = useState("");
 
   // Modales nuevos de cuentas compartidas
   const [modalCuentaAbierto, setModalCuentaAbierto] = useState(false);
@@ -264,6 +268,22 @@ export const PaginaParejaUx = () => {
       : null
   ), [pareja, movimientos, periodo, usuario?.uid]);
 
+  const esModoPrecorte = Boolean(fechaHastaPrecorte || etiquetaPrecorte.trim());
+
+  const previewCorteActivo = useMemo(() => (
+    pareja
+      ? construirResumenCorte({
+        pareja,
+        movimientos,
+        periodo,
+        creadoPorUid: usuario?.uid,
+        fechaHastaISO: fechaHastaPrecorte || null,
+        etiquetaPersonalizada: etiquetaPrecorte,
+        esPrecorte: esModoPrecorte,
+      })
+      : null
+  ), [pareja, movimientos, periodo, usuario?.uid, fechaHastaPrecorte, etiquetaPrecorte, esModoPrecorte]);
+
   const movimientosDelPeriodoTodos = useMemo(() => (
     movimientos.filter((m) => (m.periodo || extraerPeriodoDeFechaISO(m.fechaISO)) === periodo)
   ), [movimientos, periodo]);
@@ -347,39 +367,84 @@ export const PaginaParejaUx = () => {
     setMovimientoFondoEditar(null);
     setModoAporte(TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION);
     setMiembroAporteInicial("");
+    setMontoAporteInicial("");
     setLiquidacionSugeridaModal(conciliacion.transferenciaDirecta);
     setModalAporteAbierto(true);
   };
 
-  const handleHacerCorte = async () => {
-    if (!previewCorte) {
+  const abrirReembolso = (uidObjetivo = "", montoObjetivo = "", notaObjetivo = "") => {
+    const listaPendientes = conciliacion?.reembolsosPendientesFondo || [];
+    const propio = listaPendientes.find((item) => item.uid === usuario?.uid);
+    const elegido = uidObjetivo
+      ? { uid: uidObjetivo, monto: montoObjetivo }
+      : (propio || listaPendientes[0] || { uid: usuario?.uid || "", monto: "" });
+
+    setMovimientoFondoEditar(null);
+    setModoAporte(TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO);
+    setMiembroAporteInicial(elegido.uid || "");
+    setMontoAporteInicial(elegido.monto ? String(elegido.monto) : "");
+    setNotaAporteInicial(notaObjetivo || "");
+    setLiquidacionSugeridaModal(null);
+    setModalAporteAbierto(true);
+  };
+
+  const handleHacerCorte = async ({ forzarPrecorte = false } = {}) => {
+    const esPrecorteFinal = Boolean(forzarPrecorte || esModoPrecorte);
+    const resumenBase = esPrecorteFinal
+      ? construirResumenCorte({
+        pareja,
+        movimientos,
+        periodo,
+        creadoPorUid: usuario?.uid,
+        fechaHastaISO: fechaHastaPrecorte || null,
+        etiquetaPersonalizada: etiquetaPrecorte,
+        esPrecorte: true,
+      })
+      : previewCorte;
+
+    if (!resumenBase) {
       Swal.fire({
         icon: "info",
         title: "Sin gastos pendientes",
-        text: `No hay gastos sin cortar en ${formatearPeriodoLegible(periodo)}.`,
+        text: fechaHastaPrecorte
+          ? `No hay gastos sin cortar hasta ${fechaCortaLegible(fechaHastaPrecorte)}.`
+          : `No hay gastos sin cortar en ${formatearPeriodoLegible(periodo)}.`,
       });
       return;
     }
 
     const resumenLineas = miembros
-      .map((m) => `<li><strong>${m.nombre}:</strong> ${formatoMoneda(previewCorte.totalPorMiembro[m.uid] || 0)}</li>`)
+      .map((m) => `<li><strong>${m.nombre}:</strong> ${formatoMoneda(resumenBase.totalPorMiembro[m.uid] || 0)}</li>`)
       .join("");
+
+    const reembolsosHtml = (resumenBase.reembolsosSugeridos || []).length > 0
+      ? `<p style="font-size:12.5px;color:#0f766e;margin-top:8px;"><strong>Por retirar del fondo (gastos con tarjeta):</strong><br/>${
+        resumenBase.reembolsosSugeridos
+          .map((item) => `${item.nombre.split(" ")[0]}: <strong>${formatoMoneda(item.monto)}</strong>`)
+          .join(" · ")
+      }</p>`
+      : "";
 
     const { isConfirmed } = await Swal.fire({
       icon: "question",
-      title: `¿Hacer corte de ${previewCorte.etiqueta}?`,
+      title: esPrecorteFinal
+        ? `¿Guardar ${resumenBase.etiqueta}?`
+        : `¿Hacer corte de ${resumenBase.etiqueta}?`,
       html: `
         <p style="font-size:13px;color:#444;">
-          Se cerrarán <strong>${previewCorte.cantidadGastos} gastos</strong> por un total de
-          <strong>${formatoMoneda(previewCorte.totalGastos)}</strong>:
+          Se cerrarán <strong>${resumenBase.cantidadGastos} gastos</strong> por un total de
+          <strong>${formatoMoneda(resumenBase.totalGastos)}</strong>:
         </p>
         <ul style="text-align:left;font-size:13px;margin:10px auto;max-width:260px;">${resumenLineas}</ul>
+        ${reembolsosHtml}
         <p style="font-size:12px;color:#666;">
-          Después cada persona podrá devengar su parte en su tarjeta o cuenta personal de Zaldo.
+          ${esPrecorteFinal
+            ? "Los gastos nuevos que registres después en este mes quedarán listos para el siguiente precorte o el corte final."
+            : "Después cada persona podrá devengar su parte en su tarjeta o cuenta personal de Zaldo."}
         </p>
       `,
       showCancelButton: true,
-      confirmButtonText: "Cerrar corte",
+      confirmButtonText: esPrecorteFinal ? "Guardar precorte" : "Cerrar corte",
       cancelButtonText: "Cancelar",
     });
 
@@ -387,7 +452,9 @@ export const PaginaParejaUx = () => {
 
     setProcesandoCorte(true);
     try {
-      const nuevoCorte = await crearCortePareja(parejaId, previewCorte);
+      const nuevoCorte = await crearCortePareja(parejaId, resumenBase);
+      setFechaHastaPrecorte("");
+      setEtiquetaPrecorte("");
       setTab(TABS.CORTES);
 
       if ((nuevoCorte.totalPorMiembro?.[usuario?.uid] || 0) > 0) {
@@ -395,13 +462,13 @@ export const PaginaParejaUx = () => {
       } else {
         Swal.fire({
           icon: "success",
-          title: "Corte cerrado",
-          text: `El corte de ${nuevoCorte.etiqueta} se guardó correctamente.`,
+          title: esPrecorteFinal ? "Precorte guardado" : "Corte cerrado",
+          text: `${nuevoCorte.etiqueta} se guardó correctamente.`,
         });
       }
     } catch (error) {
       console.error("Error al crear corte:", error);
-      Swal.fire({ icon: "error", title: "Error", text: "No se pudo cerrar el corte del mes." });
+      Swal.fire({ icon: "error", title: "Error", text: "No se pudo cerrar el corte." });
     } finally {
       setProcesandoCorte(false);
     }
@@ -612,6 +679,58 @@ export const PaginaParejaUx = () => {
                 type="button"
                 $danger
                 title="Eliminar aporte"
+                onClick={() => handleEliminarMovimiento(mov)}
+              >
+                <FaTrash />
+              </BtnMini>
+            </GrupoAccionesMini>
+          </LadoMonto>
+        </RenglonMovimiento>
+      );
+    }
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO) {
+      return (
+        <RenglonMovimiento key={mov.id}>
+          <IconoMovimiento $bg="#ccfbf1" $color="#0f766e">
+            <FaHandHoldingUsd />
+          </IconoMovimiento>
+          <InfoMovimiento>
+            <TituloMovimiento>
+              Reembolso del fondo
+              <PillEstado $bg="#ccfbf1" $color="#0f766e">
+                {nombresPorUid[mov.miembroUid] || "Integrante"}
+              </PillEstado>
+              {mov.cuentaParejaNombre && (
+                <PillEstado $bg="#ede9fe" $color="#533b8f">
+                  {mov.cuentaParejaNombre}
+                </PillEstado>
+              )}
+            </TituloMovimiento>
+            <MetaMovimiento>
+              <span>{fechaCortaLegible(mov.fechaISO)}</span>
+              {mov.cuentaDestinoNombre && <span>· Abonado a {mov.cuentaDestinoNombre}</span>}
+              {mov.nota && <span>· {mov.nota}</span>}
+            </MetaMovimiento>
+          </InfoMovimiento>
+          <LadoMonto>
+            <MontoTexto $color="#0f766e">-{formatoMoneda(mov.monto)}</MontoTexto>
+            <GrupoAccionesMini>
+              <BtnMini
+                type="button"
+                title="Editar reembolso"
+                onClick={() => {
+                  setMovimientoFondoEditar(mov);
+                  setLiquidacionSugeridaModal(null);
+                  setModalAporteAbierto(true);
+                }}
+              >
+                <FaEdit />
+              </BtnMini>
+              <BtnMini
+                type="button"
+                $danger
+                title="Eliminar reembolso"
                 onClick={() => handleEliminarMovimiento(mov)}
               >
                 <FaTrash />
@@ -923,21 +1042,39 @@ export const PaginaParejaUx = () => {
                   setMovimientoFondoEditar(null);
                   setModoAporte(TIPOS_MOVIMIENTO_PAREJA.APORTE);
                   setMiembroAporteInicial("");
+                  setMontoAporteInicial("");
                   setLiquidacionSugeridaModal(null);
                   setModalAporteAbierto(true);
                 }}
               >
                 <FaPiggyBank /> Subir dinero
               </HeroAccionBtn>
+
+              {conciliacion.usaFondoCompartido && (
+                <HeroAccionBtn
+                  type="button"
+                  onClick={() => abrirReembolso()}
+                >
+                  <FaHandHoldingUsd /> Retirar / Reembolsar
+                </HeroAccionBtn>
+              )}
             </HeroAccionesBar>
           </HeroBalanceBloque>
 
           {/* Participación de cada integrante en el fondo */}
           <HeroMiembrosBox>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-              <HeroEtiqueta>Saldo por persona en el fondo</HeroEtiqueta>
+              <HeroEtiqueta>
+                {conciliacion.fondo.totalPorReembolsar > 0
+                  ? "Saldo libre por persona (tras reembolsos)"
+                  : "Saldo por persona en el fondo"}
+              </HeroEtiqueta>
               <strong style={{ fontSize: "13px", color: "#ffffff" }}>
-                {formatoMoneda(conciliacion.fondo.saldoTotal)}
+                {formatoMoneda(
+                  conciliacion.fondo.totalPorReembolsar > 0
+                    ? conciliacion.fondo.saldoLibre
+                    : conciliacion.fondo.saldoTotal,
+                )}
               </strong>
             </div>
 
@@ -975,9 +1112,16 @@ export const PaginaParejaUx = () => {
                       <PuntoColor $color={COLORES_MIEMBROS[idx % COLORES_MIEMBROS.length]} />
                       {m.nombre}{m.uid === usuario?.uid ? " (Tú)" : ""}
                     </span>
-                    <strong style={{ color: r.saldoEnFondo < 0 ? "#fca5a5" : "#ffffff", fontVariantNumeric: "tabular-nums" }}>
-                      {formatoMoneda(r.saldoEnFondo)}
-                    </strong>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                      {r.porRetirarDelFondo > 0 && (
+                        <span style={{ fontSize: "11px", color: "#fde68a", fontVariantNumeric: "tabular-nums" }}>
+                          (retira {formatoMoneda(r.porRetirarDelFondo)})
+                        </span>
+                      )}
+                      <strong style={{ color: r.saldoEnFondo < 0 ? "#fca5a5" : "#ffffff", fontVariantNumeric: "tabular-nums" }}>
+                        {formatoMoneda(r.saldoEnFondo)}
+                      </strong>
+                    </span>
                   </div>
                 );
               })}
@@ -1057,6 +1201,25 @@ export const PaginaParejaUx = () => {
       {/* TAB 1: CUENTAS Y RESUMEN */}
       {tab === TABS.RESUMEN && (
         <>
+          {conciliacion.reembolsosPendientesFondo.length > 0 && (
+            <BannerAlerta $tipo="aviso">
+              <BannerTexto>
+                <strong>Por retirar del fondo (gastos con tarjeta personal)</strong>
+                <span>
+                  {conciliacion.reembolsosPendientesFondo
+                    .map((item) => `${item.nombre.split(" ")[0]}: ${formatoMoneda(item.monto)}`)
+                    .join(" · ")}
+                  {!conciliacion.fondo.alcanzaParaReembolsos && (
+                    ` · Faltan ${formatoMoneda(redondearCentavos(conciliacion.fondo.totalPorReembolsar - conciliacion.fondo.saldoTotal))} en el fondo`
+                  )}
+                </span>
+              </BannerTexto>
+              <BtnPrimario type="button" onClick={() => abrirReembolso()}>
+                <FaHandHoldingUsd /> Retirar reembolso
+              </BtnPrimario>
+            </BannerAlerta>
+          )}
+
           {conciliacion.transferenciaDirecta && (
             <BannerAlerta $tipo="aviso">
               <FilaDeuda>
@@ -1105,12 +1268,20 @@ export const PaginaParejaUx = () => {
                   tono: "aviso",
                   onClick: () => setTab(TABS.CONCILIACION),
                 }
-                : !conciliacion.transferenciaDirecta && {
-                  etiqueta: "Entre ustedes",
-                  valor: "Al corriente",
-                  tono: "bien",
-                  onClick: () => setTab(TABS.CONCILIACION),
-                },
+                : conciliacion.reembolsosPendientesFondo.length > 0
+                  ? {
+                    etiqueta: "Por retirar del fondo",
+                    valor: formatoMoneda(conciliacion.fondo.totalPorReembolsar),
+                    detalle: `${conciliacion.reembolsosPendientesFondo.length} ${conciliacion.reembolsosPendientesFondo.length === 1 ? "reembolso pendiente" : "reembolsos pendientes"}`,
+                    tono: "aviso",
+                    onClick: () => abrirReembolso(),
+                  }
+                  : !conciliacion.transferenciaDirecta && {
+                    etiqueta: "Entre ustedes",
+                    valor: "Al corriente",
+                    tono: "bien",
+                    onClick: () => setTab(TABS.CONCILIACION),
+                  },
             ]}
           />
 
@@ -1182,6 +1353,7 @@ export const PaginaParejaUx = () => {
                 <option value="todos">Todos los tipos</option>
                 <option value={TIPOS_MOVIMIENTO_PAREJA.GASTO}>Solo gastos</option>
                 <option value={TIPOS_MOVIMIENTO_PAREJA.APORTE}>Solo aportes</option>
+                <option value={TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO}>Solo reembolsos</option>
                 <option value={TIPOS_MOVIMIENTO_PAREJA.RETIRO}>Solo retiros</option>
                 <option value={TIPOS_MOVIMIENTO_PAREJA.AJUSTE}>Solo ajustes de saldo</option>
                 <option value={TIPOS_MOVIMIENTO_PAREJA.TRASPASO}>Solo traspasos</option>
@@ -1189,7 +1361,7 @@ export const PaginaParejaUx = () => {
               </SelectCampo>
 
               {previewCorte && (
-                <BtnPrimario type="button" $tono="dorado" onClick={handleHacerCorte} disabled={procesandoCorte}>
+                <BtnPrimario type="button" $tono="dorado" onClick={() => handleHacerCorte()} disabled={procesandoCorte}>
                   <FaCalendarCheck /> Hacer corte ({previewCorte.cantidadGastos})
                 </BtnPrimario>
               )}
@@ -1244,6 +1416,15 @@ export const PaginaParejaUx = () => {
                   <AyudaCorta>Aunque ganen diferente, cada quien aporta su porcentaje de salario y aquí ven al centavo cuánto del dinero en la cuenta compartida le pertenece a cada persona.</AyudaCorta>
                 </h3>
               </div>
+              {conciliacion.reembolsosPendientesFondo.length > 0 && (
+                <BtnPrimario
+                  type="button"
+                  $tono="verde"
+                  onClick={() => abrirReembolso()}
+                >
+                  <FaHandHoldingUsd /> Retirar reembolso
+                </BtnPrimario>
+              )}
               {conciliacion.transferenciaDirecta && (
                 <BtnPrimario
                   type="button"
@@ -1312,19 +1493,43 @@ export const PaginaParejaUx = () => {
                       <strong style={{ color: "#db2b39" }}>-{formatoMoneda(r.consumoEnPeriodo)}</strong>
                     </FilaMetrica>
                     <FilaMetrica $color={r.saldoEnFondo < 0 ? "#db2b39" : "#006c67"}>
-                      <span>Saldo suyo disponible en el fondo común</span>
+                      <span>
+                        {conciliacion.fondo.totalPorReembolsar > 0
+                          ? "Saldo libre en el fondo (tras reembolsos)"
+                          : "Saldo suyo disponible en el fondo común"}
+                      </span>
                       <strong>{formatoMoneda(r.saldoEnFondo)}</strong>
                     </FilaMetrica>
-                    <FilaMetrica $color={r.balanceDirecto > 0 ? "#006c67" : r.balanceDirecto < 0 ? "#db2b39" : "#241842"}>
-                      <span>Balance por pagos con tarjeta personal</span>
-                      <strong>
-                        {r.balanceDirecto > 0
-                          ? `A favor +${formatoMoneda(r.balanceDirecto)}`
-                          : r.balanceDirecto < 0
-                            ? `Debe ${formatoMoneda(Math.abs(r.balanceDirecto))}`
-                            : "En $0"}
-                      </strong>
-                    </FilaMetrica>
+                    {conciliacion.usaFondoCompartido ? (
+                      <FilaMetrica $color={r.porRetirarDelFondo > 0 ? "#0f766e" : "#241842"}>
+                        <span>Por retirar del fondo (pagos con tarjeta)</span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                          <strong>
+                            {r.porRetirarDelFondo > 0 ? formatoMoneda(r.porRetirarDelFondo) : "Al corriente"}
+                          </strong>
+                          {r.porRetirarDelFondo > 0 && (
+                            <BtnSecundario
+                              type="button"
+                              style={{ minHeight: "26px", fontSize: "11.5px", padding: "0 8px" }}
+                              onClick={() => abrirReembolso(m.uid, r.porRetirarDelFondo)}
+                            >
+                              Retirar
+                            </BtnSecundario>
+                          )}
+                        </span>
+                      </FilaMetrica>
+                    ) : (
+                      <FilaMetrica $color={r.balanceDirecto > 0 ? "#006c67" : r.balanceDirecto < 0 ? "#db2b39" : "#241842"}>
+                        <span>Balance por pagos con tarjeta personal</span>
+                        <strong>
+                          {r.balanceDirecto > 0
+                            ? `A favor +${formatoMoneda(r.balanceDirecto)}`
+                            : r.balanceDirecto < 0
+                              ? `Debe ${formatoMoneda(Math.abs(r.balanceDirecto))}`
+                              : "En $0"}
+                        </strong>
+                      </FilaMetrica>
+                    )}
                   </TarjetaMiembro>
                 );
               })}
@@ -1333,11 +1538,21 @@ export const PaginaParejaUx = () => {
             <CajaResumenModal>
               <strong>Comprobación de cuadre del fondo compartido</strong>
               <FilaMetrica>
-                <span>Aportes acumulados − Gastos del fondo − Retiros</span>
+                <span>Efectivo teórico en el fondo (Aportes − Gastos fondo − Retiros − Reembolsos)</span>
                 <strong>{formatoMoneda(conciliacion.fondo.saldoTotal)}</strong>
               </FilaMetrica>
+              {conciliacion.fondo.totalPorReembolsar > 0 && (
+                <FilaMetrica $color="#0f766e">
+                  <span>Pendiente por retirar (reembolsos de tarjetas personales)</span>
+                  <strong>-{formatoMoneda(conciliacion.fondo.totalPorReembolsar)}</strong>
+                </FilaMetrica>
+              )}
               <FilaMetrica>
-                <span>Suma de saldos propios ({miembros.map((m) => m.nombre.split(" ")[0]).join(" + ")})</span>
+                <span>
+                  {conciliacion.fondo.totalPorReembolsar > 0
+                    ? `Saldo libre tras reembolsos (${miembros.map((m) => m.nombre.split(" ")[0]).join(" + ")})`
+                    : `Suma de saldos propios (${miembros.map((m) => m.nombre.split(" ")[0]).join(" + ")})`}
+                </span>
                 <strong>
                   {formatoMoneda(
                     miembros.reduce(
@@ -1397,44 +1612,124 @@ export const PaginaParejaUx = () => {
         </>
       )}
 
-      {/* TAB 4: CORTES Y DEVENGOS */}
+      {/* TAB 4: CORTES Y PRECORTES */}
       {tab === TABS.CORTES && (
         <>
           <TarjetaPanel>
             <PanelHeader>
               <div>
-                <h3><FaCalendarCheck color="var(--colorMorado)" /> Corte pendiente de {formatearPeriodoLegible(periodo)}
-                  <AyudaCorta>Al cerrar el corte, los gastos compartidos se agrupan por categoría para que cada quien los devengue en su tarjeta/cuenta personal.</AyudaCorta>
+                <h3><FaCalendarCheck color="var(--colorMorado)" /> Precorte y corte de {formatearPeriodoLegible(periodo)}
+                  <AyudaCorta>Puedes hacer precortes parciales (por quincena o fecha de corte de tu tarjeta) para ver cuánto retirar del fondo hoy, o cerrar el corte completo del mes.</AyudaCorta>
                 </h3>
               </div>
-              <BtnPrimario
-                type="button"
-                $tono="dorado"
-                disabled={!previewCorte || procesandoCorte}
-                onClick={handleHacerCorte}
-              >
-                <FaCalendarCheck /> {procesandoCorte ? "Cerrando corte..." : "Hacer corte del mes"}
-              </BtnPrimario>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <BtnSecundario
+                  type="button"
+                  disabled={!previewCorteActivo || procesandoCorte}
+                  onClick={() => handleHacerCorte({ forzarPrecorte: true })}
+                >
+                  <FaCalendarCheck /> {procesandoCorte ? "Guardando..." : "Guardar precorte"}
+                </BtnSecundario>
+                {!esModoPrecorte && (
+                  <BtnPrimario
+                    type="button"
+                    $tono="dorado"
+                    disabled={!previewCorte || procesandoCorte}
+                    onClick={() => handleHacerCorte({ forzarPrecorte: false })}
+                  >
+                    <FaCalendarCheck /> {procesandoCorte ? "Cerrando corte..." : "Hacer corte del mes"}
+                  </BtnPrimario>
+                )}
+              </div>
             </PanelHeader>
 
-            {!previewCorte ? (
+            {previewCorte && (
+              <GridDosColumnas style={{ marginBottom: "12px" }}>
+                <CampoGrupo>
+                  <span>Cortar gastos hasta fecha (opcional para precorte)</span>
+                  <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                    <InputCampo
+                      type="date"
+                      value={fechaHastaPrecorte}
+                      onChange={(e) => setFechaHastaPrecorte(e.target.value)}
+                    />
+                    {fechaHastaPrecorte && (
+                      <BtnSecundario
+                        type="button"
+                        style={{ minHeight: "36px", padding: "0 10px", fontSize: "12px" }}
+                        onClick={() => setFechaHastaPrecorte("")}
+                      >
+                        Todo el mes
+                      </BtnSecundario>
+                    )}
+                  </div>
+                </CampoGrupo>
+                <CampoGrupo>
+                  <span>Etiqueta del precorte (opcional)</span>
+                  <InputCampo
+                    type="text"
+                    placeholder="Ej. Precorte 1ª quincena, Corte TDC..."
+                    value={etiquetaPrecorte}
+                    onChange={(e) => setEtiquetaPrecorte(e.target.value)}
+                    maxLength={60}
+                  />
+                </CampoGrupo>
+              </GridDosColumnas>
+            )}
+
+            {!previewCorteActivo ? (
               <EstadoVacio>
                 <FaCheckCircle size={24} color="#006c67" />
-                <span>No hay gastos pendientes de corte en {formatearPeriodoLegible(periodo)}.</span>
+                <span>
+                  {fechaHastaPrecorte
+                    ? `No hay gastos sin cortar hasta ${fechaCortaLegible(fechaHastaPrecorte)}.`
+                    : `No hay gastos pendientes de corte en ${formatearPeriodoLegible(periodo)}.`}
+                </span>
               </EstadoVacio>
             ) : (
               <>
                 <CajaResumenModal>
                   <FilaMetrica>
-                    <span>Gastos listos para corte ({previewCorte.cantidadGastos})</span>
-                    <strong>{formatoMoneda(previewCorte.totalGastos)}</strong>
+                    <span>
+                      {esModoPrecorte
+                        ? `Vista previa del precorte (${previewCorteActivo.cantidadGastos} gastos)`
+                        : `Gastos listos para corte (${previewCorteActivo.cantidadGastos})`}
+                    </span>
+                    <strong>{formatoMoneda(previewCorteActivo.totalGastos)}</strong>
                   </FilaMetrica>
                   {miembros.map((m) => (
                     <FilaMetrica key={m.uid}>
                       <span>A devengar por {m.nombre}</span>
-                      <strong>{formatoMoneda(previewCorte.totalPorMiembro[m.uid] || 0)}</strong>
+                      <strong>{formatoMoneda(previewCorteActivo.totalPorMiembro[m.uid] || 0)}</strong>
                     </FilaMetrica>
                   ))}
+                  {previewCorteActivo.usaFondoCompartido && (previewCorteActivo.reembolsosSugeridos || []).length > 0 && (
+                    <>
+                      <hr style={{ border: "none", borderTop: "1px solid #e9e4f5", margin: "4px 0" }} />
+                      <strong style={{ fontSize: "12.5px", color: "#0f766e" }}>
+                        Por retirar del fondo en este {esModoPrecorte ? "precorte" : "corte"} (pagos con tarjeta):
+                      </strong>
+                      {previewCorteActivo.reembolsosSugeridos.map((item) => (
+                        <FilaMetrica key={item.uid} $color="#0f766e">
+                          <span>{item.nombre}</span>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                            <strong>{formatoMoneda(item.monto)}</strong>
+                            <BtnSecundario
+                              type="button"
+                              style={{ minHeight: "26px", fontSize: "11.5px", padding: "0 8px" }}
+                              onClick={() => abrirReembolso(
+                                item.uid,
+                                item.monto,
+                                `Reembolso · ${previewCorteActivo.etiqueta}`,
+                              )}
+                            >
+                              {item.uid === usuario?.uid ? "Jalar a mi cuenta" : "Retirar"}
+                            </BtnSecundario>
+                          </span>
+                        </FilaMetrica>
+                      ))}
+                    </>
+                  )}
                 </CajaResumenModal>
 
                 <TablaSimple>
@@ -1449,7 +1744,7 @@ export const PaginaParejaUx = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {previewCorte.porCategoria.map((cat) => (
+                      {previewCorteActivo.porCategoria.map((cat) => (
                         <tr key={cat.categoria}>
                           <td><BadgeCategoria categoria={cat.categoria} size="sm" /></td>
                           <td><strong>{formatoMoneda(cat.total)}</strong></td>
@@ -1485,15 +1780,41 @@ export const PaginaParejaUx = () => {
                     <TarjetaMiembro key={corte.id} $propio={puedeDevengar}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
                         <div>
-                          <strong style={{ fontSize: "15px", color: "#241842" }}>
-                            Corte {corte.etiqueta || formatearPeriodoLegible(corte.periodo)}
+                          <strong style={{ fontSize: "15px", color: "#241842", display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            {corte.esPrecorte ? corte.etiqueta : `Corte ${corte.etiqueta || formatearPeriodoLegible(corte.periodo)}`}
+                            {corte.esPrecorte && (
+                              <PillEstado $bg="#ede9fe" $color="#533b8f">Precorte</PillEstado>
+                            )}
                           </strong>
                           <div style={{ fontSize: "12px", color: "#6b6182" }}>
                             {corte.cantidadGastos} gastos · Total {formatoMoneda(corte.totalGastos)}
+                            {corte.fechaHastaISO && ` · Hasta ${fechaCortaLegible(corte.fechaHastaISO)}`}
                           </div>
                         </div>
 
                         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                          {conciliacion.usaFondoCompartido
+                            && (corte.pagadoPersonalPorMiembro?.[usuario?.uid] || 0) > 0
+                            && (conciliacion.resumenPorMiembro?.[usuario?.uid]?.porRetirarDelFondo || 0) > 0 && (
+                              <BtnPrimario
+                                type="button"
+                                onClick={() => abrirReembolso(
+                                  usuario.uid,
+                                  Math.min(
+                                    corte.pagadoPersonalPorMiembro[usuario.uid],
+                                    conciliacion.resumenPorMiembro[usuario.uid].porRetirarDelFondo,
+                                  ),
+                                  `Reembolso · ${corte.etiqueta || formatearPeriodoLegible(corte.periodo)}`,
+                                )}
+                              >
+                                <FaHandHoldingUsd /> Jalar a mi cuenta ({formatoMoneda(
+                                  Math.min(
+                                    corte.pagadoPersonalPorMiembro[usuario.uid],
+                                    conciliacion.resumenPorMiembro[usuario.uid].porRetirarDelFondo,
+                                  ),
+                                )})
+                              </BtnPrimario>
+                            )}
                           {puedeDevengar && (
                             <BtnPrimario
                               type="button"
@@ -1738,6 +2059,8 @@ export const PaginaParejaUx = () => {
           setModalAporteAbierto(false);
           setMovimientoFondoEditar(null);
           setMiembroAporteInicial("");
+          setMontoAporteInicial("");
+          setNotaAporteInicial("");
         }}
         parejaId={parejaId}
         miembros={miembros}
@@ -1749,6 +2072,8 @@ export const PaginaParejaUx = () => {
         periodoActual={periodo}
         modoInicial={modoAporte}
         miembroInicial={miembroAporteInicial}
+        montoInicial={montoAporteInicial}
+        notaInicial={notaAporteInicial}
         liquidacionSugerida={liquidacionSugeridaModal}
         movimientoEditar={movimientoFondoEditar}
       />
