@@ -1030,12 +1030,19 @@ export const construirResumenCorte = ({
   );
 
   const reembolsosSugeridos = miembros
-    .filter((m) => (pagadoPersonalPorMiembro[m.uid] || 0) > 0.009)
-    .map((m) => ({
-      uid: m.uid,
-      nombre: m.nombre,
-      monto: pagadoPersonalPorMiembro[m.uid],
-    }));
+    .map((m) => {
+      const pagadoEnCorte = pagadoPersonalPorMiembro[m.uid] || 0;
+      const pendienteFondo = conciliacionPeriodo.usaFondoCompartido
+        ? (conciliacionPeriodo.resumenPorMiembro[m.uid]?.porRetirarDelFondo || 0)
+        : pagadoEnCorte;
+      const montoPendiente = redondearCentavos(Math.min(pagadoEnCorte, pendienteFondo));
+      return {
+        uid: m.uid,
+        nombre: m.nombre,
+        monto: montoPendiente,
+      };
+    })
+    .filter((item) => item.monto > 0.009);
 
   const etiquetaLimpia = String(etiquetaPersonalizada || "").trim();
   const etiquetaBase = formatearPeriodoLegible(periodoFinal);

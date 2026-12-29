@@ -847,4 +847,26 @@ test("precorte filtra gastos hasta una fecha, usa etiqueta personalizada y calcu
   assert.deepEqual(precorte.gastoIds, ["g1"]);
   assert.equal(precorte.totalGastos, 300);
   assert.deepEqual(precorte.reembolsosSugeridos, [{ uid: "ana", nombre: "Ana", monto: 300 }]);
+
+  // Si Ana ya retiró $100 de reembolso, el precorte solo sugiere retirar los $200 faltantes
+  const precorteTrasRetiroParcial = construirResumenCorte({
+    pareja,
+    movimientos: [
+      ...movimientos,
+      {
+        id: "rem-parcial",
+        tipo: TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO,
+        periodo: "2026-12",
+        fechaISO: "2026-12-12",
+        miembroUid: "ana",
+        monto: 100,
+      },
+    ],
+    periodo: "2026-12",
+    creadoPorUid: "ana",
+    fechaHastaISO: "2026-12-15",
+    etiquetaPersonalizada: "Precorte 1ª quincena",
+    esPrecorte: true,
+  });
+  assert.deepEqual(precorteTrasRetiroParcial.reembolsosSugeridos, [{ uid: "ana", nombre: "Ana", monto: 200 }]);
 });
