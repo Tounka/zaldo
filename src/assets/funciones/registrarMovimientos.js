@@ -68,9 +68,12 @@ const guardarYReflejar = async (datos) => {
  * @param valores  Valores del formulario de movimiento (monto como texto o número).
  * @param cuenta   Cuenta completa donde se registra.
  * @param festejar false si quien llama festeja por su cuenta (p. ej. un abono).
+ * @param agregarAlLote Escrituras que deben entrar junto con el movimiento, o no entra nada.
  * @returns {{ movimiento, cuenta } | null} cuenta = cuenta con el saldo nuevo.
  */
-export const registrarMovimiento = async ({ valores, cuenta: cuentaElegida, uid, festejar = true }) => {
+export const registrarMovimiento = async ({
+  valores, cuenta: cuentaElegida, uid, festejar = true, agregarAlLote = null,
+}) => {
   const cuenta = cuentaVigente(cuentaElegida);
   const values = { ...valores, cuentaAsociada: cuenta.id, nombreCuenta: cuenta.nombre };
 
@@ -78,6 +81,7 @@ export const registrarMovimiento = async ({ valores, cuenta: cuentaElegida, uid,
     uid,
     movimientos: [construirMovimiento(values, cuenta)],
     cuentas: { [cuenta.id]: cuenta },
+    agregarAlLote,
   });
   if (!resultado) return null;
 
@@ -93,6 +97,32 @@ export const registrarMovimiento = async ({ valores, cuenta: cuentaElegida, uid,
 
   return {
     movimiento: resultado.movimientos[0],
+    cuenta: { ...cuenta, ...resultado.cambiosPorCuenta[cuenta.id] },
+  };
+};
+
+/**
+ * Registra varios movimientos de una misma cuenta en un solo lote.
+ * @param afectarSaldo false para dejarlos solo en el historial.
+ * @returns {{ movimientos, cuenta } | null}
+ */
+export const registrarMovimientosEnLote = async ({
+  lista, cuenta: cuentaElegida, uid, afectarSaldo = true, agregarAlLote = null,
+}) => {
+  const cuenta = cuentaVigente(cuentaElegida);
+  const resultado = await guardarYReflejar({
+    uid,
+    movimientos: lista.map((valores) => construirMovimiento(
+      { ...valores, cuentaAsociada: cuenta.id, nombreCuenta: cuenta.nombre },
+      cuenta,
+    )),
+    cuentas: { [cuenta.id]: cuenta },
+    afectarSaldo,
+    agregarAlLote,
+  });
+  if (!resultado) return null;
+  return {
+    movimientos: resultado.movimientos,
     cuenta: { ...cuenta, ...resultado.cambiosPorCuenta[cuenta.id] },
   };
 };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { FaExchangeAlt, FaPen, FaSave } from "react-icons/fa";
 import Swal from "sweetalert2";
 import {
@@ -25,6 +25,7 @@ import {
   MontoHeroPareja,
   SelectCampo,
 } from "../estilos";
+import { useAlAbrir } from "../useAlAbrir";
 
 export const ModalTraspasoPareja = ({
   isOpen,
@@ -42,8 +43,7 @@ export const ModalTraspasoPareja = ({
   const [nota, setNota] = useState("");
   const [guardando, setGuardando] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  useAlAbrir(isOpen, () => {
     const primera = cuentasPareja.find((c) => c.id === cuentaOrigenInicialId) || cuentasPareja[0] || null;
     const segunda = cuentasPareja.find((c) => c.id !== primera?.id) || null;
     setOrigenId(primera?.id || "");
@@ -51,7 +51,7 @@ export const ModalTraspasoPareja = ({
     setMonto("");
     setFechaISO(fechaLocalISO());
     setNota("");
-  }, [isOpen, cuentasPareja, cuentaOrigenInicialId]);
+  });
 
   const cuentaOrigen = cuentasPareja.find((c) => c.id === origenId) || null;
   const cuentaDestino = cuentasPareja.find((c) => c.id === destinoId) || null;

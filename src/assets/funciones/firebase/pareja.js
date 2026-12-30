@@ -566,32 +566,30 @@ export const generarIdMovimientoPareja = (parejaId) => {
   return doc(movimientosCol(parejaId)).id;
 };
 
-export const agregarMovimientoPareja = async (parejaId, movimiento, idDocumento = null) => {
+/* Suma el movimiento y sus saldos a un lote ajeno; no lo confirma. */
+export const agregarMovimientoParejaAlLote = async (lote, parejaId, movimiento, idDocumento = null) => {
   if (!parejaId) throw new Error("Espacio de pareja no válido.");
   const fechaISO = movimiento.fechaISO || new Date().toISOString().slice(0, 10);
-  const periodo = movimiento.periodo || extraerPeriodoDeFechaISO(fechaISO);
   const payload = {
     ...movimiento,
     monto: Math.max(0, redondearCentavos(movimiento.monto)),
     fechaISO,
-    periodo,
+    periodo: movimiento.periodo || extraerPeriodoDeFechaISO(fechaISO),
     fecha: Timestamp.now(),
     corteId: movimiento.corteId || null,
   };
 
   const ref = idDocumento ? movimientoDoc(parejaId, idDocumento) : doc(movimientosCol(parejaId));
-  const deltas = calcularDeltasCuentasPorMovimiento(payload);
-
-  if (Object.keys(deltas).length > 0) {
-    const batch = writeBatch(db);
-    batch.set(ref, payload);
-    await aplicarDeltasEnBatch(parejaId, batch, deltas);
-    await batch.commit();
-    return { id: ref.id, ...payload };
-  }
-
-  await setDoc(ref, payload);
+  lote.set(ref, payload);
+  await aplicarDeltasEnBatch(parejaId, lote, calcularDeltasCuentasPorMovimiento(payload));
   return { id: ref.id, ...payload };
+};
+
+export const agregarMovimientoPareja = async (parejaId, movimiento, idDocumento = null) => {
+  const lote = writeBatch(db);
+  const guardado = await agregarMovimientoParejaAlLote(lote, parejaId, movimiento, idDocumento);
+  await lote.commit();
+  return guardado;
 };
 
 export const eliminarMovimientoParejaSiSinCorte = async (parejaId, movId) => {
@@ -707,4 +705,8 @@ export const actualizarDevengoEnCorte = async (parejaId, corteId, uid, infoDeven
   await updateDoc(corteDoc(parejaId, corteId), {
     [`devengos.${uid}`]: infoDevengo,
   });
+};
+
+export const actualizarDevengoAlLote = (lote, parejaId, corteId, uid, infoDevengo) => {
+  lote.update(corteDoc(parejaId, corteId), { [`devengos.${uid}`]: infoDevengo });
 };

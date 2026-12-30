@@ -1,13 +1,9 @@
 import { useMemo, useState } from "react";
 import {
-  FaArrowDown,
-  FaArrowUp,
   FaChevronLeft,
   FaChevronRight,
   FaCreditCard,
-  FaEdit,
   FaPiggyBank,
-  FaReceipt,
   FaUsers,
 } from "react-icons/fa";
 import {
@@ -16,8 +12,6 @@ import {
   ModalBannerAside,
   ContenedorFormularioGenerico,
 } from "../../../componentes/Modales/ModalGenerico";
-import { BadgeCategoria } from "../../../funciones/utils/coloresCategorias";
-import { fechaCortaLegible } from "../../../funciones/utils/fechas";
 import { useFormatoMoneda } from "../../../funciones/utils/moneda";
 import {
   TIPOS_MOVIMIENTO_PAREJA,
@@ -29,7 +23,6 @@ import {
   BarraComparativaTrack,
   BarraProgresoFill,
   BarraProgresoTrack,
-  BtnMini,
   BtnPrimario,
   BtnSecundario,
   CajaResumenModal,
@@ -38,22 +31,15 @@ import {
   EstadoVacio,
   FilaMetrica,
   GridDosColumnas,
-  GrupoAccionesMini,
-  IconoMovimiento,
-  InfoMovimiento,
-  LadoMonto,
-  ListaItems,
-  MetaMovimiento,
+  ListaRenglones,
   MontoAporteDestacado,
-  MontoTexto,
   PillEstado,
   PuntoColor,
-  RenglonMovimiento,
   TarjetaMiembro,
-  TituloMovimiento,
 } from "../estilos";
+import { RenglonPareja } from "../RenglonPareja";
 
-const COLORES_MIEMBRO = ["#533b8f", "#059669", "#0891b2", "#d97706"];
+const COLORES_MIEMBRO = ["#533b8f", "#006c67", "#b494f1", "#cca43b"];
 
 export const ModalAportesMes = ({
   isOpen,
@@ -88,6 +74,7 @@ export const ModalAportesMes = ({
     const base = vistaActiva === "total"
       ? [
         ...resumen.aportesDetalle,
+        ...resumen.reembolsosDetalle,
         ...resumen.pagosPersonalesDetalle,
       ].sort((a, b) => String(b.fechaISO || "").localeCompare(String(a.fechaISO || "")))
       : resumen.aportesDetalle;
@@ -153,6 +140,9 @@ export const ModalAportesMes = ({
                     Fondo neto: <strong>{formatoMoneda(resumen.totalAportesNetosFondo)}</strong>
                     {" · "}
                     Tarjetas personales: <strong>{formatoMoneda(resumen.totalPagadoPersonal)}</strong>
+                    {resumen.totalReembolsos > 0 && (
+                      <> · Reembolsado: <strong>-{formatoMoneda(resumen.totalReembolsos)}</strong></>
+                    )}
                   </>
                 ) : resumen.metaMensualTotal > 0 ? (
                   <>
@@ -245,20 +235,16 @@ export const ModalAportesMes = ({
             const cumplioMeta = m.aporteEsperado > 0 && m.faltanteMeta <= 0;
             const sinAportes = m.aportadoFondo <= 0;
 
-            let badgeBg = "#ede9fe";
             let badgeColor = "#533b8f";
             let badgeTexto = `${m.porcentajeMeta}% de su meta`;
 
             if (m.aporteEsperado <= 0) {
-              badgeBg = m.aportadoFondo > 0 ? "#d1fae5" : "#f1f5f9";
               badgeColor = m.aportadoFondo > 0 ? "#047857" : "#475569";
               badgeTexto = m.aportadoFondo > 0 ? `${m.cantidadAportes} aporte${m.cantidadAportes === 1 ? "" : "s"}` : "Sin aportes";
             } else if (cumplioMeta) {
-              badgeBg = "#d1fae5";
               badgeColor = "#047857";
               badgeTexto = m.excedenteMeta > 0 ? "Meta superada" : "Meta completada";
             } else if (sinAportes) {
-              badgeBg = "#fee2e2";
               badgeColor = "#b91c1c";
               badgeTexto = "Sin aportes aún";
             }
@@ -274,7 +260,7 @@ export const ModalAportesMes = ({
                       {m.nombre}{esMio ? " (Tú)" : ""}
                     </strong>
                   </div>
-                  <PillEstado $bg={badgeBg} $color={badgeColor}>
+                  <PillEstado $color={badgeColor}>
                     {badgeTexto}
                   </PillEstado>
                 </div>
@@ -285,7 +271,7 @@ export const ModalAportesMes = ({
                   </MontoAporteDestacado>
                   <div style={{ fontSize: "12px", color: "#675e7c", marginTop: "2px" }}>
                     {vistaActiva === "total"
-                      ? "Total puesto en el mes (fondo neto + pagos personales)"
+                      ? "Total puesto en el mes, ya sin lo reembolsado"
                       : m.aporteEsperado > 0
                         ? `de ${formatoMoneda(m.aporteEsperado)} esperados (${m.porcentajeAporte}% de su salario)`
                         : "Aportado al fondo común este mes"}
@@ -333,6 +319,13 @@ export const ModalAportesMes = ({
                   <strong>{formatoMoneda(m.pagadoPersonal)}</strong>
                 </FilaMetrica>
 
+                {m.reembolsado > 0 && (
+                  <FilaMetrica>
+                    <span>Reembolsado del fondo</span>
+                    <strong style={{ color: "#b45309" }}>-{formatoMoneda(m.reembolsado)}</strong>
+                  </FilaMetrica>
+                )}
+
                 {(m.liquidacionesEnviadasMes > 0 || m.liquidacionesRecibidasMes > 0) && (
                   <FilaMetrica>
                     <span>Liquidaciones netas del mes</span>
@@ -355,7 +348,6 @@ export const ModalAportesMes = ({
                 {onRegistrarAporte && (
                   <BtnPrimario
                     type="button"
-                    $tono="verde"
                     style={{ width: "100%", marginTop: "4px", minHeight: "36px", fontSize: "12.5px" }}
                     onClick={() => onRegistrarAporte(m.uid)}
                   >
@@ -410,114 +402,11 @@ export const ModalAportesMes = ({
               </span>
             </EstadoVacio>
           ) : (
-            <ListaItems style={{ maxHeight: "240px", overflowY: "auto", paddingRight: "2px" }}>
-              {detalleFiltrado.map((mov) => {
-                if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE) {
-                  return (
-                    <RenglonMovimiento key={mov.id} style={{ padding: "10px 12px" }}>
-                      <IconoMovimiento $bg="#d1fae5" $color="#006c67" style={{ width: "32px", height: "32px", fontSize: "13px" }}>
-                        <FaArrowUp />
-                      </IconoMovimiento>
-                      <InfoMovimiento>
-                        <TituloMovimiento style={{ fontSize: "13px" }}>
-                          Aporte al fondo
-                          <PillEstado $bg="#d1fae5" $color="#047857">
-                            {nombresPorUid[mov.miembroUid] || "Integrante"}
-                          </PillEstado>
-                        </TituloMovimiento>
-                        <MetaMovimiento>
-                          <span>{fechaCortaLegible(mov.fechaISO)}</span>
-                          {mov.cuentaOrigenNombre && <span>· Desde {mov.cuentaOrigenNombre}</span>}
-                          {mov.nota && <span>· {mov.nota}</span>}
-                        </MetaMovimiento>
-                      </InfoMovimiento>
-                      <LadoMonto>
-                        <MontoTexto $color="#006c67" style={{ fontSize: "14px" }}>
-                          +{formatoMoneda(mov.monto)}
-                        </MontoTexto>
-                        {onEditarMovimiento && (
-                          <GrupoAccionesMini>
-                            <BtnMini
-                              type="button"
-                              title="Editar aporte"
-                              onClick={() => onEditarMovimiento(mov)}
-                            >
-                              <FaEdit />
-                            </BtnMini>
-                          </GrupoAccionesMini>
-                        )}
-                      </LadoMonto>
-                    </RenglonMovimiento>
-                  );
-                }
-
-                if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO) {
-                  return (
-                    <RenglonMovimiento key={mov.id} style={{ padding: "10px 12px" }}>
-                      <IconoMovimiento $bg="#fef3c7" $color="#b45309" style={{ width: "32px", height: "32px", fontSize: "13px" }}>
-                        <FaArrowDown />
-                      </IconoMovimiento>
-                      <InfoMovimiento>
-                        <TituloMovimiento style={{ fontSize: "13px" }}>
-                          Retiro del fondo
-                          <PillEstado $bg="#fef3c7" $color="#92400e">
-                            {nombresPorUid[mov.miembroUid] || "Integrante"}
-                          </PillEstado>
-                        </TituloMovimiento>
-                        <MetaMovimiento>
-                          <span>{fechaCortaLegible(mov.fechaISO)}</span>
-                          {mov.nota && <span>· {mov.nota}</span>}
-                        </MetaMovimiento>
-                      </InfoMovimiento>
-                      <LadoMonto>
-                        <MontoTexto $color="#b45309" style={{ fontSize: "14px" }}>
-                          -{formatoMoneda(mov.monto)}
-                        </MontoTexto>
-                        {onEditarMovimiento && (
-                          <GrupoAccionesMini>
-                            <BtnMini
-                              type="button"
-                              title="Editar retiro"
-                              onClick={() => onEditarMovimiento(mov)}
-                            >
-                              <FaEdit />
-                            </BtnMini>
-                          </GrupoAccionesMini>
-                        )}
-                      </LadoMonto>
-                    </RenglonMovimiento>
-                  );
-                }
-
-                return (
-                  <RenglonMovimiento key={mov.id} style={{ padding: "10px 12px" }}>
-                    <IconoMovimiento $bg="#ede9fe" $color="#533b8f" style={{ width: "32px", height: "32px", fontSize: "13px" }}>
-                      <FaReceipt />
-                    </IconoMovimiento>
-                    <InfoMovimiento>
-                      <TituloMovimiento style={{ fontSize: "13px" }}>
-                        <BadgeCategoria categoria={mov.categoria} size="sm" />
-                        <span>{mov.nota || "Gasto pagado con tarjeta personal"}</span>
-                        <PillEstado $bg="#ede9fe" $color="#533b8f">
-                          {nombresPorUid[mov.pagadoPorUid] || "Integrante"}
-                        </PillEstado>
-                      </TituloMovimiento>
-                      <MetaMovimiento>
-                        <span>{fechaCortaLegible(mov.fechaISO)}</span>
-                        <span>
-                          · {mov.cuentaPersonalNombre ? `Pagado con ${mov.cuentaPersonalNombre}` : "Pago personal"}
-                        </span>
-                      </MetaMovimiento>
-                    </InfoMovimiento>
-                    <LadoMonto>
-                      <MontoTexto $color="#533b8f" style={{ fontSize: "14px" }}>
-                        {formatoMoneda(mov.monto)}
-                      </MontoTexto>
-                    </LadoMonto>
-                  </RenglonMovimiento>
-                );
-              })}
-            </ListaItems>
+            <ListaRenglones style={{ maxHeight: "260px", overflowY: "auto" }}>
+              {detalleFiltrado.map((mov) => (
+                <RenglonPareja key={mov.id} mov={mov} nombresPorUid={nombresPorUid} onEditar={mov.tipo === TIPOS_MOVIMIENTO_PAREJA.GASTO ? undefined : onEditarMovimiento} />
+              ))}
+            </ListaRenglones>
           )}
         </div>
 

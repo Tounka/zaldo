@@ -1,5 +1,6 @@
 import styled, { keyframes } from "styled-components";
 import { SelectVisual } from "../../componentes/genericos/SelectVisual";
+import { BREAKPOINT_RIEL, MEDIA_MOVIL, MEDIA_RIEL } from "../../componentes/genericos/responsivoEstilos";
 
 const fadeUp = keyframes`
   from { opacity: 0; transform: translateY(14px); }
@@ -11,278 +12,264 @@ export const PaginaContenedor = styled.div`
   min-height: 80dvh;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   animation: ${fadeUp} 0.3s ease;
   padding-bottom: 48px;
-`;
-
-export const HeaderPrincipal = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
-`;
-
-export const TituloGrupo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`;
-
-export const Subtitulo = styled.p`
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: #5e5474;
-`;
-
-export const AccionesHeader = styled.div`
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
 `;
 
 export const ControlPeriodo = styled.div`
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(83, 59, 143, 0.16);
-  border-radius: 12px;
-  padding: 4px 6px;
-  box-shadow: 0 4px 12px rgba(31, 20, 56, 0.08);
-`;
-
-export const BtnIconoPeriodo = styled.button`
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 9px;
-  background: rgba(83, 59, 143, 0.08);
+  height: 38px;
+  padding: 0 3px;
+  border: 1px solid rgba(83, 59, 143, 0.18);
+  border-radius: 11px;
+  background: #ffffff;
   color: var(--colorMorado);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background 0.15s ease;
 
-  &:hover {
-    background: rgba(83, 59, 143, 0.16);
+  button {
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  button:hover { background: rgba(83, 59, 143, 0.08); }
+  button:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: -2px; }
+
+  span {
+    min-width: 116px;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
   }
 `;
 
-export const TextoPeriodo = styled.span`
-  min-width: 126px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 800;
-  color: #261b40;
-`;
+const FONDOS_BOTON = { verde: "var(--colorVerde)", rojo: "var(--colorRojo)" };
 
 export const BtnPrimario = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 12px;
-  background: ${({ $tono }) => {
-    if ($tono === "verde") return "linear-gradient(135deg, #006c67 0%, #059669 100%)";
-    if ($tono === "rojo") return "linear-gradient(135deg, #b91c1c 0%, #db2b39 100%)";
-    if ($tono === "dorado") return "linear-gradient(135deg, #92400e 0%, #b45309 100%)";
-    return "linear-gradient(135deg, #432d79 0%, #533b8f 100%)";
-  }};
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: ${({ $tono }) => FONDOS_BOTON[$tono] || "var(--colorMorado)"};
   color: #ffffff;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(45, 29, 82, 0.18);
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: filter 0.15s ease;
 
-  &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    opacity: 0.95;
-  }
-
-  &:disabled {
-    opacity: 0.65;
-    cursor: not-allowed;
-  }
+  svg { font-size: 12px; flex-shrink: 0; }
+  &:hover:not(:disabled) { filter: brightness(0.9); }
+  &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: 2px; }
+  &:disabled { opacity: 0.55; cursor: not-allowed; }
 `;
 
-export const BtnSecundario = styled.button`
+export const BtnSecundario = styled(BtnPrimario)`
+  border-color: ${({ $peligro }) => ($peligro ? "rgba(219, 43, 57, 0.35)" : "rgba(83, 59, 143, 0.22)")};
+  background: #ffffff;
+  color: ${({ $peligro }) => ($peligro ? "var(--colorRojo)" : "var(--colorMorado)")};
+
+  &:hover:not(:disabled) { filter: none; background: ${({ $peligro }) => ($peligro ? "#fdf1f2" : "#f5f2fc")}; }
+`;
+
+export const BtnTexto = styled.button`
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid rgba(83, 59, 143, 0.25);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.96);
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
   color: var(--colorMorado);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
 
-  &:hover:not(:disabled) {
-    background: #f5f2fc;
-    border-color: var(--colorMorado);
-  }
+  svg { font-size: 11px; }
+  &:hover { background: rgba(83, 59, 143, 0.08); }
+  &:focus-visible { outline: 2px solid var(--colorMorado); }
+`;
 
-  &:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
+/* En celular las acciones del encabezado bajan a su propio renglón. */
+export const AccionesPareja = styled.div`
+  display: flex;
+  gap: 8px;
+
+  ${MEDIA_MOVIL} {
+    width: calc(100vw - 24px);
+    > button { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; }
   }
 `;
 
-export const BannerAlerta = styled.div`
+/* Lo que requiere atención: un renglón por asunto, con su botón a la derecha. */
+export const ListaAvisos = styled.section`
+  border: 1px solid rgba(83, 59, 143, 0.16);
+  border-radius: 14px;
+  background: #ffffff;
+  overflow: hidden;
+`;
+
+export const Aviso = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: ${({ $tipo }) => {
-    if ($tipo === "aviso") return "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)";
-    if ($tipo === "exito") return "linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)";
-    return "linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)";
-  }};
-  border: 1px solid ${({ $tipo }) => {
-    if ($tipo === "aviso") return "#fcd34d";
-    if ($tipo === "exito") return "#6ee7b7";
-    return "#c4b5fd";
-  }};
-  color: #1f1635;
-  box-shadow: 0 6px 20px rgba(31, 20, 56, 0.08);
+  gap: 8px 14px;
+  padding: 11px 14px 11px 16px;
+  color: #211b38;
+
+  & + & { border-top: 1px solid rgba(83, 59, 143, 0.1); }
+
+  > div:first-child { flex: 1 1 210px; min-width: 0; }
+  strong { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+  small { color: #665b76; font-size: 12.5px; }
 `;
 
-export const BannerTexto = styled.div`
+export const AccionesAviso = styled.div`
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1 1 240px;
-
-  strong {
-    font-size: 14px;
-    font-weight: 800;
-    color: #241842;
-  }
-
-  span {
-    font-size: 12.5px;
-    color: #4b4162;
-  }
+  flex-wrap: wrap;
+  gap: 8px;
 `;
 
-export const BarraTabs = styled.div`
+export const BarraTabs = styled.nav`
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   scrollbar-width: none;
-  background: rgba(83, 59, 143, 0.08);
-  padding: 6px;
-  border-radius: 14px;
-  border: 1px solid rgba(83, 59, 143, 0.16);
+
+  &::-webkit-scrollbar { display: none; }
+
+  ${MEDIA_MOVIL} {
+    margin: 0 -12px;
+    padding: 0 12px;
+  }
 `;
 
 export const TabBtn = styled.button`
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   min-height: 38px;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 7px;
   padding: 0 14px;
-  border: none;
-  border-radius: 10px;
-  background: ${({ $activo }) => (
-    $activo
-      ? "linear-gradient(135deg, #432d79 0%, #533b8f 100%)"
-      : "rgba(255, 255, 255, 0.78)"
-  )};
+  border: 1px solid ${({ $activo }) => ($activo ? "var(--colorMorado)" : "rgba(83, 59, 143, 0.2)")};
+  border-radius: 999px;
+  background: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#ffffff")};
   color: ${({ $activo }) => ($activo ? "#ffffff" : "#433463")};
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
-  box-shadow: ${({ $activo }) => (
-    $activo
-      ? "0 6px 14px rgba(67, 45, 121, 0.24)"
-      : "0 1px 2px rgba(31, 20, 56, 0.05)"
-  )};
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 
-  &:hover {
-    background: ${({ $activo }) => (
-      $activo
-        ? "linear-gradient(135deg, #432d79 0%, #533b8f 100%)"
-        : "#ffffff"
-    )};
-    color: ${({ $activo }) => ($activo ? "#ffffff" : "var(--colorMorado)")};
+  svg { font-size: 12px; }
+  b { font-weight: 800; opacity: 0.75; }
+  &:hover { background: ${({ $activo }) => ($activo ? "var(--colorMorado)" : "#f2effd")}; }
+  &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: -3px; }
+
+  ${MEDIA_MOVIL} { min-height: 40px; }
+`;
+
+export const TarjetasResumen = styled.section`
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+
+  ${MEDIA_MOVIL} {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
   }
 `;
 
-export const TarjetaPanel = styled.section`
-  background: #ffffff;
-  border-radius: 18px;
-  padding: 20px;
-  border: 1px solid rgba(83, 59, 143, 0.12);
-  box-shadow: 0 10px 28px rgba(25, 16, 48, 0.08);
+export const BotonTarjeta = styled.button`
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 15px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover { box-shadow: 0 0 0 2px rgba(83, 59, 143, 0.28); }
+  &:focus-visible { outline: 2px solid var(--colorMorado); outline-offset: 2px; }
+
+  @media (max-width: 800px) { border-radius: 9px; }
+`;
+
+export const Columnas = styled.div`
+  display: grid;
+
+  /* Apiladas, los saldos de cada quien van antes que las cuentas. */
+  @media (max-width: ${BREAKPOINT_RIEL - 1}px) { > section { order: ${({ $enOrden }) => ($enOrden ? 0 : -1)}; } }
+
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+
+  ${MEDIA_RIEL} { grid-template-columns: minmax(0, 1fr) clamp(290px, 25vw, 360px); }
+`;
+
+export const Columna = styled.div`
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
+`;
 
-  @media (max-width: 600px) {
-    padding: 15px;
-  }
+export const TarjetaPanel = styled.section`
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid rgba(83, 59, 143, 0.14);
+  border-radius: 14px;
+  background: #ffffff;
+
+  ${MEDIA_MOVIL} { padding: 12px 14px; }
 `;
 
 export const PanelHeader = styled.div`
+  min-height: 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px 12px;
 
-  h3 {
+  h2 {
     margin: 0;
-    font-size: 16px;
-    font-weight: 850;
-    color: #241842;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+    color: var(--colorMorado);
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.25;
   }
 `;
 
-export const FilaDeuda = styled.div`
-  flex: 1 1 220px;
-  min-width: 0;
+export const AccionesPanel = styled.div`
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 2px 12px;
-  color: #4b3a12;
-  font-size: 14px;
-
-  b {
-    color: #7a4c05;
-    font-size: 21px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
+  gap: 8px;
 `;
 
 export const GridDosColumnas = styled.div`
@@ -296,13 +283,14 @@ export const GridDosColumnas = styled.div`
 `;
 
 export const TarjetaMiembro = styled.div`
-  border-radius: 14px;
-  padding: 16px;
-  background: ${({ $propio }) => ($propio ? "#faf8ff" : "#f8fafc")};
-  border: 1px solid ${({ $propio }) => ($propio ? "rgba(83, 59, 143, 0.28)" : "rgba(15, 23, 42, 0.1)")};
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(83, 59, 143, 0.16);
+  border-radius: 12px;
+  background: #ffffff;
 `;
 
 export const FilaMetrica = styled.div`
@@ -339,119 +327,192 @@ export const BarraProgresoFill = styled.div`
   transition: width 0.3s ease;
 `;
 
-export const ListaItems = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+export const ListaRenglones = styled.ul`
+  margin: 0;
+  padding: 0;
+  list-style: none;
 `;
 
-export const RenglonMovimiento = styled.div`
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+export const RenglonMovimiento = styled.li`
+  display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: #fcfbff;
-  border: 1px solid rgba(83, 59, 143, 0.12);
+  padding: 9px 0;
 
-  @media (max-width: 620px) {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+  & + & { border-top: 1px solid rgba(83, 59, 143, 0.1); }
+
+  > strong {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ${MEDIA_MOVIL} {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 10px;
+
+    > :first-child, > :nth-child(2) { grid-row: 1 / span 2; }
+    > strong { grid-column: 3; text-align: right; }
+    > :last-child:not(strong) { grid-column: 3; justify-self: end; }
   }
 `;
 
-export const IconoMovimiento = styled.div`
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
+export const IconoMovimiento = styled.span`
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: ${({ $bg }) => $bg || "rgba(83, 59, 143, 0.1)"};
-  color: ${({ $color }) => $color || "var(--colorMorado)"};
-  font-size: 15px;
-  flex-shrink: 0;
+  border: 1px solid rgba(83, 59, 143, 0.16);
+  border-radius: 10px;
+  background: #f6f4fb;
+  color: var(--colorMorado);
+  font-size: 14px;
+  overflow: hidden;
+
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
 `;
 
 export const InfoMovimiento = styled.div`
+  flex: 1 1 auto;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-`;
 
-export const TituloMovimiento = styled.div`
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #1f1635;
+  b {
+    display: block;
+    color: #211b38;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const MetaMovimiento = styled.div`
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 11.5px;
   color: #6b6182;
-`;
-
-export const LadoMonto = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-
-  @media (max-width: 620px) {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-`;
-
-export const MontoTexto = styled.span`
-  font-size: 15px;
-  font-weight: 900;
-  color: ${({ $color }) => $color || "#1f1635"};
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 `;
 
 export const PillEstado = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 800;
-  background: ${({ $bg }) => $bg || "#ede9fe"};
-  color: ${({ $color }) => $color || "#533b8f"};
-  border: 1px solid ${({ $border }) => $border || "transparent"};
+  flex-shrink: 0;
+  color: ${({ $color }) => $color || "#665b76"};
+  font-size: 12.5px;
+  font-weight: 700;
 `;
 
 export const GrupoAccionesMini = styled.div`
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 `;
 
 export const BtnMini = styled.button`
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid rgba(83, 59, 143, 0.18);
-  background: #ffffff;
-  color: ${({ $danger }) => ($danger ? "#db2b39" : "#533b8f")};
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: ${({ $danger }) => ($danger ? "var(--colorRojo)" : "var(--colorMorado)")};
+  font-size: 13px;
   cursor: pointer;
 
-  &:hover {
-    background: ${({ $danger }) => ($danger ? "#fef2f2" : "#f5f3ff")};
+  &:hover { background: ${({ $danger }) => ($danger ? "#fdf1f2" : "#f2effd")}; }
+  &:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+`;
+
+/* Barras de cuenta: las mismas de Inicio (nombre a la izquierda, monto en flecha). */
+export const FilaCuenta = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 6px;
+
+  > small { grid-column: 1 / -1; padding: 0 2px; color: #6b6182; font-size: 12.5px; }
+`;
+
+export const BarraCuenta = styled.div`
+  height: 42px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(112px, 1fr);
+  gap: 8px;
+
+  button {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 4px;
+    background: ${({ $color }) => $color};
+    color: #ffffff;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: filter 0.15s ease;
   }
+
+  button:hover { filter: brightness(1.1); }
+  button:focus-visible { outline: 2px solid #ffffff; outline-offset: -4px; }
+
+  b { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+  span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+
+  button:last-child {
+    justify-content: center;
+    padding: 0 8px 0 20px;
+    clip-path: polygon(0 0, 15px 50%, 0 100%, 100% 100%, 100% 0);
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  ${MEDIA_MOVIL} {
+    grid-template-columns: minmax(0, 1.2fr) minmax(104px, 1fr);
+    b, button:last-child { font-size: 13.5px; }
+    span { display: none; }
+  }
+`;
+
+export const Cuadre = styled.p`
+  margin: 0;
+  padding-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  border-top: 1px solid rgba(83, 59, 143, 0.12);
+  color: #665b76;
+  font-size: 13px;
+
+  strong { color: ${({ $color }) => $color || "#211b38"}; font-variant-numeric: tabular-nums; }
+`;
+
+export const PersonaFondo = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(83, 59, 143, 0.12);
+
+  > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: #211b38;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  strong { font-weight: 800; font-variant-numeric: tabular-nums; }
+  small { color: #665b76; font-size: 12.5px; }
 `;
 
 export const CampoGrupo = styled.label`
@@ -491,8 +552,8 @@ export const SelectCampo = SelectVisual;
 export const CajaResumenModal = styled.div`
   border-radius: 12px;
   padding: 12px 14px;
-  background: #f6f3fd;
-  border: 1px solid rgba(83, 59, 143, 0.18);
+  background: #f6f4fb;
+  border: 1px solid rgba(83, 59, 143, 0.14);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -522,7 +583,7 @@ export const CodigoChip = styled.button`
   color: var(--colorMorado);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 15px;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: 0.14em;
   cursor: pointer;
 
@@ -539,26 +600,51 @@ export const TablaSimple = styled.div`
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
   }
 
-  th {
-    text-align: left;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #6b6182;
-    padding: 8px 10px;
-    border-bottom: 1px solid #e9e4f5;
+  th, td {
+    padding: 9px 8px;
+    border-bottom: 1px solid rgba(83, 59, 143, 0.1);
+    color: #211b38;
+    text-align: right;
+    white-space: nowrap;
   }
 
-  td {
-    padding: 10px;
-    border-bottom: 1px solid #f2effa;
-    color: #241842;
+  th { color: #665b76; font-size: 12.5px; font-weight: 600; }
+  tbody th { color: #4b4162; font-weight: 500; white-space: normal; }
+  th:first-child, td:first-child { padding-left: 0; text-align: left; }
+  th:last-child, td:last-child { padding-right: 0; }
+  tbody tr:last-child > * { border-bottom: none; }
+  .total > * { font-weight: 800; }
+  small { display: block; color: #665b76; font-size: 12px; }
+`;
+
+export const CorteItem = styled.article`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+
+  & + & { border-top: 1px solid rgba(83, 59, 143, 0.12); }
+  h3 { margin: 0; color: #211b38; font-size: 15px; font-weight: 700; }
+  > small, header small { color: #665b76; font-size: 12.5px; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
   }
 
-  tr:last-child td {
-    border-bottom: none;
+  summary {
+    width: fit-content;
+    padding: 4px 0;
+    color: var(--colorMorado);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
   }
 `;
 
@@ -797,287 +883,9 @@ export const PuntoColor = styled.span`
 `;
 
 export const MontoAporteDestacado = styled.div`
-  font-size: 26px;
-  font-weight: 900;
+  font-size: 22px;
+  font-weight: 800;
   letter-spacing: -0.025em;
   color: ${({ $color }) => $color || "#1f1635"};
   line-height: 1.1;
-`;
-
-/* ── Nuevo concepto Hero + Cuentas compartidas ── */
-
-export const HeroParejaCard = styled.section`
-  position: relative;
-  overflow: hidden;
-  border-radius: 22px;
-  padding: 18px 20px;
-  background:
-    radial-gradient(circle at 88% 12%, rgba(180, 148, 241, 0.28) 0%, rgba(180, 148, 241, 0) 46%),
-    radial-gradient(circle at 10% 95%, rgba(0, 180, 160, 0.22) 0%, rgba(0, 180, 160, 0) 45%),
-    linear-gradient(135deg, #27184b 0%, #432d79 52%, #533b8f 100%);
-  color: #ffffff;
-  box-shadow: 0 18px 40px rgba(34, 21, 68, 0.24);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-
-  @media (max-width: 640px) {
-    padding: 16px 14px;
-    border-radius: 18px;
-  }
-`;
-
-export const HeroTopRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-`;
-
-export const HeroTituloGrupo = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-
-  h2 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 900;
-    letter-spacing: -0.02em;
-    color: #ffffff;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-`;
-
-export const HeroMainGrid = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
-  gap: 18px;
-  align-items: stretch;
-
-  @media (max-width: 860px) {
-    grid-template-columns: 1fr;
-  }
-`;
-
-export const HeroBalanceBloque = styled.div`
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-`;
-
-export const HeroEtiqueta = styled.span`
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.82);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-`;
-
-export const HeroMontoGrande = styled.div`
-  font-size: clamp(28px, 3.4vw, 36px);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  color: #ffffff;
-`;
-
-export const HeroPillsFila = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-`;
-
-export const HeroPill = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  background: ${({ $bg }) => $bg || "rgba(255, 255, 255, 0.14)"};
-  color: ${({ $color }) => $color || "#ffffff"};
-  border: 1px solid ${({ $border }) => $border || "rgba(255, 255, 255, 0.18)"};
-  backdrop-filter: blur(4px);
-`;
-
-export const HeroMiembrosBox = styled.div`
-  border-radius: 16px;
-  padding: 14px 16px;
-  background: rgba(255, 255, 255, 0.11);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(6px);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-`;
-
-export const HeroAccionesBar = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 2px;
-`;
-
-export const HeroAccionBtn = styled.button`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 11px;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 0.14s ease, background 0.15s ease, opacity 0.15s ease;
-  border: 1px solid ${({ $variante }) => {
-    if ($variante === "primario") return "transparent";
-    if ($variante === "verde") return "rgba(110, 231, 183, 0.4)";
-    return "rgba(255, 255, 255, 0.28)";
-  }};
-  background: ${({ $variante }) => {
-    if ($variante === "primario") return "#ffffff";
-    if ($variante === "verde") return "rgba(16, 185, 129, 0.24)";
-    return "rgba(255, 255, 255, 0.14)";
-  }};
-  color: ${({ $variante }) => ($variante === "primario" ? "#372469" : "#ffffff")};
-
-  &:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: ${({ $variante }) => {
-      if ($variante === "primario") return "#f5f2ff";
-      if ($variante === "verde") return "rgba(16, 185, 129, 0.36)";
-      return "rgba(255, 255, 255, 0.22)";
-    }};
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-`;
-
-export const GridCuentasPareja = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
-  gap: 14px;
-`;
-
-export const CardCuentaPareja = styled.article`
-  position: relative;
-  border-radius: 16px;
-  padding: 16px;
-  background: #ffffff;
-  border: 1px solid rgba(83, 59, 143, 0.14);
-  border-top: 4px solid ${({ $color }) => $color || "#533b8f"};
-  box-shadow: 0 8px 22px rgba(31, 20, 56, 0.06);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
-
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 12px 28px rgba(31, 20, 56, 0.11);
-  }
-`;
-
-export const CuentaCardTop = styled.div`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-`;
-
-export const CuentaIconoBadge = styled.div`
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  background: ${({ $color }) => `${$color || "#533b8f"}18`};
-  color: ${({ $color }) => $color || "#533b8f"};
-  font-size: 16px;
-  flex-shrink: 0;
-`;
-
-export const CuentaSaldoTexto = styled.div`
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-  color: ${({ $negativo }) => ($negativo ? "#db2b39" : "#1f1635")};
-  line-height: 1.1;
-`;
-
-export const CuentaAccionesFila = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid #f2effa;
-`;
-
-export const BtnCuentaAccion = styled.button`
-  flex: 1 1 auto;
-  min-height: 32px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid ${({ $tono }) => ($tono === "primario" ? "rgba(83, 59, 143, 0.28)" : "rgba(15, 23, 42, 0.12)")};
-  background: ${({ $tono }) => ($tono === "primario" ? "#f5f2fc" : "#f8fafc")};
-  color: ${({ $tono }) => ($tono === "primario" ? "#432d79" : "#334155")};
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-
-  &:hover {
-    background: ${({ $tono }) => ($tono === "primario" ? "#ede9fe" : "#f1f5f9")};
-    border-color: var(--colorMorado);
-  }
-`;
-
-export const BarraDistribucionTrack = styled.div`
-  width: 100%;
-  height: 12px;
-  border-radius: 999px;
-  background: #ece8f6;
-  overflow: hidden;
-  display: flex;
-  gap: 2px;
-`;
-
-export const LeyendaDistribucion = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  font-size: 12px;
-  color: #473d61;
-`;
-
-export const ItemLeyendaDistribucion = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
 `;

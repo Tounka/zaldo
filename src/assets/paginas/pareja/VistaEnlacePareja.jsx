@@ -1,7 +1,6 @@
 import { EncabezadoPagina } from "../../componentes/genericos/encabezadoPagina";
 import { AyudaCorta } from "../../componentes/genericos/ayudaCorta";
 import { useEffect, useState } from "react";
-import { FaCheck, FaKey, FaLink, FaTimes, FaUserPlus } from "react-icons/fa";
 import Swal from "sweetalert2";
 import { SearchableCollaboratorSelect } from "../prestamos/selectorColaboradores";
 import { obtenerUsuarios } from "../../funciones/firebase/usuario";
@@ -14,14 +13,15 @@ import {
 import { REGLAS_REPARTO } from "../../funciones/parejaCalculos";
 import { useFormatoMoneda } from "../../funciones/utils/moneda";
 import {
-  BannerAlerta,
-  BannerTexto,
+  AccionesAviso,
+  Aviso,
   BtnPrimario,
   BtnSecundario,
   CajaResumenModal,
   CampoGrupo,
   GridDosColumnas,
   InputCampo,
+  ListaAvisos,
   PanelHeader,
   SelectCampo,
   TarjetaPanel,
@@ -180,39 +180,29 @@ export const VistaEnlacePareja = ({
   return (
     <>
       <EncabezadoPagina
-        titulo="Gastos en pareja"
+        titulo="Pareja"
         junto={<AyudaCorta>Enlaza dos cuentas de Zaldo para juntar dinero en un fondo, registrar gastos entre los dos, ver cuánto le toca a cada quien y pasar su parte a sus tarjetas al cerrar el mes.</AyudaCorta>}
       />
 
-      {invitaciones.length > 0 && invitaciones.map((inv) => {
-        const creadorPerfil = inv.perfiles?.[inv.creadoPor];
-        return (
-          <BannerAlerta key={inv.id} $tipo="exito">
-            <BannerTexto>
-              <strong>Tienes una invitación a "{inv.nombre}"</strong>
-              <span>
-                {creadorPerfil?.nombre || "Tu pareja"} quiere enlazar su cuenta contigo para compartir gastos y conciliación mensual.
-              </span>
-            </BannerTexto>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <BtnPrimario type="button" $tono="verde" onClick={() => handleAceptarInvitacion(inv)}>
-                <FaCheck /> Aceptar enlace
-              </BtnPrimario>
-              <BtnSecundario type="button" onClick={() => handleRechazarInvitacion(inv)}>
-                <FaTimes /> Rechazar
-              </BtnSecundario>
-            </div>
-          </BannerAlerta>
-        );
-      })}
+      {invitaciones.length > 0 && (
+        <ListaAvisos>
+          {invitaciones.map((inv) => (
+            <Aviso key={inv.id}>
+              <div>
+                <strong>{inv.perfiles?.[inv.creadoPor]?.nombre || "Tu pareja"} te invitó a &quot;{inv.nombre}&quot;</strong>
+              </div>
+              <AccionesAviso>
+                <BtnSecundario type="button" onClick={() => handleRechazarInvitacion(inv)}>Rechazar</BtnSecundario>
+                <BtnPrimario type="button" onClick={() => handleAceptarInvitacion(inv)}>Aceptar</BtnPrimario>
+              </AccionesAviso>
+            </Aviso>
+          ))}
+        </ListaAvisos>
+      )}
 
       <GridDosColumnas>
         <TarjetaPanel as="form" onSubmit={handleCrearEspacio}>
-          <PanelHeader>
-            <div>
-              <h3><FaUserPlus color="var(--colorMorado)" /> Crear espacio compartido</h3>
-            </div>
-          </PanelHeader>
+          <PanelHeader><h2>Crear espacio</h2></PanelHeader>
 
           <CampoGrupo>
             <span>Nombre del espacio</span>
@@ -261,8 +251,8 @@ export const VistaEnlacePareja = ({
           <CampoGrupo>
             <span>Reparto por defecto de gastos</span>
             <SelectCampo value={reglaReparto} onChange={(e) => setReglaReparto(e.target.value)}>
-              <option value={REGLAS_REPARTO.EQUITATIVO}>50% / 50% (Partes iguales, ej. $400 → $200 y $200)</option>
-              <option value={REGLAS_REPARTO.PROPORCIONAL}>Proporcional al aporte (según el 50% del salario de cada uno)</option>
+              <option value={REGLAS_REPARTO.EQUITATIVO}>Partes iguales (50/50)</option>
+              <option value={REGLAS_REPARTO.PROPORCIONAL}>Proporcional a lo que aporta cada quien</option>
             </SelectCampo>
           </CampoGrupo>
 
@@ -278,16 +268,12 @@ export const VistaEnlacePareja = ({
           </CampoGrupo>
 
           <BtnPrimario type="submit" disabled={creando}>
-            <FaLink /> {creando ? "Creando espacio..." : "Crear y generar enlace"}
+            {creando ? "Creando espacio..." : "Crear espacio"}
           </BtnPrimario>
         </TarjetaPanel>
 
         <TarjetaPanel as="form" onSubmit={handleUnirsePorCodigo}>
-          <PanelHeader>
-            <div>
-              <h3><FaKey color="var(--colorMorado)" /> Unirme con código de invitación</h3>
-            </div>
-          </PanelHeader>
+          <PanelHeader><h2>Tengo un código</h2></PanelHeader>
 
           <CampoGrupo>
             <span>Código de invitación</span>
@@ -336,8 +322,8 @@ export const VistaEnlacePareja = ({
           )}
 
           <div style={{ marginTop: "auto" }}>
-            <BtnPrimario type="submit" $tono="verde" disabled={uniendose} style={{ width: "100%" }}>
-              <FaLink /> {uniendose ? "Enlazando..." : "Enlazar mi cuenta"}
+            <BtnPrimario type="submit" disabled={uniendose} style={{ width: "100%" }}>
+              {uniendose ? "Enlazando..." : "Enlazar mi cuenta"}
             </BtnPrimario>
           </div>
         </TarjetaPanel>

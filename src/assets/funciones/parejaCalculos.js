@@ -496,11 +496,15 @@ export const obtenerRepartoEfectivo = (gasto, miembros = []) => {
  *   gastos del mes, desglose por categoría por persona)
  * - Conciliación exacta: cuánto del saldo del fondo le pertenece a cada uno +
  *   deudas directas por gastos pagados con tarjeta personal.
+ *
+ * Con `saldosAlDia` el fondo y lo pendiente incluyen también los meses
+ * posteriores a `periodo`: así un mes pasado no vuelve a ofrecer un reembolso ya pagado.
  */
 export const calcularConciliacionPareja = ({
   pareja = {},
   movimientos = [],
   periodo = null,
+  saldosAlDia = false,
 }) => {
   const miembros = obtenerMiembrosNormalizados(pareja);
   const proporciones = calcularProporcionesAporte(miembros);
@@ -509,7 +513,7 @@ export const calcularConciliacionPareja = ({
   // Para el saldo del fondo común, se consideran todos los movimientos históricos
   // (o hasta el periodo elegido inclusive si se pasa un periodo) para saber
   // exactamente cuánto dinero real hay en la cuenta compartida.
-  const movsHastaPeriodo = periodo
+  const movsHastaPeriodo = periodo && !saldosAlDia
     ? listaMovs.filter((m) => (m.periodo || extraerPeriodoDeFechaISO(m.fechaISO)) <= periodo)
     : listaMovs;
 
@@ -768,21 +772,22 @@ export const calcularConciliacionPareja = ({
       // de la participación real de cada miembro en el fondo, y quien pagó con su
       // tarjeta personal tiene derecho a retirar el 100% de ese monto del fondo.
       // Invariante: Σ (saldoEnFondo + porRetirarDelFondo) === fondo.saldoTotal
+      const pendiente = redondearCentavos(
+        r.pagadoPersonalAcumulado
+        - r.reembolsosRecibidosAcumulado
+        - r.liquidacionesRecibidas,
+      );
+      // Lo recibido de más sale de su propia parte del fondo, como un retiro.
+      const recibidoDeMas = Math.max(0, -pendiente);
       r.saldoEnFondo = redondearCentavos(
         r.aportadoAcumulado
         - r.consumoFondoAcumulado
         - r.consumoPersonalAcumulado
         - r.retirosFondoAcumulado
-        + r.liquidacionesEnviadas,
+        + r.liquidacionesEnviadas
+        - recibidoDeMas,
       );
-      r.porRetirarDelFondo = Math.max(
-        0,
-        redondearCentavos(
-          r.pagadoPersonalAcumulado
-          - r.reembolsosRecibidosAcumulado
-          - r.liquidacionesRecibidas,
-        ),
-      );
+      r.porRetirarDelFondo = Math.max(0, pendiente);
       r.saldoConReembolsoEnFondo = redondearCentavos(r.saldoEnFondo + r.porRetirarDelFondo);
       r.posicionNetaTotal = r.saldoConReembolsoEnFondo;
     } else {
@@ -920,6 +925,12 @@ export const construirResumenCorte = ({
     movimientos,
     periodo: periodoFinal,
   });
+  const conciliacionHoy = calcularConciliacionPareja({
+    pareja,
+    movimientos,
+    periodo: periodoFinal,
+    saldosAlDia: true,
+  });
 
   const mapaCategorias = new Map();
   let totalGastos = 0;
@@ -1032,8 +1043,8 @@ export const construirResumenCorte = ({
   const reembolsosSugeridos = miembros
     .map((m) => {
       const pagadoEnCorte = pagadoPersonalPorMiembro[m.uid] || 0;
-      const pendienteFondo = conciliacionPeriodo.usaFondoCompartido
-        ? (conciliacionPeriodo.resumenPorMiembro[m.uid]?.porRetirarDelFondo || 0)
+      const pendienteFondo = conciliacionHoy.usaFondoCompartido
+        ? (conciliacionHoy.resumenPorMiembro[m.uid]?.porRetirarDelFondo || 0)
         : pagadoEnCorte;
       const montoPendiente = redondearCentavos(Math.min(pagadoEnCorte, pendienteFondo));
       return {
@@ -1136,7 +1147,7 @@ export const construirMovimientosDevengo = ({
 /**
  * Construye el resumen detallado de cuánto va aportando cada integrante en un
  * periodo (mes) determinado:
- * - Aportes y retiros del fondo común vs. meta mensual individual y global
+ * - Aportes, retiros y reembolsos del fondo común vs. meta mensual individual y global
  * - Gastos compartidos pagados directamente de cuenta/tarjeta personal
  * - Liquidaciones enviadas/recibidas en el mes
  * - Total desembolsado en el mes por cada persona y porcentajes de participación
@@ -1174,6 +1185,7 @@ export const construirResumenAportesMes = ({
   );
 
   const aportesDetalle = [];
+  const reembolsosDetalle = [];
   const pagosPersonalesDetalle = [];
 
   movsDelPeriodo.forEach((mov) => {
@@ -1193,6 +1205,11 @@ export const construirResumenAportesMes = ({
         contadoresPorUid[mov.miembroUid].cantidadRetiros += 1;
       }
       aportesDetalle.push({ ...mov, monto });
+      return;
+    }
+
+    if (mov.tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO) {
+      reembolsosDetalle.push({ ...mov, monto });
       return;
     }
 
@@ -1224,13 +1241,15 @@ export const construirResumenAportesMes = ({
 
   const ordenarDesc = (a, b) => String(b.fechaISO || "").localeCompare(String(a.fechaISO || ""));
   aportesDetalle.sort(ordenarDesc);
+  reembolsosDetalle.sort(ordenarDesc);
   pagosPersonalesDetalle.sort(ordenarDesc);
 
   const totalAportesFondo = conciliacion.periodoResumen.totalAportes;
   const totalRetirosFondo = conciliacion.periodoResumen.totalRetiros;
   const totalAportesNetosFondo = redondearCentavos(totalAportesFondo - totalRetirosFondo);
   const totalPagadoPersonal = conciliacion.periodoResumen.totalGastosPersonal;
-  const totalDesembolsadoMes = redondearCentavos(totalAportesNetosFondo + totalPagadoPersonal);
+  const totalReembolsos = conciliacion.periodoResumen.totalReembolsos;
+  const totalDesembolsadoMes = redondearCentavos(totalAportesNetosFondo + totalPagadoPersonal - totalReembolsos);
   const metaMensualTotal = conciliacion.periodoResumen.metaAportesMensual;
   const faltanteGlobal = Math.max(0, redondearCentavos(metaMensualTotal - totalAportesFondo));
   const porcentajeMetaGlobal = metaMensualTotal > 0
@@ -1244,10 +1263,11 @@ export const construirResumenAportesMes = ({
     const retirosFondo = r.retirosEnPeriodo || 0;
     const aporteNetoFondo = redondearCentavos(aportadoFondo - retirosFondo);
     const pagadoPersonal = r.pagadoPersonalEnPeriodo || 0;
+    const reembolsado = r.reembolsosEnPeriodo || 0;
     const liquidacionesEnviadasMes = c.liquidacionesEnviadasMes || 0;
     const liquidacionesRecibidasMes = c.liquidacionesRecibidasMes || 0;
     const totalDesembolsado = redondearCentavos(
-      aporteNetoFondo + pagadoPersonal + liquidacionesEnviadasMes - liquidacionesRecibidasMes,
+      aporteNetoFondo + pagadoPersonal - reembolsado + liquidacionesEnviadasMes - liquidacionesRecibidasMes,
     );
     const consumoMes = r.consumoEnPeriodo || 0;
     const porcentajeMeta = m.aporteEsperado > 0
@@ -1271,6 +1291,7 @@ export const construirResumenAportesMes = ({
       excedenteMeta: r.excedenteAporteMes || 0,
       porcentajeMeta,
       pagadoPersonal,
+      reembolsado,
       cantidadPagosPersonal: c.cantidadPagosPersonal || 0,
       liquidacionesEnviadasMes,
       liquidacionesRecibidasMes,
@@ -1302,12 +1323,14 @@ export const construirResumenAportesMes = ({
     totalRetirosFondo,
     totalAportesNetosFondo,
     totalPagadoPersonal,
+    totalReembolsos,
     totalDesembolsadoMes,
     metaMensualTotal,
     faltanteGlobal,
     porcentajeMetaGlobal,
     porMiembro,
     aportesDetalle,
+    reembolsosDetalle,
     pagosPersonalesDetalle,
   };
 };

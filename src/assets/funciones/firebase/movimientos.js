@@ -82,9 +82,12 @@ const _sumar = (actual, delta) => (
  * @param movimientos  Sin `movId` ni `efectos`; se calculan en orden sobre `cuentas`.
  * @param cuentas      { id: cuenta } con las cuentas que participan.
  * @param afectarSaldo false para dejar solo el registro en el historial.
+ * @param agregarAlLote (lote, movimientos) => escrituras extra que deben entrar junto con estas.
  * @returns {{ movimientos, cambiosPorCuenta }}
  */
-export const guardarMovimientos = async ({ uid, movimientos, cuentas = {}, afectarSaldo = true }) => {
+export const guardarMovimientos = async ({
+  uid, movimientos, cuentas = {}, afectarSaldo = true, agregarAlLote = null,
+}) => {
   const lote = writeBatch(db);
   let saldos = cuentas;
   const totales = {};
@@ -125,6 +128,7 @@ export const guardarMovimientos = async ({ uid, movimientos, cuentas = {}, afect
     });
   });
 
+  await agregarAlLote?.(lote, guardados);
   await _confirmar(lote.commit());
   return { movimientos: guardados, cambiosPorCuenta };
 };
@@ -161,19 +165,6 @@ export const construirTransferencia = ({ cuentaOrigen, cuentaDestino, monto, not
   tipoOperacion: cuentaDestino.tipoDeCuenta === "credito" ? "pago_tarjeta" : "transferencia",
   esPersonal: false,
 });
-
-/* Registro en el historial que no mueve saldo (p. ej. un devengo ya descontado). */
-export const agregarMovimiento = async (values, uid) => {
-  try {
-    const { movimientos: [movimiento] } = await guardarMovimientos({
-      uid, movimientos: [construirMovimiento(values)], afectarSaldo: false,
-    });
-    return movimiento;
-  } catch (error) {
-    avisarError("Error al agregar movimiento, trate de nuevo.", error);
-    return null;
-  }
-};
 
 // Los documentos anteriores al cambio no siempre traen `esTransferencia`,
 // pero sí la cuenta de destino o la categoría. Mantener esta inferencia aquí

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { FaCheckCircle, FaCreditCard } from "react-icons/fa";
 import Swal from "sweetalert2";
 import {
@@ -24,6 +24,7 @@ import {
   InputCampo,
   SelectCampo,
 } from "../estilos";
+import { useAlAbrir } from "../useAlAbrir";
 
 const etiquetasCategoriasMap = Object.fromEntries(
   Object.entries(CONFIG_CATEGORIAS).map(([clave, cfg]) => [clave, cfg.label]),
@@ -48,8 +49,7 @@ export const ModalDevengarCorte = ({
   const yaRegistradoEnZaldo = Number(corte?.yaRegistradoPersonalPorMiembro?.[miUid] || 0);
   const totalADevengar = Number(corte?.totalPorMiembro?.[miUid] || 0);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  useAlAbrir(isOpen && corte?.id, () => {
     const preferida = cuentasUsuario.find((c) => c.id === cuentaPreferidaId)
       || cuentasUsuario.find((c) => c.preferida)
       || cuentasUsuario[0]
@@ -60,7 +60,7 @@ export const ModalDevengarCorte = ({
     // no descontamos saldo otra vez por defecto para evitar cobros dobles.
     setAfectarSaldo(yaRegistradoEnZaldo < totalADevengar || yaRegistradoEnZaldo === 0);
     setFechaISO(fechaLocalISO());
-  }, [isOpen, cuentasUsuario, cuentaPreferidaId, yaRegistradoEnZaldo, totalADevengar]);
+  });
 
   const movimientosPreview = useMemo(() => (
     construirMovimientosDevengo({

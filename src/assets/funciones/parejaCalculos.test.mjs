@@ -870,3 +870,57 @@ test("precorte filtra gastos hasta una fecha, usa etiqueta personalizada y calcu
   });
   assert.deepEqual(precorteTrasRetiroParcial.reembolsosSugeridos, [{ uid: "ana", nombre: "Ana", monto: 200 }]);
 });
+
+const movimientosConReembolsoPosterior = () => [
+  { id: "a1", tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE, fechaISO: "2026-11-02", miembroUid: "ana", monto: 1000 },
+  { id: "a2", tipo: TIPOS_MOVIMIENTO_PAREJA.APORTE, fechaISO: "2026-11-02", miembroUid: "luis", monto: 1000 },
+  {
+    id: "g1", tipo: TIPOS_MOVIMIENTO_PAREJA.GASTO, fechaISO: "2026-11-20", categoria: "comida", monto: 400,
+    origenPago: ORIGENES_PAGO_PAREJA.PERSONAL, pagadoPorUid: "ana", tipoReparto: REGLAS_REPARTO.EQUITATIVO,
+  },
+  { id: "r1", tipo: TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO, fechaISO: "2026-12-03", miembroUid: "ana", monto: 400 },
+];
+
+const sumaDePartes = (conciliacion) => redondearCentavos(
+  Object.values(conciliacion.resumenPorMiembro).reduce((suma, r) => suma + r.saldoConReembolsoEnFondo, 0),
+);
+
+test("un mes pasado no vuelve a ofrecer un reembolso pagado después", () => {
+  const pareja = crearParejaEjemplo();
+  const movimientos = movimientosConReembolsoPosterior();
+  const conc = calcularConciliacionPareja({ pareja, movimientos, periodo: "2026-11", saldosAlDia: true });
+  assert.deepEqual(conc.reembolsosPendientesFondo, []);
+  assert.equal(conc.fondo.saldoTotal, 1600);
+  assert.equal(conc.periodoResumen.totalGastos, 400);
+  assert.equal(conc.periodoResumen.totalReembolsos, 0);
+  assert.equal(sumaDePartes(conc), 1600);
+  assert.deepEqual(construirResumenCorte({ pareja, movimientos, periodo: "2026-11" }).reembolsosSugeridos, []);
+});
+
+test("reembolsar de más o liquidar sin pendientes conserva la suma del fondo", () => {
+  const pareja = crearParejaEjemplo();
+  const base = movimientosConReembolsoPosterior().slice(0, 3);
+  const deMas = calcularConciliacionPareja({
+    pareja,
+    movimientos: [...base, { id: "r", tipo: TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO, fechaISO: "2026-11-21", miembroUid: "ana", monto: 500 }],
+  });
+  assert.equal(deMas.fondo.saldoTotal, 1500);
+  assert.equal(sumaDePartes(deMas), 1500);
+  assert.equal(deMas.resumenPorMiembro.ana.saldoEnFondo, 700);
+
+  const liquidada = calcularConciliacionPareja({
+    pareja,
+    movimientos: [...base.slice(0, 2), { id: "l", tipo: TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION, fechaISO: "2026-11-05", deUid: "luis", paraUid: "ana", monto: 200 }],
+  });
+  assert.equal(sumaDePartes(liquidada), 2000);
+  assert.equal(liquidada.resumenPorMiembro.luis.saldoEnFondo, 1200);
+  assert.equal(liquidada.resumenPorMiembro.ana.saldoEnFondo, 800);
+});
+
+test("el total puesto en el mes descuenta lo reembolsado", () => {
+  const movimientos = movimientosConReembolsoPosterior().map((m) => ({ ...m, fechaISO: "2026-11-20" }));
+  const resumen = construirResumenAportesMes({ pareja: crearParejaEjemplo(), movimientos, periodo: "2026-11" });
+  assert.equal(resumen.porMiembro.find((m) => m.uid === "ana").totalDesembolsadoMes, 1000);
+  assert.equal(resumen.totalDesembolsadoMes, 2000);
+  assert.equal(resumen.reembolsosDetalle.length, 1);
+});

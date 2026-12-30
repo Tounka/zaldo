@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   FaDollarSign,
   FaEyeSlash,
@@ -36,6 +36,7 @@ import {
 } from "../../../funciones/parejaCalculos";
 import {
   agregarMovimientoPareja,
+  agregarMovimientoParejaAlLote,
   editarMovimientoPareja,
   generarIdMovimientoPareja,
 } from "../../../funciones/firebase/pareja";
@@ -56,6 +57,7 @@ import {
   PillOpcionPareja,
   SelectCampo,
 } from "../estilos";
+import { useAlAbrir } from "../useAlAbrir";
 
 const CATEGORIAS_GASTO_PAREJA = filtrarCategoriasGastoPareja(categoriasEsqueleto);
 
@@ -101,8 +103,7 @@ export const ModalGastoPareja = ({
   const [montoPrimero, setMontoPrimero] = useState("");
   const [guardando, setGuardando] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  useAlAbrir(isOpen && (gastoEditar?.id || "nuevo"), () => {
     setDesplegadoCategorias(false);
 
     const ultimaId = obtenerUltimaCuentaUsada();
@@ -179,18 +180,7 @@ export const ModalGastoPareja = ({
     setTipoReparto(reglaPorDefecto || REGLAS_REPARTO.EQUITATIVO);
     setPorcentajePrimero("50");
     setMontoPrimero("");
-  }, [
-    isOpen,
-    gastoEditar,
-    miUid,
-    otroMiembro,
-    miembros,
-    cuentasUsuario,
-    cuentasPareja,
-    cuentaParejaInicialId,
-    reglaPorDefecto,
-    periodoActual,
-  ]);
+  });
 
   const montoNumero = Math.max(0, redondearCentavos(monto));
   const pagadoPorUidEfectivo = modoOrigen === MODOS_ORIGEN.PAREJA && otroMiembro
@@ -259,36 +249,25 @@ export const ModalGastoPareja = ({
           sinCuenta: esSinCuenta,
           incluirLimpiezaCuenta: true,
         });
-        await editarMovimientoPareja(parejaId, gastoEditar.id, datosEditados);
+        // Editar no permite cambiar de cuenta: si sigue pagando la misma persona, se conserva la original.
+        const mismaCuenta = Boolean(gastoEditar.cuentaPersonalId)
+          && origenPago === ORIGENES_PAGO_PAREJA.PERSONAL
+          && !esSinCuenta
+          && pagadoPorUidEfectivo === gastoEditar.pagadoPorUid;
+        await editarMovimientoPareja(parejaId, gastoEditar.id, {
+          ...datosEditados,
+          ...(mismaCuenta && {
+            cuentaPersonalId: gastoEditar.cuentaPersonalId,
+            cuentaPersonalNombre: gastoEditar.cuentaPersonalNombre || null,
+            pagoAMeses: gastoEditar.pagoAMeses || null,
+          }),
+        });
         onClose?.();
         return;
       }
 
       const debeRegistrarEnZaldo = esMiCuenta && registrarEnZaldo && Boolean(cuentaSeleccionada?.id);
       const parejaMovId = generarIdMovimientoPareja(parejaId);
-
-      if (debeRegistrarEnZaldo) {
-        const res = await registrarMovimiento({
-          valores: {
-            monto: montoNumero,
-            tipoDeMovimiento: "gasto",
-            categoria,
-            nota: nota.trim(),
-            fechaMovimiento: fechaISO,
-            esPersonal: true,
-            esExtraordinario: false,
-            pagoAMeses: esTarjetaCredito ? pagoAMeses : null,
-            parejaId,
-            parejaMovimientoId: parejaMovId,
-          },
-          cuenta: cuentaSeleccionada,
-          uid: miUid,
-          festejar: false,
-        });
-        if (!res?.movimiento) {
-          throw new Error("No se pudo descontar de tu cuenta en Zaldo.");
-        }
-      }
 
       const payloadPareja = construirGastoParejaPayload({
         monto: montoNumero,
@@ -308,15 +287,33 @@ export const ModalGastoPareja = ({
         registrarEnZaldo: debeRegistrarEnZaldo,
         sinCuenta: esSinCuenta,
       });
+      const movimientoPareja = { ...payloadPareja, creadoPor: miUid };
 
-      await agregarMovimientoPareja(
-        parejaId,
-        {
-          ...payloadPareja,
-          creadoPor: miUid,
-        },
-        parejaMovId,
-      );
+      if (debeRegistrarEnZaldo) {
+        const res = await registrarMovimiento({
+          valores: {
+            monto: montoNumero,
+            tipoDeMovimiento: "gasto",
+            categoria,
+            nota: nota.trim(),
+            fechaMovimiento: fechaISO,
+            esPersonal: true,
+            esExtraordinario: false,
+            pagoAMeses: esTarjetaCredito ? pagoAMeses : null,
+            parejaId,
+            parejaMovimientoId: parejaMovId,
+          },
+          cuenta: cuentaSeleccionada,
+          uid: miUid,
+          festejar: false,
+          agregarAlLote: (lote) => agregarMovimientoParejaAlLote(lote, parejaId, movimientoPareja, parejaMovId),
+        });
+        if (!res?.movimiento) {
+          throw new Error("No se guardó nada, ni en tu cuenta ni en Pareja. Intenta de nuevo.");
+        }
+      } else {
+        await agregarMovimientoPareja(parejaId, movimientoPareja, parejaMovId);
+      }
 
       onClose?.();
     } catch (error) {

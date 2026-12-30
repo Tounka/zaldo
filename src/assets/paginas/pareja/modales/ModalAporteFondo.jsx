@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { FaHandHoldingUsd, FaPen, FaPiggyBank, FaSave } from "react-icons/fa";
 import Swal from "sweetalert2";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../../../funciones/parejaCalculos";
 import {
   agregarMovimientoPareja,
+  agregarMovimientoParejaAlLote,
   actualizarPerfilMiembroPareja,
   editarMovimientoPareja,
 } from "../../../funciones/firebase/pareja";
@@ -40,6 +41,7 @@ import {
   MontoHeroPareja,
   SelectCampo,
 } from "../estilos";
+import { useAlAbrir } from "../useAlAbrir";
 
 const PRIORIDAD_CUENTA_ORIGEN = {
   debito: 0,
@@ -90,8 +92,7 @@ export const ModalAporteFondo = ({
     })
   ), [cuentasUsuario]);
 
-  useEffect(() => {
-    if (!isOpen) return;
+  useAlAbrir(isOpen && (movimientoEditar?.id || "nuevo"), () => {
     const hoy = fechaLocalISO();
 
     if (movimientoEditar?.id) {
@@ -179,23 +180,7 @@ export const ModalAporteFondo = ({
               : ""),
       );
     }
-  }, [
-    isOpen,
-    movimientoEditar,
-    modoInicial,
-    miembroInicial,
-    montoInicial,
-    notaInicial,
-    miUid,
-    miembros,
-    resumenPorMiembro,
-    cuentasOrdenadas,
-    cuentasPareja,
-    cuentaParejaInicialId,
-    cuentaAportePreferidaId,
-    periodoActual,
-    liquidacionSugerida,
-  ]);
+  });
 
   const infoMiembro = resumenPorMiembro?.[miembroUid];
   const montoNumero = Math.max(0, redondearCentavos(monto));
@@ -255,35 +240,39 @@ export const ModalAporteFondo = ({
         return;
       }
 
-      await agregarMovimientoPareja(parejaId, payload);
+      if (!sincronizaCuenta) {
+        await agregarMovimientoPareja(parejaId, payload);
+        onClose?.();
+        return;
+      }
 
-      if (sincronizaCuenta) {
-        if (esEntradaPersonal) {
-          await abonarReembolsoACuentaPersonal({
-            cuenta: cuentaOrigen,
-            monto: montoNumero,
-            nota: nota.trim(),
-            fechaISO,
-            uid: miUid,
-            esReembolso: tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO,
-          });
-        } else {
-          await descontarAporteDeCuentaPersonal({
-            cuenta: cuentaOrigen,
-            monto: montoNumero,
-            nota: nota.trim(),
-            fechaISO,
-            uid: miUid,
-            esLiquidacion: tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
-          });
-          actualizarPerfilMiembroPareja(parejaId, miUid, { cuentaAporteId: cuentaOrigen.id }).catch(() => {});
-        }
+      const datosCuenta = {
+        cuenta: cuentaOrigen,
+        monto: montoNumero,
+        nota: nota.trim(),
+        fechaISO,
+        uid: miUid,
+        agregarAlLote: (lote) => agregarMovimientoParejaAlLote(lote, parejaId, payload),
+      };
+      const registrado = esEntradaPersonal
+        ? await abonarReembolsoACuentaPersonal({
+          ...datosCuenta,
+          esReembolso: tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO,
+        })
+        : await descontarAporteDeCuentaPersonal({
+          ...datosCuenta,
+          esLiquidacion: tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION,
+        });
+      if (!registrado) throw new Error("El movimiento no se guardó en la cuenta personal.");
+
+      if (!esEntradaPersonal) {
+        actualizarPerfilMiembroPareja(parejaId, miUid, { cuentaAporteId: cuentaOrigen.id }).catch(() => {});
       }
 
       onClose?.();
     } catch (error) {
       console.error("Error al registrar movimiento del fondo:", error);
-      Swal.fire({ icon: "error", title: "Error", text: "No se pudo guardar el registro." });
+      Swal.fire({ icon: "error", title: "Error", text: "No se guardó nada. Intenta de nuevo." });
     } finally {
       setGuardando(false);
     }

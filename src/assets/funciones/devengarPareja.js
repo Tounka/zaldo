@@ -1,13 +1,12 @@
-import { useAppStore } from "../stores/useAppStore";
 import { festejarTopo } from "../stores/useTopoStore";
+import { borrarMovimiento, registrarMovimiento, registrarMovimientosEnLote } from "./registrarMovimientos";
 import {
-  agregarACacheMovimientos, borrarMovimiento, deshacerMovimiento, registrarMovimiento,
-} from "./registrarMovimientos";
-import { agregarMovimiento } from "./firebase/movimientos";
-import { actualizarDevengoEnCorte, actualizarPerfilMiembroPareja } from "./firebase/pareja";
+  actualizarDevengoAlLote, actualizarDevengoEnCorte, actualizarPerfilMiembroPareja,
+} from "./firebase/pareja";
 import { construirMovimientosDevengo, redondearCentavos } from "./parejaCalculos";
 import { CONFIG_CATEGORIAS } from "./utils/coloresCategorias";
 import { fechaLocalISO } from "./utils/fechas";
+import { recordarUltimaCuentaUsada, registrarUsoCategoria } from "./utils/preferenciasCaptura";
 
 const etiquetasCategoriasMap = Object.fromEntries(
   Object.entries(CONFIG_CATEGORIAS).map(([clave, cfg]) => [clave, cfg.label]),
@@ -17,8 +16,8 @@ const etiquetasCategoriasMap = Object.fromEntries(
  * Devenga los gastos de un corte mensual en la cuenta/tarjeta personal del
  * usuario autenticado.
  *
- * - Ejecuta cada movimiento de forma secuencial para encadenar el saldo nuevo
- *   de la cuenta y evitar sobreescrituras si hay varias categorías en el corte.
+ * - Los movimientos, el saldo y el estado del corte van en un solo lote: si algo
+ *   falla no se guarda nada y se puede reintentar sin duplicar cargos.
  * - Si `afectarSaldo` es `false`, crea los movimientos por categoría en el
  *   historial de Zaldo sin volver a descontar el saldo de la cuenta (útil si el
  *   usuario ya descontó su 50% de salario al transferirlo al fondo compartido).
@@ -55,80 +54,54 @@ export const devengarCorteEnCuentaPersonal = async ({
     throw new Error("No tienes monto por devengar en este corte.");
   }
 
-  let cuentaActual = { ...cuenta };
-  const movimientosGenerados = [];
-  let totalDevengado = 0;
+  const totalDevengado = redondearCentavos(
+    movimientosPlan.reduce((total, item) => total + Number(item.monto || 0), 0),
+  );
+  let infoDevengo = null;
 
-  for (const item of movimientosPlan) {
-    if (afectarSaldo) {
-      const resultado = await registrarMovimiento({
-        valores: item,
-        cuenta: cuentaActual,
-        uid,
-        festejar: false,
-      });
-      if (!resultado?.movimiento) {
-        throw new Error("Ocurrió un error al registrar uno de los gastos en tu tarjeta.");
-      }
-      cuentaActual = resultado.cuenta;
-      movimientosGenerados.push({
-        movId: resultado.movimiento.movId,
-        fechaMovimiento: resultado.movimiento.fechaMovimiento,
-        monto: resultado.movimiento.monto,
-        cuentaAsociada: resultado.movimiento.cuentaAsociada,
-        nombreCuenta: resultado.movimiento.nombreCuenta,
-        categoria: resultado.movimiento.categoria,
-        nota: resultado.movimiento.nota,
-      });
-    } else {
-      const movimiento = await agregarMovimiento(
-        {
-          ...item,
-          cuentaAsociada: cuentaActual.id,
-          nombreCuenta: cuentaActual.nombre,
-        },
-        uid,
-      );
-      if (!movimiento) {
-        throw new Error("Ocurrió un error al guardar uno de los movimientos del corte.");
-      }
-      agregarACacheMovimientos(movimiento);
-      movimientosGenerados.push({
-        movId: movimiento.movId,
-        fechaMovimiento: movimiento.fechaMovimiento,
-        monto: movimiento.monto,
-        cuentaAsociada: movimiento.cuentaAsociada,
-        nombreCuenta: movimiento.nombreCuenta,
-        categoria: movimiento.categoria,
-        nota: movimiento.nota,
-      });
-    }
+  const resultado = await registrarMovimientosEnLote({
+    lista: movimientosPlan,
+    cuenta,
+    uid,
+    afectarSaldo,
+    agregarAlLote: (lote, movimientos) => {
+      infoDevengo = {
+        estado: "devengado",
+        totalADevengar: redondearCentavos(corte?.totalPorMiembro?.[uid] ?? totalDevengado),
+        totalDevengado,
+        cuentaId: cuenta.id,
+        cuentaNombre: cuenta.nombre,
+        afectoSaldo: Boolean(afectarSaldo),
+        modoAgrupacion,
+        fechaDevengoISO: fechaFinal,
+        cantidadMovimientos: movimientos.length,
+        movimientosGenerados: movimientos.map((mov) => ({
+          movId: mov.movId,
+          fechaMovimiento: mov.fechaMovimiento,
+          monto: mov.monto,
+          cuentaAsociada: mov.cuentaAsociada,
+          nombreCuenta: mov.nombreCuenta,
+          categoria: mov.categoria,
+          nota: mov.nota,
+        })),
+      };
+      actualizarDevengoAlLote(lote, parejaId, corte.id, uid, infoDevengo);
+    },
+  });
+  if (!resultado) throw new Error("No se registró ningún cargo. Intenta de nuevo.");
 
-    totalDevengado = redondearCentavos(totalDevengado + Number(item.monto || 0));
+  if (afectarSaldo) {
+    recordarUltimaCuentaUsada(cuenta.id);
+    movimientosPlan.forEach((item) => registrarUsoCategoria(item.categoria));
   }
-
-  const infoDevengo = {
-    estado: "devengado",
-    totalADevengar: redondearCentavos(corte?.totalPorMiembro?.[uid] ?? totalDevengado),
-    totalDevengado,
-    cuentaId: cuentaActual.id,
-    cuentaNombre: cuentaActual.nombre,
-    afectoSaldo: Boolean(afectarSaldo),
-    modoAgrupacion,
-    fechaDevengoISO: fechaFinal,
-    cantidadMovimientos: movimientosGenerados.length,
-    movimientosGenerados,
-  };
-
-  await actualizarDevengoEnCorte(parejaId, corte.id, uid, infoDevengo);
 
   if (recordarCuenta) {
-    actualizarPerfilMiembroPareja(parejaId, uid, { cuentaDevengoId: cuentaActual.id }).catch(() => {});
+    actualizarPerfilMiembroPareja(parejaId, uid, { cuentaDevengoId: cuenta.id }).catch(() => {});
   }
 
-  festejarTopo("celebrando", `¡Corte devengado en ${cuentaActual.nombre}!`);
+  festejarTopo("celebrando", `¡Corte devengado en ${cuenta.nombre}!`);
 
-  return { infoDevengo, cuenta: cuentaActual };
+  return { infoDevengo, cuenta: resultado.cuenta };
 };
 
 /**
@@ -142,22 +115,13 @@ export const revertirDevengoCorte = async ({ parejaId, corte, uid }) => {
     throw new Error("Este corte no tiene un devengo tuyo para revertir.");
   }
 
-  const cuentas = useAppStore.getState().cuentas || [];
-  let cuentaActual = cuentas.find((c) => c.id === devengo.cuentaId) || null;
   const generados = Array.isArray(devengo.movimientosGenerados) ? devengo.movimientosGenerados : [];
+  let noEncontrados = 0;
 
-  for (const mov of generados) {
-    if (devengo.afectoSaldo && cuentaActual) {
-      const res = await deshacerMovimiento({
-        movimiento: mov,
-        valores: { tipoDeMovimiento: "gasto", pagoAMeses: null },
-        cuenta: cuentaActual,
-        uid,
-      });
-      if (res?.cuenta) cuentaActual = res.cuenta;
-    } else {
-      await borrarMovimiento({ movimiento: mov, uid, ajustarSaldo: false });
-    }
+  // Si uno falla, lanza y el corte sigue devengado; al reintentar, los ya borrados se omiten.
+  for (const movimiento of generados) {
+    const resultado = await borrarMovimiento({ movimiento, uid, ajustarSaldo: Boolean(devengo.afectoSaldo) });
+    if (!resultado) noEncontrados += 1;
   }
 
   const devengoReiniciado = {
@@ -172,7 +136,7 @@ export const revertirDevengoCorte = async ({ parejaId, corte, uid }) => {
   };
 
   await actualizarDevengoEnCorte(parejaId, corte.id, uid, devengoReiniciado);
-  return devengoReiniciado;
+  return { devengo: devengoReiniciado, noEncontrados };
 };
 
 /**
@@ -187,6 +151,7 @@ export const descontarAporteDeCuentaPersonal = async ({
   fechaISO,
   uid,
   esLiquidacion = false,
+  agregarAlLote = null,
 }) => {
   if (!cuenta?.id || !uid || Number(monto) <= 0) return null;
   const prefijo = esLiquidacion ? "Liquidación pareja" : "Aporte fondo pareja";
@@ -207,6 +172,7 @@ export const descontarAporteDeCuentaPersonal = async ({
     cuenta,
     uid,
     festejar: false,
+    agregarAlLote,
   });
 };
 
@@ -222,6 +188,7 @@ export const abonarReembolsoACuentaPersonal = async ({
   fechaISO,
   uid,
   esReembolso = true,
+  agregarAlLote = null,
 }) => {
   if (!cuenta?.id || !uid || Number(monto) <= 0) return null;
   const esCredito = cuenta.tipoDeCuenta === "credito";
@@ -243,5 +210,6 @@ export const abonarReembolsoACuentaPersonal = async ({
     cuenta,
     uid,
     festejar: false,
+    agregarAlLote,
   });
 };
