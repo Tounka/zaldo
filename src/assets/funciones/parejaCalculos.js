@@ -441,6 +441,7 @@ export const construirMovimientoFondoParejaPayload = ({
     if (tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO || tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO) {
       payload.cuentaDestinoId = cuentaOrigen.id;
       payload.cuentaDestinoNombre = cuentaOrigen.nombre;
+      if (miUid && payload.miembroUid !== miUid) payload.recibidoPorUid = miUid;
     } else {
       payload.cuentaOrigenId = cuentaOrigen.id;
       payload.cuentaOrigenNombre = cuentaOrigen.nombre;
@@ -535,6 +536,7 @@ export const calcularConciliacionPareja = ({
         saldoEnFondo: 0,
         porRetirarDelFondo: 0,
         saldoConReembolsoEnFondo: 0,
+        recibidoDeMas: 0,
         // Del periodo seleccionado
         aportadoEnPeriodo: 0,
         retirosEnPeriodo: 0,
@@ -625,11 +627,8 @@ export const calcularConciliacionPareja = ({
           );
         });
       } else {
-        if (resumenPorMiembro[mov.pagadoPorUid]) {
-          resumenPorMiembro[mov.pagadoPorUid].pagadoPersonalAcumulado = redondearCentavos(
-            resumenPorMiembro[mov.pagadoPorUid].pagadoPersonalAcumulado + monto,
-          );
-        }
+        const pagador = resumenPorMiembro[mov.pagadoPorUid || mov.creadoPor];
+        if (pagador) pagador.pagadoPersonalAcumulado = redondearCentavos(pagador.pagadoPersonalAcumulado + monto);
         miembros.forEach((m) => {
           resumenPorMiembro[m.uid].consumoPersonalAcumulado = redondearCentavos(
             resumenPorMiembro[m.uid].consumoPersonalAcumulado + (reparto[m.uid] || 0),
@@ -697,11 +696,8 @@ export const calcularConciliacionPareja = ({
         totalGastosFondoPeriodo = redondearCentavos(totalGastosFondoPeriodo + monto);
       } else {
         totalGastosPersonalPeriodo = redondearCentavos(totalGastosPersonalPeriodo + monto);
-        if (resumenPorMiembro[mov.pagadoPorUid]) {
-          resumenPorMiembro[mov.pagadoPorUid].pagadoPersonalEnPeriodo = redondearCentavos(
-            resumenPorMiembro[mov.pagadoPorUid].pagadoPersonalEnPeriodo + monto,
-          );
-        }
+        const pagador = resumenPorMiembro[mov.pagadoPorUid || mov.creadoPor];
+        if (pagador) pagador.pagadoPersonalEnPeriodo = redondearCentavos(pagador.pagadoPersonalEnPeriodo + monto);
       }
 
       miembros.forEach((m) => {
@@ -788,6 +784,7 @@ export const calcularConciliacionPareja = ({
         - recibidoDeMas,
       );
       r.porRetirarDelFondo = Math.max(0, pendiente);
+      r.recibidoDeMas = recibidoDeMas;
       r.saldoConReembolsoEnFondo = redondearCentavos(r.saldoEnFondo + r.porRetirarDelFondo);
       r.posicionNetaTotal = r.saldoConReembolsoEnFondo;
     } else {
@@ -884,6 +881,59 @@ export const calcularConciliacionPareja = ({
     transferenciaDirecta,
     reposicionesFondo,
   };
+};
+
+/**
+ * Busca un reembolso por justo lo que una persona recibió de más y que cabe en lo
+ * que a la otra le falta: casi siempre lo retiró uno en nombre del otro.
+ * @returns {{ movimiento, deUid, paraUid, monto } | null}
+ */
+export const detectarReembolsoPorReasignar = ({ conciliacion, movimientos = [] }) => {
+  const resumen = conciliacion?.resumenPorMiembro || {};
+  const pendientes = conciliacion?.reembolsosPendientesFondo || [];
+  const candidatos = movimientos
+    .filter((mov) => mov.tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO)
+    .sort((a, b) => String(b.fechaISO || "").localeCompare(String(a.fechaISO || ""))
+      || (b.fecha?.seconds || 0) - (a.fecha?.seconds || 0));
+
+  for (const movimiento of candidatos) {
+    const monto = redondearCentavos(movimiento.monto);
+    const deUid = movimiento.miembroUid;
+    const destino = pendientes.find((item) => item.uid !== deUid && item.monto + 0.009 >= monto);
+    if (monto > 0 && destino && redondearCentavos(resumen[deUid]?.recibidoDeMas) === monto) {
+      return { movimiento, deUid, paraUid: destino.uid, monto };
+    }
+  }
+  return null;
+};
+
+/**
+ * Cambios que un gasto en pareja hereda cuando se corrige su movimiento personal.
+ * Solo incluye lo que cambió en esa corrección; null si nada le afecta.
+ */
+export const construirCambiosGastoDesdePersonal = ({ gasto, anterior, nuevo }) => {
+  const cambios = {};
+  const monto = redondearCentavos(Math.abs(Number(nuevo.monto || 0)));
+  if (monto !== redondearCentavos(Math.abs(Number(anterior.monto || 0)))) {
+    cambios.monto = monto;
+    const uids = Object.keys(gasto.reparto || {});
+    if (uids.length > 0 && gasto.porcentajesReparto) {
+      cambios.reparto = calcularRepartoGasto({
+        monto,
+        miembros: uids,
+        tipoReparto: REGLAS_REPARTO.PORCENTAJE,
+        porcentajesManuales: gasto.porcentajesReparto,
+        prioritarioUid: gasto.pagadoPorUid,
+      }).reparto;
+    }
+  }
+  if (nuevo.fechaISO !== anterior.fechaISO) {
+    cambios.fechaISO = nuevo.fechaISO;
+    cambios.periodo = extraerPeriodoDeFechaISO(nuevo.fechaISO);
+  }
+  if ((nuevo.categoria || "") !== (anterior.categoria || "")) cambios.categoria = nuevo.categoria || "gastosFijos";
+  if ((nuevo.nota || "") !== (anterior.nota || "")) cambios.nota = nuevo.nota || "";
+  return Object.keys(cambios).length > 0 ? cambios : null;
 };
 
 /**

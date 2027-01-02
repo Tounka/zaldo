@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline/promises";
 import { initializeApp } from "firebase/app";
 import { getAuth, signInWithEmailAndPassword } from "firebase/auth";
-import { collection, doc, getDoc, getDocs, getFirestore } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, getFirestore, query, where } from "firebase/firestore";
 
 const raizProyecto = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -34,10 +34,13 @@ const SUBCOLECCIONES_USUARIO = [
     "comprasPlaneadas",
     "ingresos",
     "despensa",
+    "gastosRecurrentes",
 ];
 
 const SUBCOLECCIONES_ANIDADAS = [
     ["despensa", "compras", "items"],
+    ["despensa", "compras", "anios"],
+    ["despensa", "comidas", "meses"],
     ["despensa", "movimientos", "meses"],
     ["despensa", "productos", "items"],
 ];
@@ -190,6 +193,27 @@ const main = async () => {
 
     for (const [raiz, sub] of COLECCIONES_RAIZ) {
         await intentar(`${raiz}/${uid}/${sub}`, () => leerColeccion(raiz, uid, sub));
+    }
+
+    let perfiles = [];
+    await intentar(`ahorros/${uid}/perfiles`, async () => {
+        perfiles = await leerColeccion("ahorros", uid, "perfiles");
+        return perfiles;
+    });
+    for (const { id } of perfiles) {
+        await intentar(`ahorros/${uid}/perfiles/${id}/años`, () => leerColeccion("ahorros", uid, "perfiles", id, "años"));
+    }
+
+    let espacios = [];
+    await intentar("parejas", async () => {
+        const snapshot = await getDocs(query(collection(db, "parejas"), where("miembros", "array-contains", uid)));
+        espacios = snapshot.docs.map((d) => ({ id: d.id, datos: normalizarValor(d.data()) }));
+        return espacios;
+    });
+    for (const { id } of espacios) {
+        for (const sub of ["movimientos", "cortes", "cuentas"]) {
+            await intentar(`parejas/${id}/${sub}`, () => leerColeccion("parejas", id, sub));
+        }
     }
 
     const totalDocumentos = Object.values(contenido).reduce(

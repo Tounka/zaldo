@@ -19,7 +19,9 @@ export const AvisosPareja = ({
   conSaldos,
   onCopiarCodigo,
   onDevengar,
+  reembolsoPorReasignar,
   onReembolsar,
+  onReasignar,
   onSaldar,
   onAportar,
 }) => {
@@ -36,7 +38,17 @@ export const AvisosPareja = ({
     });
   }
 
-  if (conSaldos && reembolsosPendientesFondo.length > 0) {
+  if (conSaldos && reembolsoPorReasignar) {
+    const { deUid, paraUid, monto } = reembolsoPorReasignar;
+    const nombreDe = (uid) => primerNombre(conciliacion.resumenPorMiembro[uid]?.nombre);
+    avisos.push({
+      id: "reasignar",
+      titulo: `${deUid === miUid ? "Retiraste" : `${nombreDe(deUid)} retiró`} ${formatoMoneda(monto)} de más. ¿${paraUid === miUid ? "Era tu reembolso" : `Era el reembolso de ${nombreDe(paraUid)}`}?`,
+      accion: <BtnPrimario type="button" onClick={onReasignar}>{paraUid === miUid ? "Sí, era mío" : `Sí, de ${nombreDe(paraUid)}`}</BtnPrimario>,
+    });
+  }
+
+  if (conSaldos && reembolsosPendientesFondo.length > 0 && fondo.totalPorReembolsar - (reembolsoPorReasignar?.monto || 0) > 0.009) {
     const faltante = redondearCentavos(fondo.totalPorReembolsar - fondo.saldoTotal);
     avisos.push({
       id: "reembolso",

@@ -86,6 +86,7 @@ const describirMovimiento = (mov, { nombre, formato, miembros, miUid }) => {
         titulo: `Reembolso a ${nombre(mov.miembroUid)}`,
         detalles: [
           mov.cuentaParejaNombre && `De ${mov.cuentaParejaNombre}`,
+          mov.recibidoPorUid && mov.recibidoPorUid !== mov.miembroUid && `Lo recibió ${nombre(mov.recibidoPorUid)}`,
           mov.cuentaDestinoNombre && `Abonado a ${mov.cuentaDestinoNombre}`,
           mov.nota,
         ],
@@ -98,7 +99,7 @@ const describirMovimiento = (mov, { nombre, formato, miembros, miUid }) => {
       return {
         icono: <FaArrowDown />,
         titulo: `Retiro de ${nombre(mov.miembroUid)}`,
-        detalles: [mov.cuentaParejaNombre && `De ${mov.cuentaParejaNombre}`, mov.cuentaDestinoNombre && `Abonado a ${mov.cuentaDestinoNombre}`, mov.nota],
+        detalles: [mov.cuentaParejaNombre && `De ${mov.cuentaParejaNombre}`, mov.recibidoPorUid && mov.recibidoPorUid !== mov.miembroUid && `Lo recibió ${nombre(mov.recibidoPorUid)}`, mov.cuentaDestinoNombre && `Abonado a ${mov.cuentaDestinoNombre}`, mov.nota],
         monto: `-${monto}`,
         color: ROJO,
         editar: "Editar retiro",

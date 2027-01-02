@@ -2,12 +2,12 @@ import { useAppStore } from "../stores/useAppStore";
 import {
   cambiarMovimiento, construirEdicion, construirMovimiento, construirTransferencia, guardarMovimientos,
 } from "./firebase/movimientos";
-import { convertirADatosFecha } from "./utils/fechas";
+import { convertirADatosFecha, fechaLocalISO } from "./utils/fechas";
 import { formatearMonedaSegunPreferencia } from "./utils/moneda";
 import { recordarUltimaCuentaUsada, registrarUsoCategoria } from "./utils/preferenciasCaptura";
 import { avisarError } from "./utils/avisos";
 import { festejarTopo } from "../stores/useTopoStore";
-import { eliminarMovimientoParejaSiSinCorte } from "./firebase/pareja";
+import { eliminarMovimientoParejaSiSinCorte, sincronizarGastoDesdePersonal } from "./firebase/pareja";
 import { indiceDeMovimiento, quitarMovimiento, reemplazarMovimiento } from "./movimientosCalculos";
 import { hayEscucha } from "./escuchas";
 
@@ -199,6 +199,21 @@ export const registrarAjusteSaldo = async ({ cuenta: cuentaElegida, saldo, saldo
   return Boolean(await guardarYReflejar({ uid, movimientos, cuentas: { [cuenta.id]: cuenta } }));
 };
 
+const reflejarCorreccionEnPareja = async (anterior, nuevo) => {
+  const { parejaId, parejaMovimientoId: movId } = nuevo;
+  if (!parejaId || !movId) return;
+  const conFecha = (mov) => ({ ...mov, fechaISO: fechaLocalISO(mov.fechaMovimiento.toDate()) });
+  try {
+    if (Number(nuevo.monto) >= 0) throw new Error("El movimiento dejó de ser un gasto.");
+    const sincronizado = await sincronizarGastoDesdePersonal({
+      parejaId, movId, anterior: conFecha(anterior), nuevo: conFecha(nuevo),
+    });
+    if (!sincronizado) avisarError("Se corrigió en tu cuenta, pero en Pareja ese gasto ya está en un corte y se quedó como estaba.");
+  } catch (error) {
+    avisarError("Se corrigió en tu cuenta, pero no en Pareja. Corrígelo también ahí.", error);
+  }
+};
+
 /**
  * Corrige un movimiento ya guardado y mueve la diferencia en sus cuentas.
  * Lanza si no se pudo guardar.
@@ -220,6 +235,7 @@ export const corregirMovimiento = async ({ movimiento, valores, uid, pagoAMeses 
     agregarACacheMovimientos(nuevo);
   }
   actualizarCuentasEnStore(resultado.cambiosPorCuenta);
+  reflejarCorreccionEnPareja(resultado.anterior, nuevo);
   return nuevo;
 };
 

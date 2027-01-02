@@ -22,10 +22,12 @@ import {
   TIPOS_MOVIMIENTO_PAREJA,
   calcularDeltasCambioMovimiento,
   calcularDeltasCuentasPorMovimiento,
+  construirCambiosGastoDesdePersonal,
   extraerPeriodoDeFechaISO,
   generarCodigoInvitacion,
   redondearCentavos,
 } from "../parejaCalculos";
+import { fechaLocalISO } from "../utils/fechas";
 
 const parejasCol = () => collection(db, "parejas");
 const parejaDoc = (parejaId) => doc(db, "parejas", parejaId);
@@ -478,7 +480,7 @@ export const ajustarSaldoCuentaPareja = async ({
   if (diferencia === 0) return null;
 
   const ahora = Timestamp.now();
-  const fechaFinal = fechaISO || new Date().toISOString().slice(0, 10);
+  const fechaFinal = fechaISO || fechaLocalISO();
   const periodo = extraerPeriodoDeFechaISO(fechaFinal);
   const movRef = doc(movimientosCol(parejaId));
 
@@ -532,7 +534,7 @@ export const registrarTraspasoCuentasPareja = async ({
   if (montoNumero <= 0) throw new Error("El monto debe ser mayor a cero.");
 
   const ahora = Timestamp.now();
-  const fechaFinal = fechaISO || new Date().toISOString().slice(0, 10);
+  const fechaFinal = fechaISO || fechaLocalISO();
   const periodo = extraerPeriodoDeFechaISO(fechaFinal);
   const movRef = doc(movimientosCol(parejaId));
 
@@ -569,7 +571,7 @@ export const generarIdMovimientoPareja = (parejaId) => {
 /* Suma el movimiento y sus saldos a un lote ajeno; no lo confirma. */
 export const agregarMovimientoParejaAlLote = async (lote, parejaId, movimiento, idDocumento = null) => {
   if (!parejaId) throw new Error("Espacio de pareja no válido.");
-  const fechaISO = movimiento.fechaISO || new Date().toISOString().slice(0, 10);
+  const fechaISO = movimiento.fechaISO || fechaLocalISO();
   const payload = {
     ...movimiento,
     monto: Math.max(0, redondearCentavos(movimiento.monto)),
@@ -643,6 +645,17 @@ export const editarMovimientoPareja = async (parejaId, movId, cambios = {}) => {
   }
 
   await updateDoc(ref, payload);
+};
+
+/* Lleva a Pareja la corrección de un gasto personal enlazado. false si ya está en un corte. */
+export const sincronizarGastoDesdePersonal = async ({ parejaId, movId, anterior, nuevo }) => {
+  const snap = await getDoc(movimientoDoc(parejaId, movId));
+  if (!snap.exists()) return true;
+  const cambios = construirCambiosGastoDesdePersonal({ gasto: snap.data(), anterior, nuevo });
+  if (!cambios) return true;
+  if (snap.data().corteId) return false;
+  await editarMovimientoPareja(parejaId, movId, cambios);
+  return true;
 };
 
 export const eliminarMovimientoPareja = async (parejaId, movId) => {

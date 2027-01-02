@@ -51,6 +51,7 @@ import {
 } from "../../funciones/parejaCalculos";
 import {
   agregarMovimientoPareja,
+  agregarMovimientoParejaAlLote,
   generarIdMovimientoPareja,
 } from "../../funciones/firebase/pareja";
 import {
@@ -1367,6 +1368,26 @@ export const ModalAgregarMovimiento = () => {
       const parejaMovId = subirAPareja
         ? generarIdMovimientoPareja(parejaActiva.id)
         : "";
+      const gastoPareja = subirAPareja && {
+        ...construirGastoParejaPayload({
+          monto: values.monto,
+          categoria: values.categoria || "gastosFijos",
+          fechaISO: values.fechaMovimiento || fechaLocalISO(),
+          nota: values.nota,
+          origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
+          pagadoPorUid: usuario.uid,
+          miUid: usuario.uid,
+          miembros: miembrosPareja,
+          tipoReparto: values.tipoRepartoPareja || parejaActiva.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO,
+          porcentajePrimero: values.porcentajePrimeroPareja,
+          montoPrimero: values.montoPrimeroPareja,
+          cuentaPersonal: cuentaSeleccionada,
+          pagoAMeses: values.pagoAMeses,
+          registrarEnZaldo: true,
+          sinCuenta: false,
+        }),
+        creadoPor: usuario.uid,
+      };
 
       const resultado = await registrarMovimiento({
         valores: {
@@ -1377,48 +1398,12 @@ export const ModalAgregarMovimiento = () => {
         },
         cuenta: cuentaSeleccionada,
         uid: usuario.uid,
+        agregarAlLote: gastoPareja
+          ? (lote) => agregarMovimientoParejaAlLote(lote, parejaActiva.id, gastoPareja, parejaMovId)
+          : null,
       });
 
       if (resultado) {
-        if (subirAPareja) {
-          try {
-            const fechaISO = values.fechaMovimiento || fechaLocalISO();
-            const tipoReparto = values.tipoRepartoPareja || parejaActiva.reglaRepartoPorDefecto || REGLAS_REPARTO.EQUITATIVO;
-            const payloadPareja = construirGastoParejaPayload({
-              monto: values.monto,
-              categoria: values.categoria || "gastosFijos",
-              fechaISO,
-              nota: values.nota,
-              origenPago: ORIGENES_PAGO_PAREJA.PERSONAL,
-              pagadoPorUid: usuario.uid,
-              miUid: usuario.uid,
-              miembros: miembrosPareja,
-              tipoReparto,
-              porcentajePrimero: values.porcentajePrimeroPareja,
-              montoPrimero: values.montoPrimeroPareja,
-              cuentaPersonal: cuentaSeleccionada,
-              pagoAMeses: values.pagoAMeses,
-              registrarEnZaldo: true,
-              sinCuenta: false,
-            });
-
-            await agregarMovimientoPareja(
-              parejaActiva.id,
-              {
-                ...payloadPareja,
-                creadoPor: usuario.uid,
-              },
-              parejaMovId,
-            );
-          } catch (errorPareja) {
-            console.error("El gasto se guardó en tu cuenta, pero falló la copia a pareja:", errorPareja);
-            avisarError(
-              "Tu gasto personal sí se guardó, pero no se pudo subir al espacio de pareja.",
-              errorPareja,
-            );
-          }
-        }
-
         // Se toma antes de cerrar, porque cerrar limpia el callback del store
         const callbackGuardado = alGuardarMovimiento;
         callbackGuardado?.(resultado.movimiento);

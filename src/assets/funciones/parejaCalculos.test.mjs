@@ -15,6 +15,8 @@ import {
   construirMovimientoFondoParejaPayload,
   construirResumenAportesMes,
   construirResumenCorte,
+  construirCambiosGastoDesdePersonal,
+  detectarReembolsoPorReasignar,
   construirMovimientosDevengo,
   desplazarPeriodoPareja,
   filtrarCategoriasGastoPareja,
@@ -923,4 +925,67 @@ test("el total puesto en el mes descuenta lo reembolsado", () => {
   assert.equal(resumen.porMiembro.find((m) => m.uid === "ana").totalDesembolsadoMes, 1000);
   assert.equal(resumen.totalDesembolsadoMes, 2000);
   assert.equal(resumen.reembolsosDetalle.length, 1);
+});
+
+test("un reembolso retirado en nombre del otro se detecta y al reasignarlo ya no queda nada por retirar", () => {
+  const pareja = crearParejaEjemplo();
+  const T = TIPOS_MOVIMIENTO_PAREJA;
+  const gasto = (id, pagadoPorUid, monto) => ({
+    id, tipo: T.GASTO, origenPago: ORIGENES_PAGO_PAREJA.PERSONAL, pagadoPorUid, monto, fechaISO: "2026-12-20",
+  });
+  const reembolso = (id, monto) => ({ id, tipo: T.REEMBOLSO, miembroUid: "luis", monto, fechaISO: "2026-12-29" });
+  const movimientos = [
+    { id: "a", tipo: T.APORTE, miembroUid: "luis", monto: 7000, fechaISO: "2026-12-01" },
+    { id: "b", tipo: T.APORTE, miembroUid: "ana", monto: 5400, fechaISO: "2026-12-01" },
+    gasto("g1", "luis", 2226),
+    gasto("g2", "ana", 980),
+    reembolso("r1", 1500),
+    reembolso("r2", 726),
+    reembolso("r3", 980),
+  ];
+  const calcular = (movs) => calcularConciliacionPareja({ pareja, movimientos: movs, periodo: "2027-01", saldosAlDia: true });
+  const antes = calcular(movimientos);
+  assert.equal(antes.resumenPorMiembro.ana.porRetirarDelFondo, 980);
+
+  const sugerido = detectarReembolsoPorReasignar({ conciliacion: antes, movimientos });
+  assert.equal(sugerido.movimiento.id, "r3");
+  assert.equal(sugerido.paraUid, "ana");
+
+  const corregidos = movimientos.map((m) => (m.id === "r3" ? { ...m, miembroUid: "ana", recibidoPorUid: "luis" } : m));
+  const despues = calcular(corregidos);
+  assert.deepEqual(despues.reembolsosPendientesFondo, []);
+  assert.equal(despues.fondo.saldoTotal, antes.fondo.saldoTotal);
+  assert.equal(despues.resumenPorMiembro.luis.saldoEnFondo, antes.resumenPorMiembro.luis.saldoEnFondo + 980);
+  assert.equal(detectarReembolsoPorReasignar({ conciliacion: despues, movimientos: corregidos }), null);
+});
+
+test("no sugiere reasignar un reembolso que sí le tocaba a quien lo retiró", () => {
+  const T = TIPOS_MOVIMIENTO_PAREJA;
+  const movimientos = [
+    { id: "g1", tipo: T.GASTO, origenPago: "personal", pagadoPorUid: "luis", monto: 500, fechaISO: "2026-12-20" },
+    { id: "g2", tipo: T.GASTO, origenPago: "personal", pagadoPorUid: "ana", monto: 500, fechaISO: "2026-12-20" },
+    { id: "r", tipo: T.REEMBOLSO, miembroUid: "luis", monto: 500, fechaISO: "2026-12-21" },
+  ];
+  const conciliacion = calcularConciliacionPareja({ pareja: crearParejaEjemplo(), movimientos });
+  assert.equal(detectarReembolsoPorReasignar({ conciliacion, movimientos }), null);
+});
+
+test("el reembolso del otro abonado a mi cuenta guarda quién lo recibió", () => {
+  const payload = construirMovimientoFondoParejaPayload({
+    tipo: TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO, monto: 980, fechaISO: "2026-12-29", miembroUid: "ana", miUid: "luis",
+    cuentaOrigen: { id: "c1", nombre: "Débito" }, descuentaCuenta: true,
+  });
+  assert.equal(payload.miembroUid, "ana");
+  assert.equal(payload.recibidoPorUid, "luis");
+  assert.equal(payload.cuentaDestinoId, "c1");
+});
+
+test("corregir el movimiento personal solo lleva a Pareja lo que cambió y conserva el reparto", () => {
+  const gasto = { monto: 100, reparto: { ana: 70, luis: 30 }, porcentajesReparto: { ana: 70, luis: 30 }, pagadoPorUid: "luis" };
+  const anterior = { monto: -100, categoria: "comida", nota: "x", fechaISO: "2026-12-31" };
+  assert.equal(construirCambiosGastoDesdePersonal({ gasto, anterior, nuevo: { ...anterior, esPersonal: true } }), null);
+  assert.deepEqual(
+    construirCambiosGastoDesdePersonal({ gasto, anterior, nuevo: { ...anterior, monto: -200, fechaISO: "2027-01-01" } }),
+    { monto: 200, reparto: { ana: 140, luis: 60 }, fechaISO: "2027-01-01", periodo: "2027-01" },
+  );
 });

@@ -147,7 +147,8 @@ export const ModalAporteFondo = ({
       modoInicial === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
       || modoInicial === TIPOS_MOVIMIENTO_PAREJA.RETIRO
     );
-    setDescontarEnZaldo(Boolean(esEntradaInicial ? preferida : esLiquida));
+    const esAjeno = esEntradaInicial && Boolean(miembroInicial) && miembroInicial !== miUid;
+    setDescontarEnZaldo(!esAjeno && Boolean(esEntradaInicial ? preferida : esLiquida));
 
     if (modoInicial === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && liquidacionSugerida) {
       setDeUid(liquidacionSugerida.deUid);
@@ -183,6 +184,8 @@ export const ModalAporteFondo = ({
   });
 
   const infoMiembro = resumenPorMiembro?.[miembroUid];
+  const esDeOtro = miembroUid !== miUid;
+  const primerNombre = infoMiembro?.nombre?.split(" ")[0] || "tu pareja";
   const montoNumero = Math.max(0, redondearCentavos(monto));
 
   const esEntradaPersonal = (
@@ -192,8 +195,7 @@ export const ModalAporteFondo = ({
 
   const puedeSincronizarZaldo = !esEdicion && cuentasOrdenadas.length > 0 && (
     (tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE && miembroUid === miUid)
-    || (tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO && miembroUid === miUid)
-    || (tipo === TIPOS_MOVIMIENTO_PAREJA.RETIRO && miembroUid === miUid)
+    || esEntradaPersonal
     || (tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION && deUid === miUid)
   );
 
@@ -202,6 +204,22 @@ export const ModalAporteFondo = ({
     : "";
   const periodoNuevo = fechaISO ? extraerPeriodoDeFechaISO(fechaISO) : "";
   const cambiaDeMes = Boolean(esEdicion && periodoOriginal && periodoNuevo && periodoNuevo !== periodoOriginal);
+
+  // Lo de la otra persona no entra a mi cuenta salvo que se marque a propósito.
+  const cambiarMiembro = (uid) => {
+    setMiembroUid(uid);
+    if (esEntradaPersonal && !esEdicion) {
+      setDescontarEnZaldo(uid === miUid && Boolean(cuentaOrigen));
+      const pendiente = resumenPorMiembro?.[uid]?.porRetirarDelFondo || 0;
+      if (tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO && pendiente > 0) setMonto(String(pendiente));
+    }
+  };
+
+  const cambiarTipo = (nuevo) => {
+    setTipo(nuevo);
+    const esEntrada = nuevo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO || nuevo === TIPOS_MOVIMIENTO_PAREJA.RETIRO;
+    if (esEntrada && miembroUid !== miUid) setDescontarEnZaldo(false);
+  };
 
   const handleGuardar = async (e) => {
     e.preventDefault();
@@ -318,7 +336,7 @@ export const ModalAporteFondo = ({
             <CampoModalCompleto>
               <CampoGrupo>
                 <span>Tipo de operación</span>
-                <SelectCampo value={tipo} onChange={(e) => setTipo(e.target.value)}>
+                <SelectCampo value={tipo} onChange={(e) => cambiarTipo(e.target.value)}>
                   <option value={TIPOS_MOVIMIENTO_PAREJA.APORTE}>Aporte al fondo compartido</option>
                   <option value={TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO}>Reembolso de gastos con tarjeta</option>
                   <option value={TIPOS_MOVIMIENTO_PAREJA.RETIRO}>Retiro de sobrante del fondo</option>
@@ -336,10 +354,10 @@ export const ModalAporteFondo = ({
                     {tipo === TIPOS_MOVIMIENTO_PAREJA.APORTE
                       ? "¿Quién aporta?"
                       : tipo === TIPOS_MOVIMIENTO_PAREJA.REEMBOLSO
-                        ? "¿Quién recibe el reembolso?"
-                        : "¿Quién retira?"}
+                        ? "¿De quién es el reembolso?"
+                        : "¿De quién es el dinero?"}
                   </span>
-                  <SelectCampo value={miembroUid} onChange={(e) => setMiembroUid(e.target.value)}>
+                  <SelectCampo value={miembroUid} onChange={(e) => cambiarMiembro(e.target.value)}>
                     {miembros.map((m) => (
                       <option key={m.uid} value={m.uid}>
                         {m.nombre}{m.uid === miUid ? " (Tú)" : ""}
@@ -464,10 +482,11 @@ export const ModalAporteFondo = ({
             </CajaResumenModal>
           )}
 
-          {esEdicion && movimientoEditar?.cuentaOrigenNombre && (
+          {esEdicion && (movimientoEditar?.cuentaOrigenNombre || movimientoEditar?.cuentaDestinoNombre) && (
             <CajaResumenModal>
               <span>
-                Este movimiento se descontó originalmente de <strong>{movimientoEditar.cuentaOrigenNombre}</strong>.
+                Este movimiento se {movimientoEditar.cuentaOrigenNombre ? "descontó originalmente de" : "abonó originalmente a"}{" "}
+                <strong>{movimientoEditar.cuentaOrigenNombre || movimientoEditar.cuentaDestinoNombre}</strong>.
                 Al editarlo aquí solo se actualiza en Gastos en pareja (tu movimiento en esa cuenta personal no se modifica).
               </span>
             </CajaResumenModal>
@@ -527,7 +546,9 @@ export const ModalAporteFondo = ({
                 <span>
                   <strong>
                     {esEntradaPersonal
-                      ? "Abonar este dinero a una cuenta mía en Zaldo (débito / tarjeta de crédito)"
+                      ? (esDeOtro
+                        ? `El dinero de ${primerNombre} entró a una cuenta mía`
+                        : "Abonar este dinero a una cuenta mía en Zaldo (débito / tarjeta de crédito)")
                       : tipo === TIPOS_MOVIMIENTO_PAREJA.LIQUIDACION
                         ? "Descontar este pago de una cuenta mía (débito / efectivo)"
                         : "Sacar este ingreso de una cuenta mía (débito / efectivo)"}

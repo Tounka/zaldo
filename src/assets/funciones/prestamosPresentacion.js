@@ -34,7 +34,8 @@ export const obtenerFechaProximoPago = (prestamo) => {
     if (prestamo.tipoPeriodicidad === "dias_mes") {
         const dias = (Array.isArray(prestamo.diasMes) && prestamo.diasMes.length > 0 ? prestamo.diasMes : [15, 30])
             .map(Number)
-            .filter((dia) => dia > 0);
+            .filter((dia) => dia > 0)
+            .sort((a, b) => a - b);
         const hoy = new Date();
         for (let offset = 0; offset < 3; offset += 1) {
             const mes = hoy.getMonth() + offset;
@@ -48,9 +49,11 @@ export const obtenerFechaProximoPago = (prestamo) => {
 
     if (prestamo.tipoPeriodicidad === "frecuencia_dias" || (!prestamo.tipoPeriodicidad && prestamo.diasDePago)) {
         const intervalo = Math.max(1, Number(prestamo.diasDePago || 15));
-        const inicio = parseFechaLocal(prestamo.fechaInicio || prestamo.fechaCreacion) || new Date();
+        const inicio = new Date(parseFechaLocal(prestamo.fechaInicio || prestamo.fechaCreacion) || new Date());
+        inicio.setHours(12, 0, 0, 0);
         const hoy = new Date();
-        const diasTranscurridos = Math.max(0, Math.ceil((hoy - inicio) / 86400000));
+        hoy.setHours(12, 0, 0, 0);
+        const diasTranscurridos = Math.max(0, Math.round((hoy - inicio) / 86400000));
         const siguiente = new Date(inicio);
         siguiente.setDate(inicio.getDate() + Math.ceil(diasTranscurridos / intervalo) * intervalo);
         return siguiente;

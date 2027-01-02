@@ -24,6 +24,7 @@ import {
   calcularConciliacionPareja,
   calcularResumenCuentasPareja,
   construirResumenCorte,
+  detectarReembolsoPorReasignar,
   desplazarPeriodoPareja,
   extraerPeriodoDeFechaISO,
   formatearPeriodoLegible,
@@ -32,6 +33,7 @@ import {
 import {
   asegurarCodigoParejaIndexado,
   crearCortePareja,
+  editarMovimientoPareja,
   eliminarCuentaPareja,
   eliminarEspacioPareja,
   eliminarMovimientoPareja,
@@ -161,6 +163,11 @@ export const PaginaParejaUx = () => {
   const conciliacion = useMemo(() => (
     pareja ? calcularConciliacionPareja({ pareja, movimientos, periodo, saldosAlDia: true }) : null
   ), [pareja, movimientos, periodo]);
+
+  const reembolsoPorReasignar = useMemo(
+    () => detectarReembolsoPorReasignar({ conciliacion, movimientos }),
+    [conciliacion, movimientos],
+  );
 
   const resumenCuentas = useMemo(() => (
     conciliacion
@@ -323,6 +330,24 @@ export const PaginaParejaUx = () => {
     setNotaAporteInicial(notaObjetivo || "");
     setLiquidacionSugeridaModal(null);
     setModalAporteAbierto(true);
+  };
+
+  const handleReasignarReembolso = async () => {
+    const { movimiento, deUid, paraUid, monto } = reembolsoPorReasignar;
+    const { isConfirmed } = await Swal.fire({
+      icon: "question",
+      titleText: `¿Pasar el reembolso a ${nombresPorUid[paraUid]}?`,
+      text: `${formatoMoneda(monto)} del ${fechaCortaLegible(movimiento.fechaISO)}. Los saldos de las cuentas no cambian.`,
+      showCancelButton: true,
+      confirmButtonText: "Sí, pasarlo",
+      cancelButtonText: "Cancelar",
+    });
+    if (!isConfirmed) return;
+    try {
+      await editarMovimientoPareja(parejaId, movimiento.id, { miembroUid: paraUid, recibidoPorUid: deUid });
+    } catch (error) {
+      avisarError("No se pudo cambiar el reembolso. Intenta de nuevo.", error);
+    }
   };
 
   const handleHacerCorte = async ({ forzarPrecorte = false } = {}) => {
@@ -549,7 +574,9 @@ export const PaginaParejaUx = () => {
         conSaldos={tab === TABS.RESUMEN || tab === TABS.CONCILIACION}
         onCopiarCodigo={copiarCodigo}
         onDevengar={setCorteParaDevengar}
+        reembolsoPorReasignar={reembolsoPorReasignar}
         onReembolsar={() => abrirReembolso()}
+        onReasignar={handleReasignarReembolso}
         onSaldar={abrirLiquidacion}
         onAportar={abrirAporte}
       />

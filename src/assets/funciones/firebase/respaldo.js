@@ -1,4 +1,4 @@
-import { collection, doc, getDoc, getDocs, writeBatch, Timestamp, GeoPoint } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where, writeBatch, Timestamp, GeoPoint } from "firebase/firestore";
 import { db } from "./dbFirebase";
 
 /*
@@ -17,6 +17,7 @@ const SUBCOLECCIONES_USUARIO = [
     "comprasPlaneadas",
     "ingresos",
     "despensa",
+    "gastosRecurrentes",
 ];
 
 // Colecciones anidadas bajo un documento intermedio: [ruta relativa a usuarios/{uid}]
@@ -24,6 +25,7 @@ const SUBCOLECCIONES_ANIDADAS = [
     ["despensa", "compras", "items"],
     ["despensa", "compras", "anios"],
     ["despensa", "movimientos", "meses"],
+    ["despensa", "comidas", "meses"],
     ["despensa", "productos", "items"], // legacy
 ];
 
@@ -39,6 +41,7 @@ const ALCANCE_COMPLETO = {
     anidadas: SUBCOLECCIONES_ANIDADAS,
     raiz: COLECCIONES_RAIZ,
     incluirPerfilesAhorro: true,
+    incluirPareja: true,
 };
 
 /*
@@ -152,6 +155,20 @@ export const construirRespaldo = async (uid, infoAuth = null, alcance = ALCANCE_
                 `ahorros/${uid}/perfiles/${perfil.id}/años`,
                 () => leerColeccion("ahorros", uid, "perfiles", perfil.id, "años"),
             );
+        }
+    }
+
+    if (alcance.incluirPareja) {
+        let espacios = [];
+        await intentar("parejas", async () => {
+            const snapshot = await getDocs(query(collection(db, "parejas"), where("miembros", "array-contains", uid)));
+            espacios = snapshot.docs.map((d) => ({ id: d.id, datos: normalizarValor(d.data()) }));
+            return espacios;
+        });
+        for (const { id } of espacios) {
+            for (const sub of ["movimientos", "cortes", "cuentas"]) {
+                await intentar(`parejas/${id}/${sub}`, () => leerColeccion("parejas", id, sub));
+            }
         }
     }
 
@@ -269,6 +286,8 @@ export const restaurarRespaldo = async (datosRespaldo, uid) => {
 
     for (const [rutaOriginal, valorColeccion] of Object.entries(contenido)) {
         if (rutaOriginal === "metadatos" || rutaOriginal === "errores") continue;
+        // El espacio de pareja es de dos personas: restaurarlo pisaría lo que la otra haya registrado después.
+        if (rutaOriginal.split("/")[0] === "parejas") continue;
         if (!valorColeccion) continue;
 
         try {
